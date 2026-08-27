@@ -33,7 +33,7 @@ const ORDER_DETAIL_SELECT = `
   mitras:mitra_id (id, average_rating, users:user_id (full_name, phone)),
   service_packages:package_id (name, duration_hours, base_price),
   payments (id, status, amount, proof_of_transfer_url, created_at),
-  order_timeline (event_type, status_before, status_after, created_at),
+  order_timeline (id, event_type, status_before, status_after, details, triggered_by, created_at),
   reviews (id, rating, comment, created_at),
   order_cancellations (id, reason, refund_status, refund_amount, cancelled_by, cancelled_at)
 `;
@@ -60,6 +60,8 @@ export async function fetchOrderDetail(orderId: string) {
     .from('orders')
     .select(ORDER_DETAIL_SELECT)
     .eq('id', orderId)
+    // Urutkan timeline kronologis (terlama dulu) untuk log aktivitas & stepper.
+    .order('created_at', { foreignTable: 'order_timeline', ascending: true })
     .maybeSingle();
   if (error) {
     console.warn('fetchOrderDetail error:', error.message);
@@ -290,4 +292,43 @@ export async function fetchOrderHistory(userId: string, limit = 30) {
     return [];
   }
   return data ?? [];
+}
+
+/**
+ * Berlangganan perubahan timeline pesanan secara realtime.
+ * Memicu callback saat event baru (status berubah) masuk.
+ * Mengembalikan fungsi unsubscribe — WAJIB dipanggil saat unmount.
+ */
+export function subscribeOrderTimeline(orderId: string, onChange: () => void) {
+  const channel = supabase
+    .channel(`order_timeline:${orderId}`)
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'order_timeline', filter: `order_id=eq.${orderId}` },
+      () => onChange()
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+/**
+ * Berlangganan foto laporan mitra baru secara realtime.
+ * Mengembalikan fungsi unsubscribe — WAJIB dipanggil saat unmount.
+ */
+export function subscribeOrderPhotos(orderId: string, onInsert: (photo: any) => void) {
+  const channel = supabase
+    .channel(`order_photos:${orderId}`)
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'order_photos', filter: `order_id=eq.${orderId}` },
+      (payload) => onInsert(payload.new)
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }

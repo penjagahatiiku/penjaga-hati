@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Alert, ScrollView, Image, ActivityIndicator, Linking, RefreshControl, Modal, TextInput, Platform, KeyboardAvoidingView } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Alert, ScrollView, ActivityIndicator, Linking, RefreshControl, Modal, TextInput, Platform, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
-import { fetchOrderDetail, fetchOrderPhotos, confirmCompletion, cancelOrder, CANCELLABLE_STATUSES } from '../utils/orders';
+import { fetchOrderDetail, fetchOrderPhotos, confirmCompletion, cancelOrder, CANCELLABLE_STATUSES, subscribeOrderTimeline, subscribeOrderPhotos } from '../utils/orders';
 import { countUnreadMessages, subscribeMessages } from '../utils/messages';
 import ReviewForm from '../components/ReviewForm';
 import OrderHistoryList from '../components/OrderHistoryList';
+import OrderTrackingFlow from '../components/OrderTrackingFlow';
 
 interface TrackingScreenProps {
   activeOrder: any;
@@ -15,22 +16,28 @@ interface TrackingScreenProps {
   onRefresh?: () => void;
 }
 
-// Urutan langkah utama (parity web statusFlow)
-const STATUS_FLOW = ['pending_payment', 'waiting_mitra', 'in_progress', 'completed'];
-const POST_VERIFIED = ['waiting_mitra', 'accepted', 'in_transit', 'transit', 'arrived', 'in_progress', 'service_done', 'completed'];
-const RUNNING = ['in_transit', 'transit', 'arrived', 'in_progress', 'service_done', 'completed'];
-
-const STEP_LABELS: Record<string, string> = {
-  accepted: 'Mitra Menerima Tugas',
-  arrived: 'Mitra Tiba di Lokasi',
-  started: 'Pendampingan Dimulai',
-  completed: 'Pendampingan Selesai',
+// Meta tampilan untuk log aktivitas (per event_type pada order_timeline).
+const EVENT_META: Record<string, { label: string; icon: string; color: string }> = {
+  created: { label: 'Pesanan Dibuat', icon: 'document-text-outline', color: '#475569' },
+  payment_pending: { label: 'Bukti Pembayaran Diunggah', icon: 'card-outline', color: '#B45309' },
+  payment_verified: { label: 'Pembayaran Diverifikasi', icon: 'shield-checkmark-outline', color: '#168273' },
+  payment_rejected: { label: 'Pembayaran Ditolak', icon: 'close-circle-outline', color: '#EF4444' },
+  mitra_assigned: { label: 'Mitra Ditugaskan', icon: 'person-add-outline', color: '#1D4ED8' },
+  mitra_accepted: { label: 'Mitra Menerima Tugas', icon: 'checkmark-circle-outline', color: '#168273' },
+  mitra_rejected: { label: 'Mitra Menolak Tugas', icon: 'close-outline', color: '#EF4444' },
+  in_transit: { label: 'Mitra Menuju Lokasi', icon: 'car-outline', color: '#1D4ED8' },
+  arrived: { label: 'Mitra Tiba di Lokasi', icon: 'location-outline', color: '#1D4ED8' },
+  in_progress: { label: 'Pendampingan Dimulai', icon: 'pulse-outline', color: '#168273' },
+  completed: { label: 'Pendampingan Selesai', icon: 'flag-outline', color: '#168273' },
+  cancelled: { label: 'Pesanan Dibatalkan', icon: 'close-circle-outline', color: '#EF4444' },
+  reviewed: { label: 'Ulasan Dikirim', icon: 'star-outline', color: '#F59E0B' },
 };
+
+const ACTOR_LABEL: Record<string, string> = { user: 'Anda', mitra: 'Mitra', admin: 'Admin', system: 'Sistem' };
 
 export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp, onOpenChat, onRefresh }: TrackingScreenProps) {
   const [order, setOrder] = useState<any>(activeOrder);
   const [photos, setPhotos] = useState<any[]>([]);
-  const [tab, setTab] = useState<'timeline' | 'photos'>('timeline');
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -68,6 +75,21 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
       loadData().finally(() => setLoading(false));
     }
   }, [orderId, activeOrder, loadData]);
+
+  // Realtime: status berubah atau foto laporan mitra baru masuk -> muat ulang otomatis.
+  useEffect(() => {
+    if (!orderId) return;
+    const unsubTimeline = subscribeOrderTimeline(orderId, () => {
+      fetchOrderDetail(orderId).then((d) => d && setOrder(d));
+    });
+    const unsubPhotos = subscribeOrderPhotos(orderId, () => {
+      fetchOrderPhotos(orderId).then(setPhotos);
+    });
+    return () => {
+      unsubTimeline();
+      unsubPhotos();
+    };
+  }, [orderId]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -136,7 +158,6 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
 
   const status = order?.status || activeOrder.status;
   const payment = Array.isArray(order?.payments) ? order.payments[0] : order?.payments || null;
-  const hasProof = !!payment?.proof_of_transfer_url;
   const timeline = order?.order_timeline || [];
   const review = Array.isArray(order?.reviews) ? order.reviews[0] : order?.reviews || null;
   const cancellation = Array.isArray(order?.order_cancellations)
@@ -148,9 +169,6 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
   const mitraPhone = mitra?.users?.phone || null;
   const mitraRating = mitra?.average_rating ? Number(mitra.average_rating).toFixed(1) : '5.0';
 
-  const isPaid = POST_VERIFIED.includes(status) || (status === 'pending_payment' && hasProof);
-  const isVerified = POST_VERIFIED.includes(status);
-  const isRunning = RUNNING.includes(status);
   const isCompleted = status === 'completed';
   const isServiceDone = status === 'service_done';
 
@@ -159,20 +177,27 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
     return new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', ' •');
   };
 
-  // Timeline utama
-  const timeDipesan = order?.created_at;
-  const timeDibayar = hasProof ? payment?.created_at : null;
-  const timeDiverifikasi = timeline.find((t: any) => t.event_type === 'payment_verified')?.created_at;
-  const timeBerlangsung = timeline.find((t: any) => t.status_after === 'in_progress')?.created_at;
-  const timeSelesai = timeline.find((t: any) => t.status_after === 'completed')?.created_at;
+  // Progres 4 fase (selaras dengan OrderTrackingFlow & alur kerja mitra).
+  const STATUS_RANK: Record<string, number> = {
+    pending_payment: 0, waiting_mitra: 0, accepted: 1, in_transit: 1, transit: 1,
+    arrived: 2, in_progress: 3, service_done: 4, completed: 4,
+  };
+  const TOTAL_PHASES = 4;
+  const donePhases = status === 'cancelled' ? 0 : Math.max(0, STATUS_RANK[status] ?? 0);
 
-  const steps = [
-    { label: 'Pesanan Dibuat', done: true, time: timeDipesan, icon: 'document-text' },
-    { label: 'Pembayaran Diunggah', done: isPaid, time: timeDibayar, icon: 'card' },
-    { label: 'Pembayaran Diverifikasi', done: isVerified, time: timeDiverifikasi, icon: 'shield-checkmark' },
-    { label: 'Pendampingan Berlangsung', done: isRunning, time: timeBerlangsung, icon: 'walk' },
-    { label: 'Selesai', done: isCompleted, time: timeSelesai, icon: 'checkmark-done' },
-  ];
+  const pkg = order?.service_packages || null;
+  const hospital = order?.hospitals || activeOrder.hospitals || null;
+
+  // Estimasi selesai = jadwal mulai + durasi paket.
+  const etaText = (() => {
+    const start = order?.start_datetime;
+    const hours = pkg?.duration_hours ? Number(pkg.duration_hours) : null;
+    if (!start || !hours) return null;
+    const end = new Date(new Date(start).getTime() + hours * 3600 * 1000);
+    return end.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', ' •');
+  })();
+
+  const fmtRupiah = (n: any) => (n == null ? '-' : `Rp ${Number(n).toLocaleString('id-ID')}`);
 
   return (
     <ScrollView
@@ -200,12 +225,12 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
           <View
             style={[
               styles.heroProgressFill,
-              { width: `${(steps.filter((s) => s.done).length / steps.length) * 100}%` },
+              { width: `${(donePhases / TOTAL_PHASES) * 100}%` },
             ]}
           />
         </View>
         <Text style={styles.heroProgressLabel}>
-          {steps.filter((s) => s.done).length} dari {steps.length} tahap selesai
+          {donePhases} dari {TOTAL_PHASES} fase selesai
         </Text>
       </View>
 
@@ -252,56 +277,105 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
         </TouchableOpacity>
       </View>
 
-      {/* Tab switch */}
-      <View style={styles.tabSelector}>
-        <TouchableOpacity style={[styles.tabBtn, tab === 'timeline' && styles.tabBtnActive]} onPress={() => setTab('timeline')}>
-          <Ionicons name="git-commit" size={16} color={tab === 'timeline' ? colors.primary : colors.textLight} />
-          <Text style={[styles.tabBtnText, tab === 'timeline' && styles.tabBtnTextActive]}>Status</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={[styles.tabBtn, tab === 'photos' && styles.tabBtnActive]} onPress={() => setTab('photos')}>
-          <Ionicons name="images" size={16} color={tab === 'photos' ? colors.primary : colors.textLight} />
-          <Text style={[styles.tabBtnText, tab === 'photos' && styles.tabBtnTextActive]}>Foto Bukti {photos.length > 0 ? `(${photos.length})` : ''}</Text>
-        </TouchableOpacity>
-      </View>
-
+      {/* Alur layanan animasi 4 fase (foto laporan mitra tampil di dalam tiap fase) */}
       {loading ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: 30 }} />
-      ) : tab === 'timeline' ? (
-        <View style={styles.timelineCard}>
-          {steps.map((s, idx) => (
-            <View key={idx} style={styles.timelineRow}>
-              <View style={styles.timelineIconCol}>
-                <View style={[styles.timelineDot, s.done && styles.timelineDotDone]}>
-                  <Ionicons name={s.icon as any} size={14} color={s.done ? '#FFF' : colors.textLight} />
-                </View>
-                {idx < steps.length - 1 && <View style={[styles.timelineLine, s.done && styles.timelineLineDone]} />}
-              </View>
-              <View style={styles.timelineContent}>
-                <Text style={[styles.timelineLabel, s.done && styles.timelineLabelDone]}>{s.label}</Text>
-                {s.time && <Text style={styles.timelineTime}>{formatTime(s.time)}</Text>}
-              </View>
-            </View>
-          ))}
-        </View>
       ) : (
-        <View>
-          {photos.length === 0 ? (
-            <View style={styles.emptyPhotos}>
-              <Ionicons name="image-outline" size={40} color={colors.gray300} />
-              <Text style={styles.emptyPhotosText}>Belum ada foto bukti dari mitra.</Text>
-            </View>
-          ) : (
-            photos.map((p) => (
-              <View key={p.id} style={styles.photoCard}>
-                {p.photo_url && <Image source={{ uri: p.photo_url }} style={styles.photoImg} resizeMode="cover" />}
-                <View style={styles.photoMeta}>
-                  <Text style={styles.photoStep}>{STEP_LABELS[p.step] || p.step}</Text>
-                  {p.notes && <Text style={styles.photoNotes}>{p.notes}</Text>}
-                  <Text style={styles.photoTime}>{formatTime(p.created_at)}</Text>
+        <OrderTrackingFlow
+          status={status}
+          mitraName={mitraName}
+          timeline={timeline}
+          photos={photos}
+        />
+      )}
+
+      {/* Kartu Detail Pesanan */}
+      <View style={styles.detailCard}>
+        <Text style={styles.detailTitle}>Detail Pesanan</Text>
+
+        <View style={styles.detailRow}>
+          <Ionicons name="person-outline" size={16} color={colors.textLight} />
+          <Text style={styles.detailLabel}>Pasien</Text>
+          <Text style={styles.detailValue} numberOfLines={1}>
+            {order?.patient_name || '-'}
+            {order?.patient_age ? ` • ${order.patient_age} th` : ''}
+          </Text>
+        </View>
+        {!!order?.patient_condition && (
+          <View style={styles.detailRow}>
+            <Ionicons name="medkit-outline" size={16} color={colors.textLight} />
+            <Text style={styles.detailLabel}>Kondisi</Text>
+            <Text style={styles.detailValue} numberOfLines={2}>{order.patient_condition}</Text>
+          </View>
+        )}
+        <View style={styles.detailRow}>
+          <Ionicons name="business-outline" size={16} color={colors.textLight} />
+          <Text style={styles.detailLabel}>Lokasi</Text>
+          <Text style={styles.detailValue} numberOfLines={2}>
+            {hospital?.name || '-'}{hospital?.city ? `, ${hospital.city}` : ''}
+          </Text>
+        </View>
+        {!!pkg?.name && (
+          <View style={styles.detailRow}>
+            <Ionicons name="ribbon-outline" size={16} color={colors.textLight} />
+            <Text style={styles.detailLabel}>Paket</Text>
+            <Text style={styles.detailValue} numberOfLines={1}>
+              {pkg.name}{pkg.duration_hours ? ` • ${pkg.duration_hours} jam` : ''}
+            </Text>
+          </View>
+        )}
+        {!!order?.start_datetime && (
+          <View style={styles.detailRow}>
+            <Ionicons name="calendar-outline" size={16} color={colors.textLight} />
+            <Text style={styles.detailLabel}>Mulai</Text>
+            <Text style={styles.detailValue}>{formatTime(order.start_datetime)}</Text>
+          </View>
+        )}
+        {!!etaText && !isCompleted && status !== 'cancelled' && (
+          <View style={styles.detailRow}>
+            <Ionicons name="time-outline" size={16} color={colors.primary} />
+            <Text style={[styles.detailLabel, { color: colors.primaryDark }]}>Estimasi Selesai</Text>
+            <Text style={[styles.detailValue, { color: colors.primaryDark }]}>{etaText}</Text>
+          </View>
+        )}
+
+        <View style={styles.detailDivider} />
+
+        <View style={styles.detailRow}>
+          <Ionicons name="wallet-outline" size={16} color={colors.textLight} />
+          <Text style={styles.detailLabel}>Total</Text>
+          <Text style={[styles.detailValue, styles.detailValueStrong]}>{fmtRupiah(order?.total_amount)}</Text>
+        </View>
+        <View style={styles.detailRow}>
+          <Ionicons name="receipt-outline" size={16} color={colors.textLight} />
+          <Text style={styles.detailLabel}>Pembayaran</Text>
+          <Text style={[styles.detailValue, { color: payment?.status === 'verified' ? colors.primaryDark : colors.textLight }]}> 
+            {payment?.status === 'verified' ? 'Terverifikasi' : payment?.status === 'pending' ? 'Menunggu Verifikasi' : payment?.status || 'Belum ada'}
+          </Text>
+        </View>
+      </View>
+
+      {/* Log aktivitas pesanan (riwayat lengkap) */}
+      {timeline.length > 0 && (
+        <View style={styles.logCard}>
+          <Text style={styles.detailTitle}>Riwayat Aktivitas</Text>
+          {[...timeline].reverse().map((ev: any, idx: number) => {
+            const meta = EVENT_META[ev.event_type] || { label: ev.event_type, icon: 'ellipse-outline', color: colors.textLight };
+            return (
+              <View key={ev.id ?? idx} style={styles.logRow}>
+                <View style={[styles.logIcon, { backgroundColor: `${meta.color}18` }]}>
+                  <Ionicons name={meta.icon as any} size={14} color={meta.color} />
+                </View>
+                <View style={styles.logBody}>
+                  <Text style={styles.logLabel}>{meta.label}</Text>
+                  <Text style={styles.logMeta}>
+                    {formatTime(ev.created_at)}
+                    {ev.triggered_by ? ` • oleh ${ACTOR_LABEL[ev.triggered_by] || ev.triggered_by}` : ''}
+                  </Text>
                 </View>
               </View>
-            ))
-          )}
+            );
+          })}
         </View>
       )}
 
@@ -527,4 +601,17 @@ const styles = StyleSheet.create({
   modalBtnOutlineText: { fontSize: 14, fontWeight: '700', color: colors.textDark },
   modalBtnDanger: { backgroundColor: colors.error, flex: 1 },
   modalBtnDangerText: { fontSize: 14, fontWeight: '800', color: colors.white },
+  detailCard: { backgroundColor: colors.white, borderRadius: 20, padding: 18, marginTop: 16, borderWidth: 1, borderColor: colors.border },
+  detailTitle: { fontSize: 15, fontWeight: '900', color: colors.textDark, marginBottom: 14, letterSpacing: -0.2 },
+  detailRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 6 },
+  detailLabel: { fontSize: 13, color: colors.textLight, width: 108, fontWeight: '600' },
+  detailValue: { flex: 1, fontSize: 13.5, color: colors.textDark, fontWeight: '600' },
+  detailValueStrong: { fontWeight: '800', fontSize: 14.5 },
+  detailDivider: { height: 1, backgroundColor: colors.border, marginVertical: 10 },
+  logCard: { backgroundColor: colors.white, borderRadius: 20, padding: 18, marginTop: 16, borderWidth: 1, borderColor: colors.border },
+  logRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 8 },
+  logIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  logBody: { flex: 1 },
+  logLabel: { fontSize: 13.5, fontWeight: '700', color: colors.textDark },
+  logMeta: { fontSize: 11.5, color: colors.textLight, marginTop: 2 },
 });
