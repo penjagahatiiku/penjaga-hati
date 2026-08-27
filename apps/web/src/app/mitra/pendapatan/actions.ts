@@ -1,8 +1,19 @@
-'use server'
+﻿'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { resolveMitraId } from '@/utils/auth/mitra'
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+
+const errMsg = (e: unknown) =>
+  e instanceof Error ? e.message : 'Terjadi kesalahan tak terduga.'
+
+// Batasi pagination agar nilai ekstrem dari client tidak membebani query.
+const clampPagination = (limit: number, offset: number) => ({
+  limit: Math.min(Math.max(1, Math.floor(limit) || 1), 100),
+  offset: Math.max(0, Math.floor(offset) || 0),
+})
 
 /**
  * Get mitra earnings summary
@@ -10,6 +21,10 @@ import { revalidatePath } from 'next/cache'
  */
 export async function getMitraEarningsAction(mitraId: string, timeframe: 'month' | 'year' | 'all' = 'month') {
   try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, data: null, error: auth.error }
+    mitraId = auth.mitraId
+
     const adminClient = createAdminClient()
 
     // Calculate date range based on timeframe
@@ -78,9 +93,9 @@ export async function getMitraEarningsAction(mitraId: string, timeframe: 'month'
     })
 
     return { success: true, data: stats }
-  } catch (err: any) {
-    console.error('Get Mitra Earnings Error:', err)
-    return { success: false, data: null, error: err.message }
+  } catch (err) {
+    console.error(err)
+    return { success: false, data: null, error: errMsg(err) }
   }
 }
 
@@ -94,7 +109,12 @@ export async function getMitraEarningsDetailAction(
   offset: number = 0
 ) {
   try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, data: null, error: auth.error }
+    mitraId = auth.mitraId
+
     const adminClient = createAdminClient()
+    const page = clampPagination(limit, offset)
 
     const { data: orders, error, count } = await adminClient
       .from('orders')
@@ -119,7 +139,7 @@ export async function getMitraEarningsDetailAction(
       )
       .eq('mitra_id', mitraId)
       .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1)
+      .range(page.offset, page.offset + page.limit - 1)
 
     if (error) throw error
 
@@ -128,13 +148,13 @@ export async function getMitraEarningsDetailAction(
       data: {
         orders: orders || [],
         total: count || 0,
-        limit,
-        offset
-      }
+        limit: page.limit,
+        offset: page.offset,
+      },
     }
-  } catch (err: any) {
-    console.error('Get Mitra Earnings Detail Error:', err)
-    return { success: false, data: null, error: err.message }
+  } catch (err) {
+    console.error(err)
+    return { success: false, data: null, error: errMsg(err) }
   }
 }
 
@@ -148,14 +168,19 @@ export async function getWithdrawalHistoryAction(
   offset: number = 0
 ) {
   try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, data: null, error: auth.error }
+    mitraId = auth.mitraId
+
     const adminClient = createAdminClient()
+    const page = clampPagination(limit, offset)
 
     const { data: withdrawals, error, count } = await adminClient
       .from('mitra_withdrawals')
       .select('*', { count: 'exact' })
       .eq('mitra_id', mitraId)
       .order('created_at', { ascending: false })
-      .range(offset, offset + limit - 1)
+      .range(page.offset, page.offset + page.limit - 1)
 
     if (error) {
       if (error.code === '42P01') {
@@ -165,10 +190,10 @@ export async function getWithdrawalHistoryAction(
           data: {
             withdrawals: [],
             total: 0,
-            limit,
-            offset,
-            message: 'Fitur penarikan dana sedang dipersiapkan'
-          }
+            limit: page.limit,
+            offset: page.offset,
+            message: 'Fitur penarikan dana sedang dipersiapkan',
+          },
         }
       }
       throw error
@@ -179,15 +204,31 @@ export async function getWithdrawalHistoryAction(
       data: {
         withdrawals: withdrawals || [],
         total: count || 0,
-        limit,
-        offset
-      }
+        limit: page.limit,
+        offset: page.offset,
+      },
     }
-  } catch (err: any) {
-    console.error('Get Withdrawal History Error:', err)
-    return { success: false, data: null, error: err.message }
+  } catch (err) {
+    console.error(err)
+    return { success: false, data: null, error: errMsg(err) }
   }
 }
+
+// Input keuangan masuk dari client â€” divalidasi ketat di trust boundary.
+const withdrawalSchema = z.object({
+  amount: z
+    .number()
+    .int('Jumlah penarikan harus bilangan bulat.')
+    .positive('Jumlah penarikan tidak valid.')
+    .min(50_000, 'Minimum penarikan Rp 50.000.')
+    .max(50_000_000, 'Jumlah penarikan melebihi batas maksimal.'),
+  bank_name: z.string().trim().min(2, 'Data rekening bank tidak lengkap.'),
+  bank_account_number: z
+    .string()
+    .trim()
+    .regex(/^[\d-]{5,30}$/, 'Nomor rekening tidak valid.'),
+  bank_account_name: z.string().trim().min(2, 'Nama pemilik rekening tidak lengkap.'),
+})
 
 /**
  * Request a withdrawal
@@ -196,33 +237,21 @@ export async function getWithdrawalHistoryAction(
  */
 export async function requestWithdrawalAction(
   mitraId: string,
-  data: {
-    amount: number
-    bank_name: string
-    bank_account_number: string
-    bank_account_name: string
-  }
+  data: z.infer<typeof withdrawalSchema>
 ) {
   try {
+    // Validate input (amount, bank details) â€” trust boundary.
+    const parsed = withdrawalSchema.safeParse(data)
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message ?? 'Input tidak valid.' }
+    }
+    const input = parsed.data
+
     const supabase = await createClient()
     const { data: { user }, error: userError } = await supabase.auth.getUser()
 
     if (userError || !user) {
       return { success: false, error: 'Silakan login kembali.' }
-    }
-
-    // Validate amount
-    if (!data.amount || data.amount <= 0) {
-      return { success: false, error: 'Jumlah penarikan tidak valid.' }
-    }
-
-    if (data.amount > 50000000) {
-      return { success: false, error: 'Jumlah penarikan melebihi batas maksimal.' }
-    }
-
-    // Validate bank details
-    if (!data.bank_name || !data.bank_account_number || !data.bank_account_name) {
-      return { success: false, error: 'Data rekening bank tidak lengkap.' }
     }
 
     // Verify mitra ownership
@@ -250,20 +279,20 @@ export async function requestWithdrawalAction(
 
     const availableBalance = mitraData?.balance || 0
 
-    if (data.amount > availableBalance) {
+    if (input.amount > availableBalance) {
       return {
         success: false,
-        error: `Saldo tidak cukup. Saldo tersedia: Rp ${availableBalance.toLocaleString('id-ID')}`
+        error: `Saldo tidak cukup. Saldo tersedia: Rp ${availableBalance.toLocaleString('id-ID')}`,
       }
     }
 
     // Call RPC request_withdrawal_transaction
     const { data: result, error: rpcError } = await adminClient.rpc('request_withdrawal_transaction', {
       p_mitra_id: mitraId,
-      p_amount: data.amount,
-      p_bank_name: data.bank_name,
-      p_bank_account_number: data.bank_account_number,
-      p_bank_account_name: data.bank_account_name
+      p_amount: input.amount,
+      p_bank_name: input.bank_name,
+      p_bank_account_number: input.bank_account_number,
+      p_bank_account_name: input.bank_account_name,
     });
 
     if (rpcError) {
@@ -278,10 +307,10 @@ export async function requestWithdrawalAction(
 
     revalidatePath('/mitra/pendapatan')
 
-    return { success: true, data: { amount: data.amount, status: 'pending' } }
-  } catch (err: any) {
-    console.error('Request Withdrawal Error:', err)
-    return { success: false, error: err.message || 'Gagal membuat permintaan penarikan.' }
+    return { success: true, data: { amount: input.amount, status: 'pending' } }
+  } catch (err) {
+    console.error(err)
+    return { success: false, error: errMsg(err) || 'Gagal membuat permintaan penarikan.' }
   }
 }
 
@@ -291,6 +320,10 @@ export async function requestWithdrawalAction(
  */
 export async function getAvailableBalanceAction(mitraId: string) {
   try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, data: null, error: auth.error }
+    mitraId = auth.mitraId
+
     const adminClient = createAdminClient()
 
     // Get balance from mitras table
@@ -305,9 +338,9 @@ export async function getAvailableBalanceAction(mitraId: string) {
     const balance = mitraData?.balance || 0
 
     return { success: true, data: { available_balance: balance } }
-  } catch (err: any) {
-    console.error('Get Available Balance Error:', err)
-    return { success: false, data: null, error: err.message }
+  } catch (err) {
+    console.error(err)
+    return { success: false, data: null, error: errMsg(err) }
   }
 }
 
@@ -317,6 +350,10 @@ export async function getAvailableBalanceAction(mitraId: string) {
  */
 export async function getBalanceSummaryAction(mitraId: string) {
   try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, data: null, error: auth.error }
+    mitraId = auth.mitraId
+
     const adminClient = createAdminClient()
 
     // Get all orders for this mitra
@@ -358,8 +395,8 @@ export async function getBalanceSummaryAction(mitraId: string) {
         total_earned: total
       }
     }
-  } catch (err: any) {
-    console.error('Get Balance Summary Error:', err)
-    return { success: false, data: null, error: err.message }
+  } catch (err) {
+    console.error(err)
+    return { success: false, data: null, error: errMsg(err) }
   }
 }

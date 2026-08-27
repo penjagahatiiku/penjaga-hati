@@ -2,12 +2,16 @@
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { requireAdmin } from '@/utils/auth/admin'
 
 /**
  * Get all active system settings
  */
 export async function getSystemSettingsAction() {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, data: {}, raw: [], error: auth.error }
+
     const adminClient = createAdminClient()
 
     const { data, error } = await adminClient

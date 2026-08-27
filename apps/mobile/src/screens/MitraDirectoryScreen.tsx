@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Image } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { supabase } from '../utils/supabase';
@@ -13,12 +14,10 @@ interface Mitra {
   bio: string;
   experience: number;
   specialization: string;
-  rating: number;
   total_orders_completed: number;
-  users: {
-    full_name: string;
-    avatar_url: string | null;
-  };
+  gender: string | null;
+  avatar_url: string | null;
+  full_name: string;
 }
 
 const STATIC_MITRAS: Mitra[] = [
@@ -27,22 +26,25 @@ const STATIC_MITRAS: Mitra[] = [
     bio: 'Perawat profesional berpengalaman merawat lansia pasca stroke.',
     experience: 8,
     specialization: 'Perawatan Lansia',
-    rating: 4.9,
     total_orders_completed: 42,
-    users: { full_name: 'Dr. Bambang Setiawan', avatar_url: null }
+    gender: 'Laki-laki',
+    avatar_url: null,
+    full_name: 'Dr. Bambang Setiawan',
   },
   {
     id: 'mitra2',
     bio: 'Sabar, telaten, dan ahli dalam pendampingan pasien kanker/kemoterapi.',
     experience: 5,
     specialization: 'Pendampingan Khusus',
-    rating: 4.8,
     total_orders_completed: 28,
-    users: { full_name: 'Ibu Nurdin Pratiwi', avatar_url: null }
-  }
+    gender: 'Perempuan',
+    avatar_url: null,
+    full_name: 'Ibu Nurdin Pratiwi',
+  },
 ];
 
 export default function MitraDirectoryScreen({ onBack }: MitraDirectoryScreenProps) {
+  const insets = useSafeAreaInsets();
   const [mitras, setMitras] = useState<Mitra[]>(STATIC_MITRAS);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -51,24 +53,20 @@ export default function MitraDirectoryScreen({ onBack }: MitraDirectoryScreenPro
     async function loadMitras() {
       setIsLoading(true);
       try {
-        const { data, error } = await supabase
-          .from('mitras')
-          .select('id, bio, experience, specialization, rating, total_orders_completed, users(full_name, avatar_url)')
-          .eq('is_verified', true);
-
+        const { data, error } = await supabase.rpc('get_available_mitras');
         if (!error && data && data.length > 0) {
-          // Map database types
-          const mapped = data.map((m: any) => ({
+          const mapped: Mitra[] = data.map((m: any) => ({
             id: m.id,
             bio: m.bio || 'Pendamping berdedikasi tinggi.',
-            experience: m.experience || 2,
-            specialization: m.specialization || 'Perawatan Umum',
-            rating: m.rating ? Number(m.rating) : 5.0,
-            total_orders_completed: m.total_orders_completed || 0,
-            users: {
-              full_name: m.users?.full_name || 'Mitra Pendamping',
-              avatar_url: m.users?.avatar_url || null
-            }
+            experience: Number(m.experience) || 0,
+            specialization:
+              Array.isArray(m.specializations) && m.specializations.length
+                ? m.specializations[0]
+                : 'Perawatan Umum',
+            total_orders_completed: Number(m.total_orders_completed) || 0,
+            gender: m.gender || null,
+            avatar_url: m.avatar_url || null,
+            full_name: m.full_name || 'Mitra Pendamping',
           }));
           setMitras(mapped);
         }
@@ -81,81 +79,83 @@ export default function MitraDirectoryScreen({ onBack }: MitraDirectoryScreenPro
     loadMitras();
   }, []);
 
-  const filteredMitras = mitras.filter((m) =>
-    m.users.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    m.specialization.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredMitras = mitras.filter(
+    (m) =>
+      m.full_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      m.specialization.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   return (
     <View style={styles.container}>
-      {/* Header Halaman */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={colors.textDark} />
+      {/* Header — hormati safe area agar tidak bentrok status bar */}
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <TouchableOpacity onPress={onBack} style={styles.backBtn} accessibilityLabel="Kembali">
+          <Ionicons name="arrow-back" size={22} color={colors.textDark} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Katalog Mitra Pendamping</Text>
-        <View style={{ width: 24 }} /> {/* Balancing spacer */}
+        <Text style={styles.headerTitle}>Katalog Mitra</Text>
+        <View style={{ width: 34 }} />
       </View>
 
       {/* Bar Pencarian */}
       <View style={styles.searchBarContainer}>
-        <Ionicons name="search" size={20} color={colors.textLight} style={styles.searchIcon} />
+        <Ionicons name="search" size={19} color={colors.textLight} style={styles.searchIcon} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Cari nama atau spesialisasi (misal: Lansia)"
+          placeholder="Cari nama atau keahlian…"
           value={searchQuery}
           onChangeText={setSearchQuery}
           placeholderTextColor="#94A3B8"
         />
       </View>
 
-      {/* Daftar Mitra */}
       {isLoading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator color={colors.primary} size="large" />
-          <Text style={styles.loadingText}>Memuat Mitra terlatih...</Text>
+          <Text style={styles.loadingText}>Memuat Mitra terlatih…</Text>
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <Text style={styles.sectionSubtitle}>
-            Menampilkan {filteredMitras.length} Mitra Pendamping Terverifikasi
+            {filteredMitras.length} Mitra Pendamping Terverifikasi
           </Text>
 
-          {filteredMitras.map((mitra) => (
-            <View key={mitra.id} style={styles.mitraCard}>
-              <View style={styles.cardHeader}>
-                <View style={styles.avatarContainer}>
-                  <Ionicons name="person" size={28} color="#94A3B8" />
+          <View style={styles.grid}>
+            {filteredMitras.map((mitra) => (
+              <View key={mitra.id} style={styles.tile}>
+                <View style={styles.verifyBadge}>
+                  <Ionicons name="shield-checkmark" size={11} color="#FFF" />
                 </View>
-                <View style={styles.metaContainer}>
-                  <View style={styles.nameRow}>
-                    <Text style={styles.mitraName}>{mitra.users.full_name}</Text>
-                    <Ionicons name="shield-checkmark" size={16} color={colors.primary} style={styles.verifyIcon} />
+                {mitra.avatar_url ? (
+                  <Image source={{ uri: mitra.avatar_url }} style={styles.tileAvatar} />
+                ) : (
+                  <View
+                    style={[
+                      styles.tileAvatar,
+                      styles.avatarFallback,
+                      { backgroundColor: mitra.gender === 'Perempuan' ? '#EC4899' : '#3B82F6' },
+                    ]}
+                  >
+                    <Text style={styles.avatarText}>{mitra.full_name.charAt(0).toUpperCase()}</Text>
                   </View>
-                  <Text style={styles.specialtyText}>{mitra.specialization}</Text>
+                )}
+                <Text style={styles.tileName} numberOfLines={2}>{mitra.full_name}</Text>
+                <View style={styles.skillBadge}>
+                  <Text style={styles.skillBadgeText} numberOfLines={1}>{mitra.specialization}</Text>
+                </View>
+                <View style={styles.tileStats}>
+                  <View style={styles.tileStat}>
+                    <Ionicons name="briefcase-outline" size={12} color={colors.textLight} />
+                    <Text style={styles.tileStatText}>{mitra.experience} th</Text>
+                  </View>
+                  <View style={styles.tileStatDivider} />
+                  <View style={styles.tileStat}>
+                    <Ionicons name="checkmark-done-outline" size={12} color={colors.textLight} />
+                    <Text style={styles.tileStatText}>{mitra.total_orders_completed} tugas</Text>
+                  </View>
                 </View>
               </View>
-
-              <Text style={styles.bioText}>"{mitra.bio}"</Text>
-
-              <View style={styles.divider} />
-
-              <View style={styles.cardFooter}>
-                <View style={styles.statItem}>
-                  <Ionicons name="star" size={16} color="#F59E0B" />
-                  <Text style={styles.statValue}> {mitra.rating.toFixed(1)}</Text>
-                </View>
-                <View style={styles.statItem}>
-                  <Ionicons name="briefcase" size={16} color={colors.textLight} />
-                  <Text style={styles.statValue}> {mitra.experience} Th Pengalaman</Text>
-                </View>
-                <View style={styles.statItem}>
-                  <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
-                  <Text style={styles.statValue}> {mitra.total_orders_completed} Selesai</Text>
-                </View>
-              </View>
-            </View>
-          ))}
+            ))}
+          </View>
         </ScrollView>
       )}
     </View>
@@ -163,28 +163,26 @@ export default function MitraDirectoryScreen({ onBack }: MitraDirectoryScreenPro
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
   header: {
-    height: 60,
     backgroundColor: colors.white,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
+    paddingBottom: 12,
   },
   backBtn: {
-    padding: 4,
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.gray100,
   },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: colors.textDark,
-  },
+  headerTitle: { fontSize: 16, fontWeight: '800', color: colors.textDark },
   searchBarContainer: {
     margin: 16,
     height: 48,
@@ -196,108 +194,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 12,
   },
-  searchIcon: {
-    marginRight: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.textDark,
-    height: '100%',
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-  },
-  sectionSubtitle: {
-    fontSize: 12,
-    color: colors.textLight,
-    marginBottom: 16,
-    marginLeft: 2,
-  },
-  mitraCard: {
+  searchIcon: { marginRight: 8 },
+  searchInput: { flex: 1, fontSize: 14, color: colors.textDark, height: '100%' },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 24 },
+  sectionSubtitle: { fontSize: 12, color: colors.textLight, marginBottom: 14, marginLeft: 2 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: {
+    width: '47%',
+    flexGrow: 1,
     backgroundColor: colors.white,
-    borderRadius: 20,
-    padding: 16,
+    borderRadius: 18,
+    padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 16,
-    shadowColor: colors.textDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.02,
-    shadowRadius: 8,
-    elevation: 1,
-  },
-  cardHeader: {
-    flexDirection: 'row',
     alignItems: 'center',
   },
-  avatarContainer: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: '#F1F5F9',
+  verifyBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  metaContainer: {
-    marginLeft: 12,
-    flex: 1,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  mitraName: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.textDark,
-  },
-  verifyIcon: {
-    marginLeft: 6,
-  },
-  specialtyText: {
-    fontSize: 11,
-    color: colors.primaryDark,
-    fontWeight: 'bold',
-    marginTop: 2,
-  },
-  bioText: {
-    fontSize: 12,
-    color: '#475569',
-    fontStyle: 'italic',
-    lineHeight: 18,
-    marginTop: 12,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#F1F5F9',
-    marginVertical: 12,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 11,
-    fontWeight: 'semibold',
-    color: colors.textDark,
-    marginLeft: 4,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: colors.textLight,
-    marginTop: 12,
-  },
+  tileAvatar: { width: 58, height: 58, borderRadius: 20, borderWidth: 1, borderColor: colors.border },
+  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#FFF', fontSize: 24, fontWeight: 'bold' },
+  tileName: { fontSize: 13.5, fontWeight: '800', color: colors.textDark, textAlign: 'center', marginTop: 10, minHeight: 34 },
+  skillBadge: { backgroundColor: colors.primaryLight, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4, marginTop: 4, maxWidth: '100%' },
+  skillBadgeText: { fontSize: 10, fontWeight: '700', color: colors.primaryDark },
+  tileStats: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  tileStat: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  tileStatText: { fontSize: 10.5, color: colors.textLight, fontWeight: '600' },
+  tileStatDivider: { width: 1, height: 12, backgroundColor: colors.border },
+  centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  loadingText: { fontSize: 13, color: colors.textLight, marginTop: 12 },
 });

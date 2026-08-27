@@ -1,0 +1,293 @@
+import { supabase } from './supabase';
+
+/**
+ * Helper query pesanan untuk aplikasi mobile.
+ * Bentuk query & logika disamakan dengan server actions web
+ * (apps/web/src/app/user/orders/actions.ts, reviews.ts).
+ */
+
+// Status yang dianggap "aktif" (sedang berjalan) — sama dengan app/index.tsx
+export const ACTIVE_ORDER_STATUSES = [
+  'pending_payment',
+  'waiting_mitra',
+  'accepted',
+  'in_transit',
+  'transit',
+  'arrived',
+  'in_progress',
+  'service_done',
+];
+
+const ORDER_DETAIL_SELECT = `
+  id,
+  order_number,
+  user_id,
+  patient_name,
+  patient_age,
+  patient_condition,
+  status,
+  total_amount,
+  created_at,
+  start_datetime,
+  hospitals:hospital_id (name, city, address),
+  mitras:mitra_id (id, average_rating, users:user_id (full_name, phone)),
+  service_packages:package_id (name, duration_hours, base_price),
+  payments (id, status, amount, proof_of_transfer_url, created_at),
+  order_timeline (event_type, status_before, status_after, created_at),
+  reviews (id, rating, comment, created_at),
+  order_cancellations (id, reason, refund_status, refund_amount, cancelled_by, cancelled_at)
+`;
+
+// Status di mana user masih boleh membatalkan pesanan (parity cancelOrderAction web)
+export const CANCELLABLE_STATUSES = ['pending_payment', 'waiting_mitra', 'accepted'];
+
+/** Ambil satu pesanan aktif terbaru milik user. */
+export async function fetchActiveOrder(userId: string) {
+  const { data } = await supabase
+    .from('orders')
+    .select(ORDER_DETAIL_SELECT)
+    .eq('user_id', userId)
+    .in('status', ACTIVE_ORDER_STATUSES)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data ?? null;
+}
+
+/** Ambil detail lengkap satu pesanan berdasarkan id. */
+export async function fetchOrderDetail(orderId: string) {
+  const { data, error } = await supabase
+    .from('orders')
+    .select(ORDER_DETAIL_SELECT)
+    .eq('id', orderId)
+    .maybeSingle();
+  if (error) {
+    console.warn('fetchOrderDetail error:', error.message);
+    return null;
+  }
+  return data ?? null;
+}
+
+/** Ambil riwayat foto bukti kerja mitra (parity WorkflowPhotosHistory web). */
+export async function fetchOrderPhotos(orderId: string) {
+  const { data, error } = await supabase
+    .from('order_photos')
+    .select('id, step, photo_url, notes, created_at')
+    .eq('order_id', orderId)
+    .order('created_at', { ascending: false });
+  if (error) {
+    console.warn('fetchOrderPhotos error:', error.message);
+    return [];
+  }
+  return data ?? [];
+}
+
+/**
+ * Konfirmasi penyelesaian pesanan (service_done -> completed).
+ * Mengikuti confirmOrderCompletionAction web: update status + timeline.
+ */
+export async function confirmCompletion(orderId: string, userId: string) {
+  const { data: order, error: orderError } = await supabase
+    .from('orders')
+    .select('id, user_id, status, mitra_id')
+    .eq('id', orderId)
+    .maybeSingle();
+
+  if (orderError || !order) {
+    return { success: false, error: 'Pesanan tidak ditemukan.' };
+  }
+  if (order.user_id !== userId) {
+    return { success: false, error: 'Anda tidak berhak menyelesaikan pesanan ini.' };
+  }
+  if (order.status !== 'service_done') {
+    return { success: false, error: 'Pesanan belum dapat dikonfirmasi selesai.' };
+  }
+
+  const { error: updateError } = await supabase
+    .from('orders')
+    .update({ status: 'completed' })
+    .eq('id', orderId);
+  if (updateError) {
+    return { success: false, error: updateError.message };
+  }
+
+  // Catat timeline (best-effort)
+  await supabase.from('order_timeline').insert({
+    order_id: orderId,
+    event_type: 'completed',
+    status_before: 'service_done',
+    status_after: 'completed',
+    triggered_by: 'user',
+    created_by: userId,
+  });
+
+  return { success: true };
+}
+
+/**
+ * Kirim review untuk pesanan yang sudah selesai.
+ * Mengikuti submitReviewAction web: validasi + insert + update rating mitra.
+ */
+export async function submitReview(
+  orderId: string,
+  mitraId: string,
+  userId: string,
+  data: { rating: number; comment: string }
+) {
+  if (data.rating < 1 || data.rating > 5 || !Number.isInteger(data.rating)) {
+    return { success: false, error: 'Rating harus antara 1 sampai 5.' };
+  }
+  if (!data.comment || data.comment.trim().length === 0) {
+    return { success: false, error: 'Komentar tidak boleh kosong.' };
+  }
+  if (data.comment.trim().length > 500) {
+    return { success: false, error: 'Komentar maksimal 500 karakter.' };
+  }
+
+  // Cegah review ganda
+  const { data: existing } = await supabase
+    .from('reviews')
+    .select('id')
+    .eq('order_id', orderId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (existing) {
+    return { success: false, error: 'Anda sudah memberikan review untuk pesanan ini.' };
+  }
+
+  const { error: createError } = await supabase.from('reviews').insert({
+    order_id: orderId,
+    user_id: userId,
+    mitra_id: mitraId,
+    rating: data.rating,
+    comment: data.comment.trim(),
+  });
+  if (createError) {
+    return { success: false, error: createError.message };
+  }
+
+  // Perbarui rata-rata rating mitra (best-effort)
+  const { data: reviews } = await supabase
+    .from('reviews')
+    .select('rating')
+    .eq('mitra_id', mitraId);
+  if (reviews && reviews.length > 0) {
+    const avg = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+    await supabase
+      .from('mitras')
+      .update({
+        average_rating: Math.round(avg * 100) / 100,
+        total_reviews: reviews.length,
+      })
+      .eq('id', mitraId);
+  }
+
+  await supabase.from('order_timeline').insert({
+    order_id: orderId,
+    event_type: 'reviewed',
+    triggered_by: 'user',
+    created_by: userId,
+  });
+
+  return { success: true };
+}
+
+/**
+ * Batalkan pesanan sebelum layanan berjalan.
+ * Mengikuti cancelOrderAction web: hitung refund dari system_settings,
+ * catat order_cancellations, update status, lalu tulis timeline.
+ */
+export async function cancelOrder(orderId: string, userId: string, reason: string) {
+  if (!reason || reason.trim().length === 0) {
+    return { success: false, error: 'Alasan pembatalan tidak boleh kosong.' };
+  }
+
+  const { data: order, error: orderError } = await supabase
+    .from('orders')
+    .select('id, user_id, status, payments (amount, status)')
+    .eq('id', orderId)
+    .maybeSingle();
+
+  if (orderError || !order) {
+    return { success: false, error: 'Pesanan tidak ditemukan.' };
+  }
+  if (order.user_id !== userId) {
+    return { success: false, error: 'Anda tidak berhak membatalkan pesanan ini.' };
+  }
+  if (!CANCELLABLE_STATUSES.includes(order.status)) {
+    return {
+      success: false,
+      error: 'Pesanan sudah berjalan sehingga tidak dapat dibatalkan. Hubungi CS untuk bantuan.',
+    };
+  }
+
+  // Hitung nominal refund hanya jika pembayaran sudah terverifikasi.
+  const paymentData: any = (order as any).payments;
+  const payment = paymentData ? (Array.isArray(paymentData) ? paymentData[0] : paymentData) : null;
+  let refundAmount = 0;
+  if (payment && payment.status === 'verified') {
+    const { data: setting } = await supabase
+      .from('system_settings')
+      .select('setting_value')
+      .eq('setting_key', 'cancellation_refund_percentage')
+      .maybeSingle();
+    const pct = setting?.setting_value ? parseInt(setting.setting_value, 10) : 100;
+    refundAmount = (Number(payment.amount) * pct) / 100;
+  }
+
+  const { error: cancelError } = await supabase.from('order_cancellations').insert({
+    order_id: orderId,
+    cancelled_by: 'user',
+    reason: reason.trim(),
+    refund_status: refundAmount > 0 ? 'pending' : 'processed',
+    refund_amount: refundAmount,
+  });
+  if (cancelError) {
+    return { success: false, error: cancelError.message };
+  }
+
+  const { error: updateError } = await supabase
+    .from('orders')
+    .update({ status: 'cancelled' })
+    .eq('id', orderId);
+  if (updateError) {
+    return { success: false, error: updateError.message };
+  }
+
+  await supabase.from('order_timeline').insert({
+    order_id: orderId,
+    event_type: 'cancelled',
+    status_before: order.status,
+    status_after: 'cancelled',
+    details: { cancellation_reason: reason.trim() },
+    triggered_by: 'user',
+    created_by: userId,
+  });
+
+  return {
+    success: true,
+    refundAmount,
+    message:
+      refundAmount > 0
+        ? `Pesanan dibatalkan. Refund Rp ${refundAmount.toLocaleString('id-ID')} diproses 3-5 hari kerja.`
+        : 'Pesanan berhasil dibatalkan.',
+  };
+}
+
+/**
+ * Riwayat pesanan user (semua status), terbaru dulu.
+ * Dipakai tab Aktivitas untuk menampilkan pesanan sebelumnya.
+ */
+export async function fetchOrderHistory(userId: string, limit = 30) {
+  const { data, error } = await supabase
+    .from('orders')
+    .select(ORDER_DETAIL_SELECT)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) {
+    console.warn('fetchOrderHistory error:', error.message);
+    return [];
+  }
+  return data ?? [];
+}

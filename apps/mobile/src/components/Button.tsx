@@ -77,11 +77,11 @@ export default function Button({
 
 const styles = StyleSheet.create({
   baseButton: {
-    height: 48,
-    borderRadius: 12,
+    height: 52,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     flexDirection: 'row',
   },
   contentRow: {
@@ -93,11 +93,17 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   baseText: {
-    fontSize: 14,
-    fontWeight: 'bold',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.2,
   },
   primary: {
     backgroundColor: colors.primary,
+    shadowColor: colors.primaryDark,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 4,
   },
   primaryText: {
     color: colors.white,

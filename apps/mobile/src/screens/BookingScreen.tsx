@@ -1,23 +1,28 @@
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  ScrollView,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+  Image,
+  Platform,
+  KeyboardAvoidingView,
+  TextInput,
+  useWindowDimensions,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { File } from 'expo-file-system';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { colors } from '../theme/colors';
-import Input from '../components/Input';
 import Button from '../components/Button';
 import { supabase } from '../utils/supabase';
 
 interface BookingScreenProps {
   userId: string;
-  patientName: string;
-  setPatientName: (name: string) => void;
-  patientAge: string;
-  setPatientAge: (age: string) => void;
-  patientGender: 'Laki-laki' | 'Perempuan';
-  setPatientGender: (gender: 'Laki-laki' | 'Perempuan') => void;
-  selectedHospital: string;
-  setSelectedHospital: (hospital: string) => void;
-  conditionNotes: string;
-  setConditionNotes: (notes: string) => void;
   onSubmit: () => void;
 }
 
@@ -27,121 +32,245 @@ interface Package {
   id: string;
   name: string;
   duration: string;
+  durationHours: number;
   price: number;
   description: string;
+  tier: string;
 }
 
-const STATIC_PACKAGES: Package[] = [
-  {
-    id: 'siaga_8',
-    name: 'Paket Siaga',
-    duration: '8 Jam',
-    price: 150000,
-    description: 'Pendampingan dasar untuk pemeriksaan jalan atau kontrol rutin.'
-  },
-  {
-    id: 'tenang_12',
-    name: 'Paket Tenang',
-    duration: '12 Jam',
-    price: 180000,
-    description: 'Cocok untuk menemani pasien rawat inap pasca-operasi minor.'
-  },
-  {
-    id: 'penuh_24',
-    name: 'Paket Siaga Penuh',
-    duration: '24 Jam',
-    price: 320000,
-    description: 'Pendampingan penuh siang & malam dengan pelaporan berkala.'
-  }
-];
+interface Mitra {
+  id: string;
+  full_name: string;
+  avatar_url: string | null;
+  gender: string | null;
+  specializations: string[];
+  experience: number;
+  totalOrders: number;
+  is_verified: boolean;
+}
 
-const STATIC_HOSPITALS = [
-  'RS Cipto Mangunkusumo',
-  'RS Dharmais Jakarta',
-  'RS Sardjito Yogyakarta',
-  'RS Hasan Sadikin Bandung',
-  'RS Dr. Soetomo Surabaya'
-];
+interface Hospital {
+  id: string;
+  name: string;
+}
 
-export default function BookingScreen({
-  userId,
-  patientName,
-  setPatientName,
-  patientAge,
-  setPatientAge,
-  patientGender,
-  setPatientGender,
-  selectedHospital,
-  setSelectedHospital,
-  conditionNotes,
-  setConditionNotes,
-  onSubmit
-}: BookingScreenProps) {
+const TIER_META: Record<string, { label: string; color: string; icon: string }> = {
+  bronze: { label: 'Bronze', color: '#B45309', icon: '🥉' },
+  silver: { label: 'Silver', color: '#64748B', icon: '🥈' },
+  gold: { label: 'Gold', color: '#D97706', icon: '🥇' },
+};
+const TIERS_ORDER = ['bronze', 'silver', 'gold'];
+
+/**
+ * Field teks mandiri (didefinisikan di module scope, bukan inline) agar tidak
+ * pernah di-remount saat parent re-render — ini kunci agar keyboard tidak
+ * "loncat"/tertutup saat mengetik.
+ */
+function Field({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  keyboardType = 'default',
+  icon,
+  multiline = false,
+  optional = false,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (t: string) => void;
+  placeholder?: string;
+  keyboardType?: 'default' | 'numeric';
+  icon?: string;
+  multiline?: boolean;
+  optional?: boolean;
+}) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>
+        {label} {!optional && <Text style={styles.req}>*</Text>}
+      </Text>
+      <View
+        style={[
+          styles.fieldBox,
+          multiline && styles.fieldBoxMultiline,
+          focused && styles.fieldBoxFocused,
+        ]}
+      >
+        {icon && !multiline && (
+          <Ionicons name={icon as any} size={18} color={focused ? colors.primary : colors.textLight} style={{ marginRight: 10 }} />
+        )}
+        <TextInput
+          style={[styles.fieldInput, multiline && styles.fieldInputMultiline]}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor="#9DB0AA"
+          keyboardType={keyboardType}
+          multiline={multiline}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+        />
+      </View>
+    </View>
+  );
+}
+
+export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) {
+  const { width } = useWindowDimensions();
+  // Layout responsif: chip gender & jadwal sejajar, avatar mitra menyesuaikan lebar.
+  const isNarrow = width < 360;
+
+  const [patientName, setPatientName] = useState('');
+  const [patientAge, setPatientAge] = useState('');
+  const [patientGender, setPatientGender] = useState<'Laki-laki' | 'Perempuan'>('Laki-laki');
+  const [selectedHospital, setSelectedHospital] = useState('');
+  const [conditionNotes, setConditionNotes] = useState('');
+
   const [step, setStep] = useState<BookingStep>(1);
-  const [packages, setPackages] = useState<Package[]>(STATIC_PACKAGES);
-  const [hospitals, setHospitals] = useState<string[]>(STATIC_HOSPITALS);
-  const [dbHospitals, setDbHospitals] = useState<{ id: string; name: string }[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const [selectedPackage, setSelectedPackage] = useState<Package>(STATIC_PACKAGES[1]);
-  const [selectedDate, setSelectedDate] = useState('Besok, 2 Juli 2026');
+  const [packages, setPackages] = useState<Package[]>([]);
+  const [hospitals, setHospitals] = useState<Hospital[]>([]);
+  const [mitras, setMitras] = useState<Mitra[]>([]);
+
+  const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
+  const [selectedHospitalId, setSelectedHospitalId] = useState<string>('');
   const [showHospitalDropdown, setShowHospitalDropdown] = useState(false);
+
+  const [roomNumber, setRoomNumber] = useState('');
+  const [diagnosis, setDiagnosis] = useState('');
+
+  const [mitraGender, setMitraGender] = useState<string>('');
+  const [selectedMitraId, setSelectedMitraId] = useState<string>('');
+
+  const [startDate, setStartDate] = useState<Date | null>(null);
+  const [startTime, setStartTime] = useState<Date | null>(null);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
+
   const [proofUploaded, setProofUploaded] = useState(false);
+  const [proofUri, setProofUri] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Fetch data secara real-time dari Supabase
   useEffect(() => {
-    async function loadDbData() {
+    async function loadData() {
       try {
-        // 1. Ambil data Paket Layanan
-        const { data: dbPkgs, error: pkgError } = await supabase
-          .from('service_packages')
-          .select('id, name, duration_hours, base_price, description')
-          .order('duration_hours');
+        const [pkgRes, hospRes, mitraRes] = await Promise.all([
+          supabase
+            .from('service_packages')
+            .select('id, name, duration_hours, base_price, price_per_unit, description, tier')
+            .order('duration_hours'),
+          supabase.from('hospitals').select('id, name').order('name'),
+          supabase.rpc('get_available_mitras'),
+        ]);
 
-        if (!pkgError && dbPkgs && dbPkgs.length > 0) {
-          const mapped = dbPkgs.map((p: any) => ({
+        if (pkgRes.data && pkgRes.data.length > 0) {
+          const mapped: Package[] = pkgRes.data.map((p: any) => ({
             id: p.id,
             name: p.name || `Paket ${p.duration_hours} Jam`,
             duration: `${p.duration_hours} Jam`,
-            price: Number(p.base_price),
-            description: p.description || `Layanan pendampingan selama ${p.duration_hours} jam.`
+            durationHours: Number(p.duration_hours) || 0,
+            price: Number(p.base_price ?? p.price_per_unit ?? 0),
+            description: p.description || `Layanan pendampingan ${p.duration_hours} jam.`,
+            tier: (p.tier || 'bronze').toLowerCase(),
           }));
           setPackages(mapped);
-          setSelectedPackage(mapped[1] || mapped[0]);
         }
 
-        // 2. Ambil data Rumah Sakit
-        const { data: dbHosps, error: hospError } = await supabase
-          .from('hospitals')
-          .select('id, name')
-          .order('name');
+        if (hospRes.data && hospRes.data.length > 0) {
+          setHospitals(hospRes.data);
+          setSelectedHospitalId(hospRes.data[0].id);
+          setSelectedHospital(hospRes.data[0].name);
+        }
 
-        if (!hospError && dbHosps && dbHosps.length > 0) {
-          setDbHospitals(dbHosps);
-          setHospitals(dbHosps.map((h: any) => h.name));
-          setSelectedHospital(dbHosps[0].name);
+        let mitraRows: any[] = mitraRes.data || [];
+        if (mitraRes.error) {
+          console.warn('RPC get_available_mitras gagal, fallback:', mitraRes.error.message);
+          const fb = await supabase
+            .from('mitras')
+            .select('id, gender, specializations, experience, total_orders_completed, is_verified, users(full_name, avatar_url)')
+            .eq('is_verified', true)
+            .eq('is_available', true);
+          mitraRows = (fb.data || []).map((m: any) => ({
+            id: m.id,
+            full_name: m.users?.full_name,
+            avatar_url: m.users?.avatar_url,
+            gender: m.gender,
+            specializations: m.specializations,
+            experience: m.experience,
+            total_orders_completed: m.total_orders_completed,
+            is_verified: m.is_verified,
+          }));
+        }
+
+        if (mitraRows.length > 0) {
+          const mappedMitra: Mitra[] = mitraRows.map((m: any) => ({
+            id: m.id,
+            full_name: m.full_name || 'Mitra Pendamping',
+            avatar_url: m.avatar_url || null,
+            gender: m.gender || null,
+            specializations:
+              Array.isArray(m.specializations) && m.specializations.length ? m.specializations : ['Pendamping Pasien'],
+            experience: Number(m.experience) || 0,
+            totalOrders: Number(m.total_orders_completed) || 0,
+            is_verified: !!m.is_verified,
+          }));
+          setMitras(mappedMitra);
         }
       } catch (err) {
-        console.warn('Gagal memuat data dari Supabase:', err);
+        console.warn('Gagal memuat data booking:', err);
+      } finally {
+        setLoading(false);
       }
     }
-    loadDbData();
+    loadData();
   }, []);
 
-  const formatRupiah = (value: number) => {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0
-    }).format(value);
-  };
+  const formatRupiah = (value: number) =>
+    new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value);
+
+  const filteredMitras = useMemo(() => {
+    if (!mitraGender) return mitras;
+    return mitras.filter((m) => m.gender === mitraGender || !m.gender);
+  }, [mitraGender, mitras]);
+
+  const groupedPackages = useMemo(() => {
+    return packages.reduce((acc: Record<string, Package[]>, pkg) => {
+      const tier = pkg.tier || 'bronze';
+      if (!acc[tier]) acc[tier] = [];
+      acc[tier].push(pkg);
+      return acc;
+    }, {});
+  }, [packages]);
 
   const handleNextStep = () => {
     if (step === 1) {
+      if (!patientName.trim() || !patientAge.trim()) {
+        Alert.alert('Form Belum Lengkap', 'Nama dan usia pasien wajib diisi.');
+        return;
+      }
+      if (!selectedHospitalId) {
+        Alert.alert('Form Belum Lengkap', 'Silakan pilih rumah sakit tujuan.');
+        return;
+      }
+      if (!diagnosis.trim()) {
+        Alert.alert('Form Belum Lengkap', 'Diagnosa / keluhan pasien wajib diisi.');
+        return;
+      }
       setStep(2);
     } else if (step === 2) {
-      if (!patientName || !patientAge) {
-        Alert.alert('Form Belum Lengkap', 'Nama pasien dan usia wajib diisi untuk melanjutkan.');
+      if (!selectedMitraId) {
+        Alert.alert('Pilih Mitra', 'Silakan pilih mitra pendamping terlebih dahulu.');
+        return;
+      }
+      if (!selectedPackage) {
+        Alert.alert('Pilih Paket', 'Silakan pilih paket layanan.');
+        return;
+      }
+      if (!startDate || !startTime) {
+        Alert.alert('Pilih Jadwal', 'Tanggal dan waktu mulai wajib diisi.');
         return;
       }
       setStep(3);
@@ -149,26 +278,51 @@ export default function BookingScreen({
   };
 
   const handlePrevStep = () => {
-    if (step > 1) {
-      setStep((prev) => (prev - 1) as BookingStep);
+    if (step > 1) setStep((prev) => (prev - 1) as BookingStep);
+  };
+
+  const pickProof = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Izin Diperlukan', 'Beri izin akses galeri untuk mengunggah bukti transfer.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      quality: 0.7,
+    });
+    if (!result.canceled && result.assets?.[0]?.uri) {
+      setProofUri(result.assets[0].uri);
+      setProofUploaded(true);
     }
   };
 
-  const simulateUploadProof = () => {
-    Alert.alert(
-      'Unggah Bukti Transfer',
-      'Pilih gambar bukti transfer Anda dari galeri ponsel (simulasi).',
-      [
-        { text: 'Batal', style: 'cancel' },
-        { 
-          text: 'Pilih Bukti_Bayar.jpg', 
-          onPress: () => {
-            setProofUploaded(true);
-            Alert.alert('Berhasil', 'Bukti transfer berhasil diunggah.');
-          } 
-        }
-      ]
-    );
+  const uploadProof = async (): Promise<string | null> => {
+    if (!proofUri) return null;
+    const ext = (proofUri.split('.').pop()?.split('?')[0] || 'jpg').toLowerCase();
+    const fileName = `${userId}-${Date.now()}.${ext}`;
+    const contentType = `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+
+    // Baca file lokal jadi bytes. `fetch(file://).arrayBuffer()` kerap menggantung
+    // di Android/Hermes, jadi pakai expo-file-system yang andal untuk file lokal.
+    const bytes = await new File(proofUri).bytes();
+
+    const { error: uploadError } = await supabase.storage
+      .from('payment_proofs')
+      .upload(fileName, bytes, { contentType, upsert: false });
+    if (uploadError) {
+      throw new Error(`Gagal mengunggah bukti transfer: ${uploadError.message}`);
+    }
+    const { data } = supabase.storage.from('payment_proofs').getPublicUrl(fileName);
+    return data.publicUrl;
+  };
+
+  const buildStartDatetime = (): string | null => {
+    if (!startDate || !startTime) return null;
+    const d = new Date(startDate);
+    d.setHours(startTime.getHours(), startTime.getMinutes(), 0, 0);
+    return d.toISOString();
   };
 
   const handleFinalSubmit = async () => {
@@ -176,653 +330,495 @@ export default function BookingScreen({
       Alert.alert('Bukti Belum Diunggah', 'Harap unggah bukti transfer pembayaran terlebih dahulu.');
       return;
     }
+    if (!selectedPackage || !selectedMitraId || !selectedHospitalId) {
+      Alert.alert('Data Tidak Lengkap', 'Pastikan paket, mitra, dan rumah sakit sudah dipilih.');
+      return;
+    }
 
     setIsSubmitting(true);
-
     try {
-      // Dapatkan UUID rumah sakit
-      const matchedHosp = dbHospitals.find(h => h.name === selectedHospital);
-      const hospitalId = matchedHosp?.id || null;
+      const proofUrl = await uploadProof();
+      const totalAmount = selectedPackage.price;
+      if (totalAmount <= 0) throw new Error('Harga paket tidak valid. Silakan pilih paket lain.');
 
-      // Dapatkan UUID paket layanan
-      const matchedPkgId = selectedPackage.id;
+      const orderNumber = `PGH-${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`;
+      const patientCondition = [diagnosis.trim(), roomNumber.trim() ? `Ruangan: ${roomNumber.trim()}` : '']
+        .filter(Boolean)
+        .join(' | ');
+      const orderNotes =
+        [
+          selectedPackage.durationHours ? `Durasi: ${selectedPackage.durationHours} jam` : '',
+          conditionNotes.trim() ? `Catatan: ${conditionNotes.trim()}` : '',
+        ]
+          .filter(Boolean)
+          .join(' | ') || null;
+      const startDatetime = buildStartDatetime();
 
-      // 1. Simpan data pesanan ke Supabase
       const { data: newOrder, error: orderError } = await supabase
         .from('orders')
-        .insert([
-          {
-            user_id: userId,
-            package_id: matchedPkgId.includes('_') ? null : matchedPkgId, // Jika masih memakai dummy, gunakan null agar tak langgar foreign key
-            hospital_id: hospitalId,
-            patient_name: patientName,
-            patient_age: parseInt(patientAge) || 60,
-            patient_condition: conditionNotes || 'Pemulihan umum',
-            status: 'pending_payment',
-            total_price: selectedPackage.price
-          }
-        ])
+        .insert({
+          order_number: orderNumber,
+          user_id: userId,
+          mitra_id: selectedMitraId,
+          hospital_id: selectedHospitalId,
+          package_id: selectedPackage.id,
+          patient_name: patientName,
+          patient_age: parseInt(patientAge, 10) || 0,
+          patient_condition: patientCondition,
+          status: 'pending_payment',
+          total_amount: totalAmount,
+          mitra_earnings: totalAmount * 0.85,
+          start_datetime: startDatetime,
+          order_notes: orderNotes,
+        })
         .select()
         .single();
 
-      if (orderError) {
-        throw new Error(orderError.message);
-      }
+      if (orderError) throw new Error(orderError.message);
 
-      // 2. Simpan rincian pembayaran ke Supabase
-      const { error: paymentError } = await supabase
-        .from('payments')
-        .insert([
-          {
-            order_id: newOrder.id,
-            user_id: userId,
-            amount: selectedPackage.price,
-            status: 'pending',
-            method: 'bank_transfer',
-            reference: 'PAY-' + Date.now()
-          }
-        ]);
-
-      if (paymentError) {
-        console.warn('Gagal menyimpan record pembayaran:', paymentError.message);
-      }
+      const { error: paymentError } = await supabase.from('payments').insert({
+        order_id: newOrder.id,
+        amount: totalAmount,
+        proof_of_transfer_url: proofUrl,
+        status: 'pending',
+      });
+      if (paymentError) console.warn('Gagal menyimpan pembayaran:', paymentError.message);
 
       setIsSubmitting(false);
-      Alert.alert(
-        'Pesanan Sukses!',
-        'Pesanan telah terkirim ke database. Admin akan memverifikasi bukti transfer Anda.',
-        [{ text: 'Lacak Sekarang', onPress: onSubmit }]
-      );
+      Alert.alert('Pesanan Sukses!', `Pesanan ${orderNumber} terkirim. Admin akan memverifikasi bukti transfer Anda.`, [
+        { text: 'Lacak Sekarang', onPress: onSubmit },
+      ]);
     } catch (err: any) {
       setIsSubmitting(false);
       Alert.alert('Gagal Membuat Pesanan', err.message || 'Terjadi kesalahan sistem.');
     }
   };
 
-  return (
-    <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-      {/* Progress Stepper */}
-      <View style={styles.stepperContainer}>
-        <View style={styles.stepperHeader}>
-          <Text style={styles.stepperText}>Langkah {step} dari 3</Text>
-          <Text style={styles.stepperTitle}>
-            {step === 1 && 'Pilih Paket & Jadwal'}
-            {step === 2 && 'Detail Informasi Pasien'}
-            {step === 3 && 'Pembayaran & Konfirmasi'}
-          </Text>
-        </View>
-        <View style={styles.progressBar}>
-          <View style={[
-            styles.progressFill, 
-            { width: step === 1 ? '33%' : step === 2 ? '66%' : '100%' }
-          ]} />
-        </View>
+  if (loading) {
+    return (
+      <View style={styles.loaderScreen}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={styles.loaderScreenText}>Memuat data pemesanan...</Text>
       </View>
+    );
+  }
 
-      {/* STEP 1: PILIH PAKET DAN JADWAL */}
-      {step === 1 && (
-        <View style={styles.stepContainer}>
-          <Text style={styles.sectionLabel}>Pilih Paket Layanan</Text>
-          {packages.map((pkg) => (
-            <TouchableOpacity
-              key={pkg.id}
-              style={[
-                styles.packageCard,
-                selectedPackage.id === pkg.id && styles.packageCardActive
-              ]}
-              onPress={() => setSelectedPackage(pkg)}
-            >
-              <View style={styles.packageHeader}>
-                <Text style={styles.packageName}>{pkg.name} ({pkg.duration})</Text>
-                <Text style={styles.packagePrice}>{formatRupiah(pkg.price)}</Text>
-              </View>
-              <Text style={styles.packageDesc}>{pkg.description}</Text>
-            </TouchableOpacity>
-          ))}
+  const selectedMitra = mitras.find((m) => m.id === selectedMitraId);
+  const stepTitle = step === 1 ? 'Detail Informasi Pasien' : step === 2 ? 'Pilih Pendamping & Paket' : 'Pembayaran & Konfirmasi';
 
-          <Text style={styles.sectionLabel}>Pilih Tanggal Mulai</Text>
-          <View style={styles.datePickerRow}>
-            {['Hari Ini', 'Besok, 2 Juli 2026', 'Jumat, 3 Juli 2026'].map((date) => (
-              <TouchableOpacity
-                key={date}
-                style={[
-                  styles.dateChip,
-                  selectedDate === date && styles.dateChipActive
-                ]}
-                onPress={() => setSelectedDate(date)}
-              >
-                <Text style={[
-                  styles.dateChipText,
-                  selectedDate === date && styles.dateChipTextActive
-                ]}>{date}</Text>
-              </TouchableOpacity>
-            ))}
+  return (
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}
+    >
+      <ScrollView
+        style={styles.scrollRoot}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Progress Stepper */}
+        <View style={styles.stepperContainer}>
+          <Text style={styles.stepperText}>LANGKAH {step} DARI 3</Text>
+          <Text style={styles.stepperTitle}>{stepTitle}</Text>
+          <View style={styles.progressBar}>
+            <View style={[styles.progressFill, { width: step === 1 ? '33%' : step === 2 ? '66%' : '100%' }]} />
           </View>
-
-          <Button
-            title="Lanjutkan"
-            onPress={handleNextStep}
-            iconName="arrow-forward"
-            style={styles.actionBtn}
-          />
         </View>
-      )}
 
-      {/* STEP 2: DETAIL INFORMASI PASIEN */}
-      {step === 2 && (
-        <View style={styles.stepContainer}>
-          <View style={styles.formCard}>
-            <Input
-              label="Nama Lengkap Pasien *"
-              value={patientName}
-              onChangeText={setPatientName}
-              placeholder="Masukkan nama lengkap pasien"
-              iconName="person-outline"
-            />
+        {/* STEP 1 */}
+        {step === 1 && (
+          <View style={styles.stepContainer}>
+            <View style={styles.formCard}>
+              <Field label="Nama Lengkap Pasien" value={patientName} onChangeText={setPatientName} placeholder="Masukkan nama lengkap pasien" icon="person-outline" />
 
-            <View style={styles.formRow}>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Input
-                  label="Usia Pasien *"
-                  value={patientAge}
-                  onChangeText={setPatientAge}
-                  placeholder="Contoh: 65"
-                  keyboardType="numeric"
-                  iconName="calendar-outline"
-                />
-              </View>
-              <View style={{ flex: 1.2 }}>
-                <Text style={styles.formLabel}>Jenis Kelamin *</Text>
-                <View style={styles.genderContainer}>
-                  <TouchableOpacity
-                    style={[
-                      styles.genderChip,
-                      patientGender === 'Laki-laki' && styles.genderChipActive
-                    ]}
-                    onPress={() => setPatientGender('Laki-laki')}
-                  >
-                    <Text style={[
-                      styles.genderChipText,
-                      patientGender === 'Laki-laki' && styles.genderChipTextActive
-                    ]}>Laki-laki</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.genderChip,
-                      patientGender === 'Perempuan' && styles.genderChipActive
-                    ]}
-                    onPress={() => setPatientGender('Perempuan')}
-                  >
-                    <Text style={[
-                      styles.genderChipText,
-                      patientGender === 'Perempuan' && styles.genderChipTextActive
-                    ]}>Perempuan</Text>
-                  </TouchableOpacity>
+              <View style={[styles.row, isNarrow && styles.rowStacked]}>
+                <View style={styles.rowItem}>
+                  <Field label="Usia Pasien" value={patientAge} onChangeText={setPatientAge} placeholder="65" keyboardType="numeric" icon="calendar-outline" />
                 </View>
+                <View style={styles.rowItem}>
+                  <Text style={styles.fieldLabel}>Jenis Kelamin <Text style={styles.req}>*</Text></Text>
+                  <View style={styles.chipRow}>
+                    {(['Laki-laki', 'Perempuan'] as const).map((g) => (
+                      <TouchableOpacity key={g} style={[styles.chip, patientGender === g && styles.chipActive]} onPress={() => setPatientGender(g)}>
+                        <Text style={[styles.chipText, patientGender === g && styles.chipTextActive]}>{g}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.fieldLabel}>Rumah Sakit Tujuan <Text style={styles.req}>*</Text></Text>
+                <TouchableOpacity style={styles.dropdown} onPress={() => setShowHospitalDropdown(!showHospitalDropdown)}>
+                  <Text style={styles.dropdownText}>{selectedHospital || 'Pilih rumah sakit'}</Text>
+                  <Ionicons name={showHospitalDropdown ? 'chevron-up' : 'chevron-down'} size={18} color="#64748B" />
+                </TouchableOpacity>
+                {showHospitalDropdown && (
+                  <View style={styles.dropdownMenu}>
+                    {hospitals.map((h) => (
+                      <TouchableOpacity
+                        key={h.id}
+                        style={styles.dropdownItem}
+                        onPress={() => {
+                          setSelectedHospital(h.name);
+                          setSelectedHospitalId(h.id);
+                          setShowHospitalDropdown(false);
+                        }}
+                      >
+                        <Text style={styles.dropdownItemText}>{h.name}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+              </View>
+
+              <Field label="Nomor Ruangan / Kamar" value={roomNumber} onChangeText={setRoomNumber} placeholder="Melati 302 (opsional)" icon="bed-outline" optional />
+              <Field label="Diagnosa / Keluhan Pasien" value={diagnosis} onChangeText={setDiagnosis} placeholder="Pasca operasi, stroke, perlu bantuan mobilitas" multiline />
+              <Field label="Catatan Khusus Tambahan" value={conditionNotes} onChangeText={setConditionNotes} placeholder="Instruksi khusus untuk mitra (opsional)" multiline optional />
+
+              <Button title="Lanjutkan" onPress={handleNextStep} iconName="arrow-forward" style={styles.fullBtn} />
+            </View>
+          </View>
+        )}
+
+        {/* STEP 2 */}
+        {step === 2 && (
+          <View style={styles.stepContainer}>
+            <Text style={styles.sectionLabel}>Preferensi Gender Mitra *</Text>
+            <View style={styles.chipRow}>
+              {['Laki-laki', 'Perempuan'].map((g) => (
+                <TouchableOpacity key={g} style={[styles.chip, mitraGender === g && styles.chipActive]} onPress={() => setMitraGender(g)}>
+                  <Text style={[styles.chipText, mitraGender === g && styles.chipTextActive]}>{g}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {mitraGender !== '' && (
+              <>
+                <Text style={styles.sectionLabel}>Pilih Mitra Pendamping *</Text>
+                {filteredMitras.length === 0 ? (
+                  <View style={styles.emptyBox}>
+                    <Text style={styles.emptyText}>Belum ada mitra tersedia untuk preferensi ini.</Text>
+                  </View>
+                ) : (
+                  <View style={styles.mitraGrid}>
+                    {filteredMitras.map((m) => {
+                      const isSelected = selectedMitraId === m.id;
+                      return (
+                        <TouchableOpacity
+                          key={m.id}
+                          style={[styles.mitraTile, isSelected && styles.cardActive]}
+                          onPress={() => setSelectedMitraId(m.id)}
+                          activeOpacity={0.8}
+                        >
+                          {isSelected && (
+                            <View style={styles.mitraCheck}>
+                              <Ionicons name="checkmark" size={12} color="#FFF" />
+                            </View>
+                          )}
+                          {m.avatar_url ? (
+                            <Image source={{ uri: m.avatar_url }} style={styles.mitraTileAvatar} />
+                          ) : (
+                            <View
+                              style={[
+                                styles.mitraTileAvatar,
+                                styles.avatarFallback,
+                                { backgroundColor: m.gender === 'Perempuan' ? '#EC4899' : '#3B82F6' },
+                              ]}
+                            >
+                              <Text style={styles.avatarText}>{m.full_name.charAt(0).toUpperCase()}</Text>
+                            </View>
+                          )}
+                          <Text style={styles.mitraTileName} numberOfLines={2}>{m.full_name}</Text>
+                          <View style={styles.mitraTileMetaRow}>
+                            <Ionicons name="briefcase-outline" size={11} color={colors.textLight} />
+                            <Text style={styles.mitraTileMeta}>
+                              {m.experience > 0 ? `${m.experience} th pengalaman` : 'Mitra baru'}
+                            </Text>
+                          </View>
+                          <View style={styles.mitraTileSkills}>
+                            {m.specializations.slice(0, 2).map((s) => (
+                              <View key={s} style={styles.skillBadge}>
+                                <Text style={styles.skillBadgeText} numberOfLines={1}>{s}</Text>
+                              </View>
+                            ))}
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                )}
+              </>
+            )}
+
+            <Text style={styles.sectionLabel}>Pilih Paket Layanan *</Text>
+            {TIERS_ORDER.filter((t) => groupedPackages[t]?.length).map((tier) => (
+              <View key={tier} style={{ marginBottom: 8 }}>
+                <Text style={[styles.tierLabel, { color: TIER_META[tier]?.color }]}>
+                  {TIER_META[tier]?.icon} {TIER_META[tier]?.label}
+                </Text>
+                {groupedPackages[tier].map((pkg) => (
+                  <TouchableOpacity key={pkg.id} style={[styles.packageCard, selectedPackage?.id === pkg.id && styles.cardActive]} onPress={() => setSelectedPackage(pkg)}>
+                    <View style={styles.packageHeader}>
+                      <Text style={styles.packageName} numberOfLines={1}>{pkg.name} ({pkg.duration})</Text>
+                      <Text style={styles.packagePrice}>{formatRupiah(pkg.price)}</Text>
+                    </View>
+                    <Text style={styles.packageDesc}>{pkg.description}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ))}
+
+            <Text style={styles.sectionLabel}>Jadwal Mulai *</Text>
+            <View style={styles.row}>
+              <TouchableOpacity style={[styles.scheduleBox, styles.rowItem]} onPress={() => setShowDatePicker(true)}>
+                <Ionicons name="calendar-outline" size={18} color={colors.primary} />
+                <Text style={styles.scheduleText} numberOfLines={1}>
+                  {startDate ? startDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Pilih Tanggal'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.scheduleBox, styles.rowItem]} onPress={() => setShowTimePicker(true)}>
+                <Ionicons name="time-outline" size={18} color={colors.primary} />
+                <Text style={styles.scheduleText} numberOfLines={1}>
+                  {startTime ? startTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'Pilih Jam'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {showDatePicker && (
+              <DateTimePicker
+                value={startDate || new Date()}
+                mode="date"
+                minimumDate={new Date()}
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={(event, date) => {
+                  setShowDatePicker(false);
+                  if (event.type === 'set' && date) setStartDate(date);
+                }}
+              />
+            )}
+            {showTimePicker && (
+              <DateTimePicker
+                value={startTime || new Date()}
+                mode="time"
+                is24Hour
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={(event, date) => {
+                  setShowTimePicker(false);
+                  if (event.type === 'set' && date) setStartTime(date);
+                }}
+              />
+            )}
+
+            <View style={styles.navRow}>
+              <Button title="Kembali" type="outline" onPress={handlePrevStep} style={styles.navBtn} />
+              <Button title="Lanjutkan" onPress={handleNextStep} style={styles.navBtn} />
+            </View>
+          </View>
+        )}
+
+        {/* STEP 3 */}
+        {step === 3 && selectedPackage && (
+          <View style={styles.stepContainer}>
+            <Text style={styles.sectionLabel}>Ringkasan Pesanan</Text>
+            <View style={styles.invoiceCard}>
+              {[
+                ['Layanan', `${selectedPackage.name} (${selectedPackage.duration})`],
+                ['Mitra', selectedMitra?.full_name || '-'],
+                ['Jadwal', `${startDate?.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })} • ${startTime?.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`],
+                ['Pasien', `${patientName} (${patientAge} th, ${patientGender})`],
+                ['Rumah Sakit', selectedHospital],
+              ].map(([label, val]) => (
+                <View key={label} style={styles.invoiceRow}>
+                  <Text style={styles.invoiceLabel}>{label}</Text>
+                  <Text style={styles.invoiceValue}>{val}</Text>
+                </View>
+              ))}
+              <View style={styles.divider} />
+              <View style={styles.totalRow}>
+                <Text style={styles.totalLabel}>Total Pembayaran</Text>
+                <Text style={styles.totalPrice}>{formatRupiah(selectedPackage.price)}</Text>
               </View>
             </View>
 
-            <View style={styles.formGroup}>
-              <Text style={styles.formLabel}>Rumah Sakit Tujuan *</Text>
-              <TouchableOpacity 
-                style={styles.formDropdownDummy}
-                onPress={() => setShowHospitalDropdown(!showHospitalDropdown)}
-              >
-                <Text style={styles.formDropdownText}>{selectedHospital}</Text>
-                <Ionicons name={showHospitalDropdown ? "chevron-up" : "chevron-down"} size={18} color="#64748B" />
-              </TouchableOpacity>
+            <Text style={styles.sectionLabel}>Transfer Rekening</Text>
+            <View style={styles.bankCard}>
+              <View style={styles.bankRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.bankName}>Bank Central Asia (BCA)</Text>
+                  <Text style={styles.bankAccount}>8720-199-201</Text>
+                  <Text style={styles.bankHolder}>a.n. PT Penjaga Hati Peduli Nusantara</Text>
+                </View>
+                <TouchableOpacity onPress={() => Alert.alert('Tersalin', 'Nomor rekening BCA berhasil disalin.')}>
+                  <Ionicons name="copy-outline" size={20} color={colors.primary} />
+                </TouchableOpacity>
+              </View>
+            </View>
 
-              {showHospitalDropdown && (
-                <View style={styles.dropdownMenu}>
-                  {hospitals.map((hospital) => (
-                    <TouchableOpacity
-                      key={hospital}
-                      style={styles.dropdownItem}
-                      onPress={() => {
-                        setSelectedHospital(hospital);
-                        setShowHospitalDropdown(false);
-                      }}
-                    >
-                      <Text style={styles.dropdownItemText}>{hospital}</Text>
-                    </TouchableOpacity>
-                  ))}
+            <Text style={styles.sectionLabel}>Unggah Bukti Transfer *</Text>
+            <TouchableOpacity style={[styles.uploadCard, proofUploaded && styles.cardActive]} onPress={pickProof} disabled={isSubmitting}>
+              {proofUploaded ? (
+                <View style={styles.uploadContent}>
+                  {proofUri && <Image source={{ uri: proofUri }} style={styles.proofPreview} resizeMode="cover" />}
+                  <Ionicons name="checkmark-circle" size={32} color={colors.primary} />
+                  <Text style={styles.uploadTextOk}>Bukti transfer berhasil dipilih</Text>
+                  <Text style={styles.uploadSub}>Ketuk untuk mengganti gambar</Text>
+                </View>
+              ) : (
+                <View style={styles.uploadContent}>
+                  <Ionicons name="cloud-upload-outline" size={32} color={colors.textLight} />
+                  <Text style={styles.uploadText}>Klik di sini untuk Unggah Bukti</Text>
+                  <Text style={styles.uploadSub}>Format JPG atau PNG maks 5MB</Text>
                 </View>
               )}
-            </View>
+            </TouchableOpacity>
 
-            <Input
-              label="Kondisi Khusus & Catatan Tambahan *"
-              value={conditionNotes}
-              onChangeText={setConditionNotes}
-              placeholder="Tulis kondisi klinis pasien (misal: pasca operasi, memerlukan bantuan ke toilet, dll.)"
-              multiline={true}
-              numberOfLines={4}
-            />
-
-            <View style={styles.btnNavRow}>
-              <Button
-                title="Kembali"
-                type="outline"
-                onPress={handlePrevStep}
-                style={{ flex: 1 }}
-              />
-              <Button
-                title="Lanjutkan"
-                onPress={handleNextStep}
-                style={{ flex: 1.5 }}
-              />
+            <View style={styles.navRow}>
+              <Button title="Kembali" type="outline" onPress={handlePrevStep} style={styles.navBtn} disabled={isSubmitting} />
+              <Button title="Konfirmasi & Bayar" onPress={handleFinalSubmit} loading={isSubmitting} style={styles.navBtn} />
             </View>
           </View>
-        </View>
-      )}
-
-      {/* STEP 3: PEMBAYARAN DAN KONFIRMASI */}
-      {step === 3 && (
-        <View style={styles.stepContainer}>
-          {/* Invoice Summary */}
-          <Text style={styles.sectionLabel}>Ringkasan Pesanan</Text>
-          <View style={styles.invoiceCard}>
-            <View style={styles.invoiceRow}>
-              <Text style={styles.invoiceLabel}>Layanan</Text>
-              <Text style={styles.invoiceValue}>{selectedPackage.name} ({selectedPackage.duration})</Text>
-            </View>
-            <View style={styles.invoiceRow}>
-              <Text style={styles.invoiceLabel}>Tanggal Mulai</Text>
-              <Text style={styles.invoiceValue}>{selectedDate}</Text>
-            </View>
-            <View style={styles.invoiceRow}>
-              <Text style={styles.invoiceLabel}>Pasien</Text>
-              <Text style={styles.invoiceValue}>{patientName} ({patientAge} th, {patientGender})</Text>
-            </View>
-            <View style={styles.invoiceRow}>
-              <Text style={styles.invoiceLabel}>Rumah Sakit</Text>
-              <Text style={styles.invoiceValue}>{selectedHospital}</Text>
-            </View>
-            <View style={styles.divider} />
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Total Pembayaran</Text>
-              <Text style={styles.totalPrice}>{formatRupiah(selectedPackage.price)}</Text>
-            </View>
-          </View>
-
-          {/* Bank Transfer Details */}
-          <Text style={styles.sectionLabel}>Transfer Rekening</Text>
-          <View style={styles.bankCard}>
-            <View style={styles.bankRow}>
-              <View>
-                <Text style={styles.bankName}>Bank Central Asia (BCA)</Text>
-                <Text style={styles.bankAccount}>8720-199-201</Text>
-                <Text style={styles.bankHolder}>a.n. PT Penjaga Hati Utama</Text>
-              </View>
-              <TouchableOpacity onPress={() => Alert.alert('Tersalin', 'Nomor rekening BCA berhasil disalin.')}>
-                <Ionicons name="copy-outline" size={20} color={colors.primary} />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Proof Upload Area */}
-          <Text style={styles.sectionLabel}>Unggah Bukti Transfer *</Text>
-          <TouchableOpacity 
-            style={[
-              styles.uploadCard,
-              proofUploaded && styles.uploadCardUploaded
-            ]}
-            onPress={simulateUploadProof}
-            disabled={isSubmitting}
-          >
-            {proofUploaded ? (
-              <View style={styles.uploadContent}>
-                <Ionicons name="checkmark-circle" size={32} color={colors.primary} />
-                <Text style={styles.uploadTextUploaded}>Bukti_Transfer.jpg Berhasil Diunggah</Text>
-                <Text style={styles.uploadSubtext}>Ketuk untuk mengganti gambar</Text>
-              </View>
-            ) : (
-              <View style={styles.uploadContent}>
-                <Ionicons name="cloud-upload-outline" size={32} color={colors.textLight} />
-                <Text style={styles.uploadText}>Klik di sini untuk Unggah Bukti</Text>
-                <Text style={styles.uploadSubtext}>Format JPG atau PNG maks 5MB</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-
-          <View style={[styles.btnNavRow, { marginTop: 24 }]}>
-            <Button
-              title="Kembali"
-              type="outline"
-              onPress={handlePrevStep}
-              style={{ flex: 1 }}
-              disabled={isSubmitting}
-            />
-            {isSubmitting ? (
-              <View style={styles.loaderContainer}>
-                <ActivityIndicator size="small" color={colors.primary} />
-                <Text style={styles.loaderText}>Menyimpan...</Text>
-              </View>
-            ) : (
-              <Button
-                title="Konfirmasi & Bayar"
-                onPress={handleFinalSubmit}
-                style={{ flex: 1.5 }}
-              />
-            )}
-          </View>
-        </View>
-      )}
-    </ScrollView>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  stepperContainer: {
-    marginBottom: 20,
-  },
-  stepperHeader: {
-    flexDirection: 'column',
-  },
-  stepperText: {
-    fontSize: 11,
-    color: colors.primary,
-    fontWeight: 'bold',
-    textTransform: 'uppercase',
-  },
-  stepperTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.textDark,
-    marginTop: 2,
-  },
-  progressBar: {
-    height: 4,
-    backgroundColor: '#E2E8F0',
-    borderRadius: 2,
-    marginTop: 10,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: colors.primary,
-    borderRadius: 2,
-  },
-  stepContainer: {
-    gap: 16,
-  },
-  sectionLabel: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.textDark,
-    marginTop: 8,
-    marginBottom: 2,
-  },
-  packageCard: {
+  flex: { flex: 1 },
+  scrollRoot: { flex: 1, backgroundColor: colors.background },
+  scrollContent: { padding: 16, paddingBottom: 48 },
+  loaderScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: colors.background },
+  loaderScreenText: { marginTop: 12, color: colors.textLight, fontSize: 13 },
+
+  stepperContainer: { marginBottom: 20 },
+  stepperText: { fontSize: 11, color: colors.primary, fontWeight: 'bold', letterSpacing: 0.5 },
+  stepperTitle: { fontSize: 18, fontWeight: '800', color: colors.textDark, marginTop: 2 },
+  progressBar: { height: 5, backgroundColor: '#E2E8F0', borderRadius: 3, marginTop: 10, overflow: 'hidden' },
+  progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 3 },
+
+  stepContainer: { gap: 14 },
+  sectionLabel: { fontSize: 14, fontWeight: 'bold', color: colors.textDark, marginTop: 4 },
+
+  formCard: { backgroundColor: colors.white, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.border },
+
+  // Field
+  field: { marginBottom: 14 },
+  fieldLabel: { fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 7 },
+  req: { color: colors.error },
+  fieldBox: { minHeight: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, backgroundColor: '#FBFDFC', flexDirection: 'row', alignItems: 'center' },
+  fieldBoxMultiline: { minHeight: 92, alignItems: 'flex-start', paddingVertical: 10 },
+  fieldBoxFocused: { borderColor: colors.primary, backgroundColor: colors.white },
+  fieldInput: { flex: 1, fontSize: 15, color: colors.textDark, paddingVertical: 0 },
+  fieldInputMultiline: { minHeight: 72, textAlignVertical: 'top' },
+
+  // Responsive rows
+  row: { flexDirection: 'row', gap: 10 },
+  rowStacked: { flexDirection: 'column' },
+  rowItem: { flex: 1 },
+
+  // Chips
+  chipRow: { flexDirection: 'row', gap: 8 },
+  chip: { flex: 1, height: 48, borderWidth: 1.5, borderColor: colors.border, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC' },
+  chipActive: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
+  chipText: { fontSize: 13, color: colors.textLight, fontWeight: '600' },
+  chipTextActive: { color: colors.primaryDark, fontWeight: 'bold' },
+
+  // Dropdown
+  dropdown: { height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, backgroundColor: '#FBFDFC', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dropdownText: { fontSize: 14, color: colors.textDark },
+  dropdownMenu: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 12, marginTop: 6, overflow: 'hidden' },
+  dropdownItem: { paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
+  dropdownItemText: { fontSize: 14, color: colors.textDark },
+
+  // Cards shared
+  cardActive: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
+
+  // Mitra
+  // Mitra grid (2 kolom, tanpa rating)
+  mitraGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  mitraTile: {
+    width: '48%',
+    flexGrow: 1,
     backgroundColor: colors.white,
     borderRadius: 16,
-    padding: 16,
+    padding: 12,
     borderWidth: 1.5,
     borderColor: colors.border,
+    alignItems: 'center',
   },
-  packageCardActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryLight,
-  },
-  packageHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  packageName: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.textDark,
-  },
-  packagePrice: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.primaryDark,
-  },
-  packageDesc: {
-    fontSize: 12,
-    color: colors.textLight,
-    lineHeight: 16,
-  },
-  datePickerRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  dateChip: {
-    flex: 1,
-    height: 40,
+  mitraCheck: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 20,
+    height: 20,
     borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.white,
   },
-  dateChipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryLight,
-  },
-  dateChipText: {
-    fontSize: 11,
-    color: colors.textLight,
-    fontWeight: 'medium',
+  mitraTileAvatar: { width: 54, height: 54, borderRadius: 18, borderWidth: 1, borderColor: colors.border },
+  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#FFF', fontSize: 22, fontWeight: 'bold' },
+  mitraTileName: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.textDark,
     textAlign: 'center',
+    marginTop: 9,
+    minHeight: 34,
   },
-  dateChipTextActive: {
-    color: colors.primaryDark,
-    fontWeight: 'bold',
-  },
-  formCard: {
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  formRow: {
-    flexDirection: 'row',
-  },
-  formLabel: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: '#334155',
-    marginBottom: 6,
-  },
-  formGroup: {
-    marginBottom: 16,
-  },
-  genderContainer: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  genderChip: {
-    flex: 1,
-    height: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
-  },
-  genderChipActive: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryLight,
-  },
-  genderChipText: {
-    fontSize: 13,
-    color: colors.textLight,
-    fontWeight: 'medium',
-  },
-  genderChipTextActive: {
-    color: colors.primaryDark,
-    fontWeight: 'bold',
-  },
-  formDropdownDummy: {
-    height: 48,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    backgroundColor: '#F8FAFC',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  formDropdownText: {
-    fontSize: 14,
-    color: colors.textDark,
-  },
-  dropdownMenu: {
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    marginTop: 4,
-    overflow: 'hidden',
-  },
-  dropdownItem: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  dropdownItemText: {
-    fontSize: 13,
-    color: colors.textDark,
-  },
-  btnNavRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
-  },
-  actionBtn: {
-    marginTop: 16,
-    height: 50,
-  },
-  invoiceCard: {
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  invoiceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  invoiceLabel: {
-    fontSize: 13,
-    color: colors.textLight,
-  },
-  invoiceValue: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: colors.textDark,
-    textAlign: 'right',
-    maxWidth: '65%',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginVertical: 12,
-  },
-  totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  totalLabel: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.textDark,
-  },
-  totalPrice: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: colors.primaryDark,
-  },
-  bankCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  bankRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  bankName: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: colors.textLight,
-    textTransform: 'uppercase',
-  },
-  bankAccount: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: colors.textDark,
-    marginTop: 4,
-    letterSpacing: 0.5,
-  },
-  bankHolder: {
-    fontSize: 12,
-    color: colors.textDark,
-    marginTop: 2,
-  },
-  uploadCard: {
-    height: 120,
-    backgroundColor: colors.white,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.border,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  uploadCardUploaded: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryLight,
-  },
-  uploadContent: {
-    alignItems: 'center',
-  },
-  uploadText: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: colors.textDark,
-    marginTop: 8,
-  },
-  uploadTextUploaded: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: colors.primaryDark,
-    marginTop: 8,
-  },
-  uploadSubtext: {
-    fontSize: 11,
-    color: colors.textLight,
-    marginTop: 3,
-  },
-  loaderContainer: {
-    flex: 1.5,
-    height: 48,
-    backgroundColor: colors.primaryLight,
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  loaderText: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: colors.primaryDark,
-  },
+  mitraTileMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  mitraTileMeta: { fontSize: 10.5, color: colors.textLight, fontWeight: '600' },
+  mitraTileSkills: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, justifyContent: 'center', marginTop: 8 },
+  skillBadge: { backgroundColor: colors.primaryLight, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 3, maxWidth: '100%' },
+  skillBadgeText: { fontSize: 9.5, fontWeight: '700', color: colors.primaryDark },
+
+  emptyBox: { padding: 20, backgroundColor: '#F8FAFC', borderRadius: 12, alignItems: 'center' },
+  emptyText: { fontSize: 13, color: colors.textLight, textAlign: 'center' },
+
+  // Package
+  tierLabel: { fontSize: 12, fontWeight: '900', marginBottom: 6, letterSpacing: 0.5 },
+  packageCard: { backgroundColor: colors.white, borderRadius: 16, padding: 14, borderWidth: 1.5, borderColor: colors.border, marginBottom: 8 },
+  packageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 },
+  packageName: { fontSize: 14, fontWeight: 'bold', color: colors.textDark, flex: 1 },
+  packagePrice: { fontSize: 14, fontWeight: 'bold', color: colors.primaryDark },
+  packageDesc: { fontSize: 12, color: colors.textLight, lineHeight: 16 },
+
+  // Schedule
+  scheduleBox: { height: 52, borderWidth: 1.5, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.white, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 8 },
+  scheduleText: { fontSize: 13, fontWeight: '600', color: colors.textDark, flexShrink: 1 },
+
+  // Invoice
+  invoiceCard: { backgroundColor: colors.white, borderRadius: 20, padding: 18, borderWidth: 1, borderColor: colors.border },
+  invoiceRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10, gap: 12 },
+  invoiceLabel: { fontSize: 13, color: colors.textLight },
+  invoiceValue: { fontSize: 13, fontWeight: 'bold', color: colors.textDark, textAlign: 'right', flex: 1 },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: 12 },
+  totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  totalLabel: { fontSize: 14, fontWeight: 'bold', color: colors.textDark },
+  totalPrice: { fontSize: 18, fontWeight: '900', color: colors.primaryDark },
+
+  // Bank
+  bankCard: { backgroundColor: colors.white, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.border },
+  bankRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  bankName: { fontSize: 11, fontWeight: 'bold', color: colors.textLight, textTransform: 'uppercase' },
+  bankAccount: { fontSize: 18, fontWeight: '900', color: colors.textDark, marginTop: 4, letterSpacing: 0.5 },
+  bankHolder: { fontSize: 12, color: colors.textDark, marginTop: 2 },
+
+  // Upload
+  uploadCard: { minHeight: 120, paddingVertical: 16, backgroundColor: colors.white, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  uploadContent: { alignItems: 'center' },
+  proofPreview: { width: 160, height: 160, borderRadius: 12, marginBottom: 10 },
+  uploadText: { fontSize: 13, fontWeight: 'bold', color: colors.textDark, marginTop: 8 },
+  uploadTextOk: { fontSize: 13, fontWeight: 'bold', color: colors.primaryDark, marginTop: 8 },
+  uploadSub: { fontSize: 11, color: colors.textLight, marginTop: 3 },
+
+  // Buttons
+  fullBtn: { marginTop: 8, width: '100%' },
+  navRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
+  navBtn: { flex: 1 },
 });

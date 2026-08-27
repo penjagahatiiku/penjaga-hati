@@ -236,16 +236,6 @@ export default function App() {
           {userTab === 'booking' && (
             <BookingScreen
               userId={session.id}
-              patientName={patientName}
-              setPatientName={setPatientName}
-              patientAge={patientAge}
-              setPatientAge={setPatientAge}
-              patientGender={patientGender}
-              setPatientGender={setPatientGender}
-              selectedHospital={selectedHospital}
-              setSelectedHospital={setSelectedHospital}
-              conditionNotes={conditionNotes}
-              setConditionNotes={setConditionNotes}
               onSubmit={handleBookingSubmit}
             />
           )}
@@ -253,6 +243,7 @@ export default function App() {
           {userTab === 'tracking' && (
             <TrackingScreen
               activeOrder={activeOrder}
+              userId={session.id}
               onContactWhatsApp={handleContactWhatsApp}
             />
           )}

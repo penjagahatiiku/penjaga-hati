@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { Loader2, Check } from "lucide-react";
@@ -26,7 +26,7 @@ export default function VerifyPaymentButton({
 
     setIsPending(true);
     try {
-      const res = await verifyPaymentAction(paymentId, orderId);
+      const res = await verifyPaymentAction(paymentId);
       if (res.success) {
         toast.success("Pembayaran Disetujui", "Pembayaran pesanan berhasil diverifikasi.");
         await onSuccess();

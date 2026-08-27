@@ -2,6 +2,7 @@
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { resolveMitraId } from '@/utils/auth/mitra'
 import { revalidatePath } from 'next/cache'
 
 /**
@@ -10,6 +11,10 @@ import { revalidatePath } from 'next/cache'
  */
 export async function getMitraProfileAction(mitraId: string) {
   try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, data: null, error: auth.error }
+    mitraId = auth.mitraId
+
     const adminClient = createAdminClient()
 
     const { data: mitra, error } = await adminClient

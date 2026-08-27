@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -540,7 +540,7 @@ export default function AdminOrdersTable({
                                   if (confirm("Setujui bukti pembayaran ini? Pesanan akan otomatis diproses untuk mencari Mitra Pendamping.")) {
                                     try {
                                       setIsVerifyingPayment(true);
-                                      const res = await verifyPaymentAction(payment.id, selectedOrder.id);
+                                      const res = await verifyPaymentAction(payment.id);
                                       if (res.success) {
                                         toast.success("Pembayaran Disetujui", "Pesanan telah diproses ke status 'Butuh Mitra'.");
                                         window.location.reload();

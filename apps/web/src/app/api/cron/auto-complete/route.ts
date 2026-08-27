@@ -4,10 +4,15 @@ import { checkAndAutoCompleteOrders } from '@/app/admin/pesanan/actions';
 
 export async function GET(request: Request) {
   try {
-    // Basic security check to ensure this is called by Vercel Cron
-    // In production, Vercel sets the CRON_SECRET which you should check
+    // Fail-closed: CRON_SECRET wajib ada, kalau tidak endpoint ditolak.
+    const cronSecret = process.env.CRON_SECRET
+    if (!cronSecret) {
+      console.error('CRON_SECRET is not set; refusing to run cron endpoint.')
+      return new NextResponse('Server misconfigured', { status: 500 });
+    }
+
     const authHeader = request.headers.get('authorization');
-    if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    if (authHeader !== `Bearer ${cronSecret}`) {
       return new NextResponse('Unauthorized', { status: 401 });
     }
 

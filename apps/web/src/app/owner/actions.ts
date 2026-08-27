@@ -4,9 +4,34 @@ import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { createClient } from '@/utils/supabase/server'
 
+/**
+ * SECURITY: verify the current session belongs to an owner.
+ * Never trust an ownerId sent from the client. Returns the authenticated
+ * owner's user id (use it for audit fields) or an error.
+ */
+async function requireOwner(): Promise<{ ownerId: string } | { error: string }> {
+  const supabase = await createClient()
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) return { error: 'Silakan login kembali.' }
+
+  const adminClient = createAdminClient()
+  const { data: profile } = await adminClient
+    .from('users')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.role !== 'owner') return { error: 'Unauthorized' }
+  return { ownerId: user.id }
+}
+
 // Mitra Actions
 export async function approveMitra(mitraId: string, ownerId: string) {
   try {
+    const auth = await requireOwner()
+    if ('error' in auth) return { success: false, error: auth.error }
+    ownerId = auth.ownerId
+
     const adminClient = createAdminClient()
     const { error } = await adminClient
       .from('mitras')
@@ -42,6 +67,10 @@ export async function approveMitra(mitraId: string, ownerId: string) {
 
 export async function suspendUser(userId: string, ownerId: string, resourceType: 'user' | 'mitra') {
   try {
+    const auth = await requireOwner()
+    if ('error' in auth) return { success: false, error: auth.error }
+    ownerId = auth.ownerId
+
     const adminClient = createAdminClient()
     const { error } = await adminClient
       .from('users')
@@ -76,6 +105,10 @@ export async function suspendUser(userId: string, ownerId: string, resourceType:
 
 export async function unsuspendUser(userId: string, ownerId: string, resourceType: 'user' | 'mitra') {
   try {
+    const auth = await requireOwner()
+    if ('error' in auth) return { success: false, error: auth.error }
+    ownerId = auth.ownerId
+
     const adminClient = createAdminClient()
     const { error } = await adminClient
       .from('users')
@@ -120,6 +153,10 @@ export async function toggleUserStatus(userId: string, currentStatus: boolean, o
 // Financial / Withdrawal Actions
 export async function approveWithdrawal(withdrawalId: string, ownerId: string) {
   try {
+    const auth = await requireOwner()
+    if ('error' in auth) return { success: false, error: auth.error }
+    ownerId = auth.ownerId
+
     const adminClient = createAdminClient()
     const now = new Date().toISOString()
     const { error } = await adminClient
@@ -146,6 +183,10 @@ export async function approveWithdrawal(withdrawalId: string, ownerId: string) {
 
 export async function rejectWithdrawal(withdrawalId: string, rejectionReason: string, ownerId: string) {
   try {
+    const auth = await requireOwner()
+    if ('error' in auth) return { success: false, error: auth.error }
+    ownerId = auth.ownerId
+
     const adminClient = createAdminClient()
     const now = new Date().toISOString()
     const { error } = await adminClient
@@ -173,6 +214,10 @@ export async function rejectWithdrawal(withdrawalId: string, rejectionReason: st
 // Owner Order Actions
 export async function ownerAssignMitra(orderId: string, mitraId: string, ownerId: string) {
   try {
+    const auth = await requireOwner()
+    if ('error' in auth) return { success: false, error: auth.error }
+    ownerId = auth.ownerId
+
     const adminClient = createAdminClient()
 
     // Get old order data for audit
@@ -234,6 +279,10 @@ export async function ownerAssignMitra(orderId: string, mitraId: string, ownerId
 
 export async function ownerUpdateOrderStatus(orderId: string, status: string, ownerId: string) {
   try {
+    const auth = await requireOwner()
+    if ('error' in auth) return { success: false, error: auth.error }
+    ownerId = auth.ownerId
+
     const adminClient = createAdminClient()
 
     // Get old order data for audit

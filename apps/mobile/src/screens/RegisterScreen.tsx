@@ -6,7 +6,7 @@ import Button from '../components/Button';
 import { supabase } from '../utils/supabase';
 
 interface RegisterScreenProps {
-  onRegisterSuccess: (role: 'user' | 'mitra') => void;
+  onRegisterSuccess: (role: 'user') => void;
   onNavigateToLogin: () => void;
 }
 
@@ -14,7 +14,6 @@ export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin }:
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState<'user' | 'mitra'>('user');
 
   const [nameError, setNameError] = useState('');
   const [emailError, setEmailError] = useState('');
@@ -45,14 +44,14 @@ export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin }:
     setIsLoading(true);
 
     try {
-      // 1. Buat user di Supabase Auth
+      // 1. Buat user di Supabase Auth (selalu sebagai customer/user)
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
             full_name: fullName,
-            role: selectedRole
+            role: 'user'
           }
         }
       });
@@ -74,7 +73,7 @@ export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin }:
             id: userId,
             email,
             full_name: fullName,
-            role: selectedRole,
+            role: 'user',
             is_active: true
           }
         ]);
@@ -84,28 +83,14 @@ export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin }:
         console.warn('DB Insert Warning:', dbError.message);
       }
 
-      // Jika role adalah Mitra, inisialisasi baris kosong di tabel public.mitras
-      if (selectedRole === 'mitra') {
-        await supabase
-          .from('mitras')
-          .insert([
-            {
-              user_id: userId,
-              is_verified: false,
-              total_orders_completed: 0,
-              rating: 5.0
-            }
-          ]);
-      }
-
       setIsLoading(false);
       Alert.alert(
         'Pendaftaran Sukses',
-        `Akun Anda sebagai ${selectedRole === 'user' ? 'Keluarga Pasien' : 'Mitra Pendamping'} berhasil dibuat.`,
+        'Akun Anda berhasil dibuat. Silakan masuk untuk mulai memesan pendamping.',
         [
           {
             text: 'Mulai Masuk',
-            onPress: () => onRegisterSuccess(selectedRole)
+            onPress: () => onRegisterSuccess('user')
           }
         ]
       );
@@ -123,39 +108,10 @@ export default function RegisterScreen({ onRegisterSuccess, onNavigateToLogin }:
       <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
         <View style={styles.headerSection}>
           <Text style={styles.title}>Buat Akun Baru</Text>
-          <Text style={styles.subtitle}>Terintegrasi Supabase Real-time</Text>
+          <Text style={styles.subtitle}>Daftar sebagai keluarga pasien</Text>
         </View>
 
         <View style={styles.form}>
-          {/* Role Selector */}
-          <Text style={styles.roleLabel}>Daftar Sebagai *</Text>
-          <View style={styles.roleContainer}>
-            <TouchableOpacity
-              style={[
-                styles.roleChip,
-                selectedRole === 'user' && styles.roleChipActive
-              ]}
-              onPress={() => setSelectedRole('user')}
-            >
-              <Text style={[
-                styles.roleChipText,
-                selectedRole === 'user' && styles.roleChipTextActive
-              ]}>Keluarga Pasien</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.roleChip,
-                selectedRole === 'mitra' && styles.roleChipActive
-              ]}
-              onPress={() => setSelectedRole('mitra')}
-            >
-              <Text style={[
-                styles.roleChipText,
-                selectedRole === 'mitra' && styles.roleChipTextActive
-              ]}>Mitra Pendamping</Text>
-            </TouchableOpacity>
-          </View>
-
           <Input
             label="Nama Lengkap"
             value={fullName}

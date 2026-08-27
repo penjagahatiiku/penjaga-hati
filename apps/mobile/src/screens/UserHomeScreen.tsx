@@ -1,640 +1,701 @@
-import React from 'react';
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Dimensions } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
-
-const { width } = Dimensions.get('window');
+import { colors, tone } from '../theme/colors';
+import { supabase } from '../utils/supabase';
 
 interface UserHomeScreenProps {
   activeOrder: any;
+  userName?: string;
   onNavigateToBooking: () => void;
   onNavigateToTracking: () => void;
   onNavigateToWhatsApp: () => void;
   onNavigateToDirectory: () => void;
+  onNavigateToProfile?: () => void;
+}
+
+const SERVICES = [
+  { icon: 'bed-outline', title: 'Rawat Inap', desc: 'Pendamping siaga di kamar rawat inap.', tint: tone.tintMint, ink: colors.primaryDark },
+  { icon: 'accessibility-outline', title: 'Rawat Lansia', desc: 'Nutrisi, kebersihan diri, terapi fisik.', tint: tone.tintBlue, ink: '#1D4ED8' },
+  { icon: 'heart-outline', title: 'Mental Support', desc: 'Dukungan psikososial bagi pasien.', tint: tone.tintPink, ink: '#BE185D' },
+  { icon: 'flash-outline', title: 'Respon Cepat', desc: 'Penugasan untuk kebutuhan mendesak.', tint: tone.tintAmber, ink: '#B45309' },
+];
+
+/** Alur pemesanan sesuai proses aplikasi. */
+const STEPS = [
+  { icon: 'add-circle-outline', title: 'Mulai Pesan', desc: 'Buka menu Pesan untuk membuat permintaan pendampingan.' },
+  { icon: 'document-text-outline', title: 'Isi Informasi Pasien', desc: 'Lengkapi nama, usia, dan kondisi pasien yang akan didampingi.' },
+  { icon: 'people-outline', title: 'Cari Mitra, Jadwal & Pembayaran', desc: 'Pilih mitra pendamping, tentukan jadwal, lalu selesaikan pembayaran.' },
+  { icon: 'navigate-outline', title: 'Pantau Pesanan', desc: 'Ikuti status layanan secara real-time di menu Aktivitas.' },
+];
+
+const ADVANTAGES = [
+  { icon: 'shield-checkmark', title: 'Mitra Terverifikasi', desc: 'Seleksi ketat, background check, dan sertifikasi.' },
+  { icon: 'navigate', title: 'Status Real-time', desc: 'Pantau progres layanan langsung dari aplikasi.' },
+  { icon: 'chatbubbles', title: 'Laporan Harian', desc: 'Pembaruan kondisi pasien secara berkala.' },
+];
+
+const STATUS_LABEL: Record<string, { label: string; hint: string; icon: string; step: number }> = {
+  pending_payment: { label: 'Menunggu Pembayaran', hint: 'Selesaikan pembayaran agar pesanan diproses', icon: 'card-outline', step: 1 },
+  waiting_mitra: { label: 'Mencari Mitra', hint: 'Kami sedang mencarikan pendamping terbaik', icon: 'search-outline', step: 2 },
+  accepted: { label: 'Mitra Siap Meluncur', hint: 'Pendamping Anda telah ditugaskan', icon: 'checkmark-circle-outline', step: 3 },
+  transit: { label: 'Menuju Rumah Sakit', hint: 'Mitra sedang dalam perjalanan', icon: 'car-outline', step: 3 },
+  in_transit: { label: 'Menuju Rumah Sakit', hint: 'Mitra sedang dalam perjalanan', icon: 'car-outline', step: 3 },
+  arrived: { label: 'Mitra Tiba di Lokasi', hint: 'Pendamping sudah sampai di rumah sakit', icon: 'location-outline', step: 4 },
+  in_progress: { label: 'Pendampingan Berjalan', hint: 'Layanan sedang berlangsung', icon: 'pulse-outline', step: 4 },
+  service_done: { label: 'Menunggu Konfirmasi', hint: 'Konfirmasi penyelesaian layanan Anda', icon: 'hourglass-outline', step: 5 },
+};
+
+const TOTAL_STEPS = 5;
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 11) return 'Selamat pagi';
+  if (h < 15) return 'Selamat siang';
+  if (h < 19) return 'Selamat sore';
+  return 'Selamat malam';
+}
+
+/** Titik berdenyut untuk kartu pesanan aktif. */
+function PulseDot() {
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(anim, { toValue: 1, duration: 850, easing: Easing.out(Easing.ease), useNativeDriver: true }),
+        Animated.timing(anim, { toValue: 0, duration: 850, easing: Easing.in(Easing.ease), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [anim]);
+  const scale = anim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] });
+  const opacity = anim.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
+  return (
+    <View style={styles.pulseWrap}>
+      <Animated.View style={[styles.pulseRing, { transform: [{ scale }], opacity }]} />
+      <View style={styles.pulseCore} />
+    </View>
+  );
 }
 
 export default function UserHomeScreen({
   activeOrder,
+  userName,
   onNavigateToBooking,
   onNavigateToTracking,
   onNavigateToWhatsApp,
-  onNavigateToDirectory
+  onNavigateToDirectory,
+  onNavigateToProfile,
 }: UserHomeScreenProps) {
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case 'pending_payment':
-        return '⚠️ Selesaikan Pembayaran Anda';
-      case 'waiting_mitra':
-        return '🔍 Sedang Mencari Mitra Pendamping';
-      case 'accepted':
-        return '✅ Mitra Ditemukan & Siap Meluncur';
-      case 'transit':
-        return '🚗 Mitra Sedang Menuju Rumah Sakit';
-      case 'arrived':
-        return '📍 Mitra Sudah Tiba di Lokasi';
-      case 'in_progress':
-        return '🏥 Pendampingan Sedang Berjalan';
-      default:
-        return 'Pesanan Aktif Sedang Diproses';
-    }
+  const [testimoni, setTestimoni] = useState<any[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadTestimoni = useCallback(async () => {
+    const { data } = await supabase
+      .from('reviews')
+      .select('rating, comment, created_at, users:user_id (full_name)')
+      .not('comment', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(6);
+
+    // Tidak ada data cadangan fiktif: bila kosong, seksi testimoni disembunyikan.
+    setTestimoni(
+      (data ?? []).map((r: any) => ({
+        rating: Number(r.rating) || 0,
+        comment: r.comment,
+        name: r.users?.full_name || 'Keluarga Pasien',
+      })),
+    );
+  }, []);
+
+  useEffect(() => {
+    loadTestimoni();
+  }, [loadTestimoni]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await loadTestimoni();
+    setRefreshing(false);
   };
 
+  const firstName = (userName || '').trim().split(' ')[0];
+  const statusMeta = activeOrder ? STATUS_LABEL[activeOrder.status] : null;
+  const progress = statusMeta ? Math.round((statusMeta.step / TOTAL_STEPS) * 100) : 0;
+
   return (
-    <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-      
-      {/* 1. HERO SECTION (BANNER UTAMA) */}
-      <View style={styles.heroCard}>
-        <Text style={styles.heroBadge}>Solusi Keluarga Terpercaya</Text>
-        <Text style={styles.heroTitle}>Tenang & Nyaman Selama di Rumah Sakit</Text>
-        <Text style={styles.heroDesc}>
-          Kami menjembatani keluarga pasien dengan mitra pendamping terlatih untuk menemani kerabat tercinta 24/7 secara profesional.
-        </Text>
-        
-        <View style={styles.heroBtnRow}>
-          <TouchableOpacity 
-            style={styles.heroBtnPrimary}
-            onPress={onNavigateToBooking}
-          >
-            <Text style={styles.heroBtnPrimaryText}>Mulai Pesan</Text>
-            <Ionicons name="arrow-forward" size={16} color="#FFF" />
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.heroBtnOutline}
-            onPress={onNavigateToWhatsApp}
-          >
-            <Ionicons name="logo-whatsapp" size={16} color="#059669" />
-            <Text style={styles.heroBtnOutlineText}>Tanya CS</Text>
-          </TouchableOpacity>
+    <ScrollView
+      contentContainerStyle={styles.scroll}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+    >
+      {/* ── SAPAAN ─────────────────────────────────────── */}
+      <View style={styles.greetRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.greetSmall}>{greeting()},</Text>
+          <Text style={styles.greetName} numberOfLines={1}>
+            {firstName || 'Keluarga PINA'}
+          </Text>
         </View>
+        {onNavigateToProfile && (
+          <TouchableOpacity
+            style={styles.greetAvatar}
+            onPress={onNavigateToProfile}
+            accessibilityRole="button"
+            accessibilityLabel="Buka profil saya"
+          >
+            <Text style={styles.greetAvatarText}>
+              {(firstName || 'P').charAt(0).toUpperCase()}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
-      {/* 2. FLOATING ACTIVE ORDER NOTICE */}
-      {activeOrder && (
-        <View style={styles.activeOrderNotice}>
-          <View style={styles.activeNoticeLeft}>
-            <View style={styles.pulseDot} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.activeNoticeText}>{getStatusText(activeOrder.status)}</Text>
-              <Text style={styles.activeNoticeSubtext}>
-                {activeOrder.hospitals?.name} • Pasien: {activeOrder.patient_name}
+      {/* ── KARTU UTAMA: pesanan aktif ATAU ajakan memesan ── */}
+      {activeOrder && statusMeta ? (
+        <TouchableOpacity
+          style={styles.liveCard}
+          onPress={onNavigateToTracking}
+          activeOpacity={0.9}
+          accessibilityRole="button"
+          accessibilityLabel={`Pesanan aktif: ${statusMeta.label}. Ketuk untuk melacak.`}
+        >
+          <View style={styles.liveGlowA} />
+          <View style={styles.liveGlowB} />
+
+          <View style={styles.liveTopRow}>
+            <View style={styles.liveChip}>
+              <PulseDot />
+              <Text style={styles.liveChipText}>PESANAN BERJALAN</Text>
+            </View>
+            <Text style={styles.liveOrderNo}>#{activeOrder.order_number || '—'}</Text>
+          </View>
+
+          <Text style={styles.liveStatus}>{statusMeta.label}</Text>
+          <Text style={styles.liveHint}>{statusMeta.hint}</Text>
+
+          <View style={styles.liveTrack}>
+            <View style={[styles.liveTrackFill, { width: `${progress}%` }]} />
+          </View>
+
+          <View style={styles.liveMetaRow}>
+            <View style={styles.liveMeta}>
+              <Ionicons name="business-outline" size={13} color={tone.mintSoft} />
+              <Text style={styles.liveMetaText} numberOfLines={1}>
+                {activeOrder.hospitals?.name || 'Rumah sakit'}
+              </Text>
+            </View>
+            <View style={styles.liveMeta}>
+              <Ionicons name="person-outline" size={13} color={tone.mintSoft} />
+              <Text style={styles.liveMetaText} numberOfLines={1}>
+                {activeOrder.patient_name || 'Pasien'}
               </Text>
             </View>
           </View>
-          <TouchableOpacity 
-            style={styles.activeNoticeBtn}
-            onPress={onNavigateToTracking}
+
+          <View style={styles.liveCta}>
+            <Text style={styles.liveCtaText}>Lacak pesanan</Text>
+            <Ionicons name="arrow-forward" size={15} color={tone.heroDeep} />
+          </View>
+        </TouchableOpacity>
+      ) : (
+        <View style={styles.heroCard}>
+          <View style={styles.heroGlowA} />
+          <View style={styles.heroGlowB} />
+
+          <View style={styles.heroBadge}>
+            <Ionicons name="shield-checkmark" size={12} color={tone.mintBright} />
+            <Text style={styles.heroBadgeText}>PENDAMPING TERVERIFIKASI</Text>
+          </View>
+
+          <Text style={styles.heroTitle}>
+            Tenang, ada yang{'\n'}menjaga tersayang.
+          </Text>
+          <Text style={styles.heroDesc}>
+            Pesan pendamping pasien profesional, pantau layanannya langsung dari ponsel Anda.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.heroBtn}
+            onPress={onNavigateToBooking}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Mulai pesan pendamping"
           >
-            <Text style={styles.activeNoticeBtnText}>Lacak</Text>
-            <Ionicons name="chevron-forward" size={14} color="#059669" />
+            <Text style={styles.heroBtnText}>Mulai Pesan</Text>
+            <View style={styles.heroBtnIcon}>
+              <Ionicons name="arrow-forward" size={15} color={tone.onDark} />
+            </View>
           </TouchableOpacity>
         </View>
       )}
 
-      {/* 3. HALODOC-STYLE QUICK SERVICES MENU */}
-      <View style={styles.quickMenuCard}>
-        <Text style={styles.sectionLabel}>Layanan Pintar</Text>
-        <View style={styles.quickMenuGrid}>
-          <TouchableOpacity style={styles.quickMenuItem} onPress={onNavigateToBooking}>
-            <View style={[styles.quickIconContainer, { backgroundColor: '#ECFDF5' }]}>
-              <Ionicons name="add-circle" size={24} color={colors.primary} />
+      {/* ── AKSI CEPAT ─────────────────────────────────── */}
+      <View style={styles.quickRow}>
+        <QuickAction icon="add-circle" label="Pesan Jaga" onPress={onNavigateToBooking} primary />
+        <QuickAction icon="people" label="Cari Mitra" onPress={onNavigateToDirectory} />
+        <QuickAction icon="pulse" label="Aktivitas" onPress={onNavigateToTracking} />
+      </View>
+
+      {/* ── LAYANAN ────────────────────────────────────── */}
+      <SectionHead eyebrow="Layanan" title="Yang bisa kami bantu" />
+      <View style={styles.serviceGrid}>
+        {SERVICES.map((s) => (
+          <View key={s.title} style={styles.serviceCard}>
+            <View style={[styles.serviceIcon, { backgroundColor: s.tint }]}>
+              <Ionicons name={s.icon as any} size={19} color={s.ink} />
             </View>
-            <Text style={styles.quickMenuLabel}>Pesan Jaga</Text>
-          </TouchableOpacity>
+            <Text style={styles.serviceTitle}>{s.title}</Text>
+            <Text style={styles.serviceDesc}>{s.desc}</Text>
+          </View>
+        ))}
+      </View>
 
-          <TouchableOpacity style={styles.quickMenuItem} onPress={onNavigateToDirectory}>
-            <View style={[styles.quickIconContainer, { backgroundColor: '#EFF6FF' }]}>
-              <Ionicons name="search" size={24} color="#3B82F6" />
+      {/* ── CARA KERJA ─────────────────────────────────── */}
+      <SectionHead eyebrow="Cara kerja" title="Empat langkah saja" />
+      <View style={styles.stepsCard}>
+        {STEPS.map((s, i) => (
+          <View key={s.title} style={styles.stepRow}>
+            <View style={styles.stepRail}>
+              <View style={styles.stepDot}>
+                <Text style={styles.stepDotText}>{i + 1}</Text>
+              </View>
+              {i < STEPS.length - 1 && <View style={styles.stepLine} />}
             </View>
-            <Text style={styles.quickMenuLabel}>Cari Mitra</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.quickMenuItem} onPress={onNavigateToWhatsApp}>
-            <View style={[styles.quickIconContainer, { backgroundColor: '#FDF2F8' }]}>
-              <Ionicons name="logo-whatsapp" size={24} color="#EC4899" />
+            <View style={styles.stepBody}>
+              <View style={styles.stepTitleRow}>
+                <Ionicons name={s.icon as any} size={15} color={colors.primary} />
+                <Text style={styles.stepTitle}>{s.title}</Text>
+              </View>
+              <Text style={styles.stepDesc}>{s.desc}</Text>
             </View>
-            <Text style={styles.quickMenuLabel}>Tanya CS</Text>
-          </TouchableOpacity>
-        </View>
+          </View>
+        ))}
       </View>
 
-      {/* 4. LAYANAN KAMI (SERVICES) */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Layanan Lengkap Kami</Text>
-        <Text style={styles.sectionSubtitle}>Didesain khusus untuk setiap tipe kebutuhan pasien</Text>
+      {/* ── KEUNGGULAN ─────────────────────────────────── */}
+      <SectionHead eyebrow="Keunggulan" title="Kenapa memilih PINA" />
+      <View style={styles.advCard}>
+        {ADVANTAGES.map((a, i) => (
+          <View key={a.title} style={[styles.advRow, i === ADVANTAGES.length - 1 && { borderBottomWidth: 0 }]}>
+            <View style={styles.advIcon}>
+              <Ionicons name={a.icon as any} size={18} color={colors.primaryDark} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.advTitle}>{a.title}</Text>
+              <Text style={styles.advDesc}>{a.desc}</Text>
+            </View>
+          </View>
+        ))}
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
-        <View style={styles.serviceBox}>
-          <Text style={styles.serviceEmoji}>🏥</Text>
-          <Text style={styles.serviceBoxTitle}>Rawat Inap</Text>
-          <Text style={styles.serviceBoxDesc}>Mitra siaga mendampingi di kamar rawat inap rumah sakit 24 jam.</Text>
+      {/* ── TESTIMONI (disembunyikan bila belum ada ulasan) ── */}
+      {testimoni.length > 0 && (
+        <>
+          <SectionHead eyebrow="Testimoni" title="Kata keluarga pasien" />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.testiScroll}
+            snapToInterval={280}
+            decelerationRate="fast"
+          >
+            {testimoni.map((t, i) => (
+              <View key={i} style={styles.testiCard}>
+                <View style={styles.testiStars}>
+                  {Array.from({ length: 5 }).map((_, s) => (
+                    <Ionicons
+                      key={s}
+                      name={s < t.rating ? 'star' : 'star-outline'}
+                      size={12}
+                      color={tone.star}
+                    />
+                  ))}
+                </View>
+                <Text style={styles.testiText} numberOfLines={5}>
+                  “{t.comment}”
+                </Text>
+                <Text style={styles.testiName}>{t.name}</Text>
+              </View>
+            ))}
+          </ScrollView>
+        </>
+      )}
+
+      {/* ── BANTUAN: satu-satunya tombol CS di beranda ──── */}
+      <TouchableOpacity
+        style={styles.helpCard}
+        onPress={onNavigateToWhatsApp}
+        activeOpacity={0.9}
+        accessibilityRole="button"
+        accessibilityLabel="Hubungi layanan pelanggan lewat WhatsApp"
+      >
+        <View style={styles.helpIcon}>
+          <Ionicons name="logo-whatsapp" size={20} color={colors.primaryDark} />
         </View>
-
-        <View style={styles.serviceBox}>
-          <Text style={styles.serviceEmoji}>👶</Text>
-          <Text style={styles.serviceBoxTitle}>Rawat Lansia</Text>
-          <Text style={styles.serviceBoxDesc}>Perawatan lansia mencakup nutrisi, kebersihan diri, dan terapi fisik.</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.helpTitle}>Butuh bantuan?</Text>
+          <Text style={styles.helpDesc}>Tim kami siap membantu lewat WhatsApp.</Text>
         </View>
+        <Ionicons name="chevron-forward" size={17} color={colors.textLight} />
+      </TouchableOpacity>
 
-        <View style={styles.serviceBox}>
-          <Text style={styles.serviceEmoji}>🧠</Text>
-          <Text style={styles.serviceBoxTitle}>Mental Support</Text>
-          <Text style={styles.serviceBoxDesc}>Dukungan psikososial agar pasien tetap optimis selama pemulihan.</Text>
-        </View>
-
-        <View style={styles.serviceBox}>
-          <Text style={styles.serviceEmoji}>🚑</Text>
-          <Text style={styles.serviceBoxTitle}>Respon Cepat</Text>
-          <Text style={styles.serviceBoxDesc}>Penugasan darurat cepat untuk kebutuhan pendampingan darurat.</Text>
-        </View>
-      </ScrollView>
-
-      {/* 5. CARA MEMESAN (4 LANGKAH TIMELINE) */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Cara Kerja (4 Langkah Mudah)</Text>
-        <Text style={styles.sectionSubtitle}>Proses kami dirancang cepat dan transparan untuk keluarga</Text>
-      </View>
-
-      <View style={styles.timelineCard}>
-        <View style={styles.timelineItem}>
-          <View style={styles.timelineCircle}>
-            <Text style={styles.timelineNum}>1</Text>
-          </View>
-          <View style={styles.timelineContent}>
-            <Text style={styles.timelineItemTitle}>Konsultasi Awal</Text>
-            <Text style={styles.timelineItemDesc}>Hubungi kami melalui WhatsApp atau aplikasi. Tim kami akan mendengarkan kebutuhan Anda secara gratis.</Text>
-          </View>
-        </View>
-        <View style={styles.timelineLine} />
-
-        <View style={styles.timelineItem}>
-          <View style={styles.timelineCircle}>
-            <Text style={styles.timelineNum}>2</Text>
-          </View>
-          <View style={styles.timelineContent}>
-            <Text style={styles.timelineItemTitle}>Asesmen Kebutuhan</Text>
-            <Text style={styles.timelineItemDesc}>Koordinator kami melakukan penilaian kondisi pasien untuk menyusun rencana perawatan yang tepat.</Text>
-          </View>
-        </View>
-        <View style={styles.timelineLine} />
-
-        <View style={styles.timelineItem}>
-          <View style={styles.timelineCircle}>
-            <Text style={styles.timelineNum}>3</Text>
-          </View>
-          <View style={styles.timelineContent}>
-            <Text style={styles.timelineItemTitle}>Penugasan Penjaga Profesional</Text>
-            <Text style={styles.timelineItemDesc}>Kami mencocokkan pasien dengan Mitra yang paling sesuai berdasarkan keahlian, kepribadian, dan lokasi.</Text>
-          </View>
-        </View>
-        <View style={styles.timelineLine} />
-
-        <View style={styles.timelineItem}>
-          <View style={styles.timelineCircle}>
-            <Text style={styles.timelineNum}>4</Text>
-          </View>
-          <View style={styles.timelineContent}>
-            <Text style={styles.timelineItemTitle}>Pemantauan Berkelanjutan</Text>
-            <Text style={styles.timelineItemDesc}>Supervisor memantau kualitas layanan secara rutin dan keluarga dapat memantau perkembangan pasien di aplikasi.</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* 6. MENGAPA MEMILIH KAMI (FEATURES HIGHLIGHT) */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Keunggulan Kami</Text>
-        <Text style={styles.sectionSubtitle}>Memberikan kenyamanan terbaik untuk kerabat Anda</Text>
-      </View>
-
-      <View style={styles.featuresContainer}>
-        <View style={styles.featureItem}>
-          <View style={styles.featureIconContainer}>
-            <Ionicons name="shield-checkmark" size={24} color="#059669" />
-          </View>
-          <View style={styles.featureTextContainer}>
-            <Text style={styles.featureTitle}>Mitra Medis Terlatih</Text>
-            <Text style={styles.featureDesc}>Semua mitra telah melewati seleksi ketat, KTP background check, dan sertifikasi.</Text>
-          </View>
-        </View>
-
-        <View style={styles.featureItem}>
-          <View style={styles.featureIconContainer}>
-            <Ionicons name="navigate" size={24} color="#059669" />
-          </View>
-          <View style={styles.featureTextContainer}>
-            <Text style={styles.featureTitle}>Pelacakan GPS Real-time</Text>
-            <Text style={styles.featureDesc}>Pantau lokasi kedatangan Mitra langsung dari peta di handphone Anda.</Text>
-          </View>
-        </View>
-
-        <View style={styles.featureItem}>
-          <View style={styles.featureIconContainer}>
-            <Ionicons name="chatbubbles" size={24} color="#059669" />
-          </View>
-          <View style={styles.featureTextContainer}>
-            <Text style={styles.featureTitle}>Laporan Harian Rutin</Text>
-            <Text style={styles.featureDesc}>Dapatkan pembaruan kondisi vitalitas dan aktivitas pasien secara real-time.</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* 7. TESTIMONI KELUARGA */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Testimoni Keluarga</Text>
-        <Text style={styles.sectionSubtitle}>Kepercayaan yang kami jaga dengan penuh tanggung jawab</Text>
-      </View>
-
-      <View style={styles.testiCard}>
-        <View style={styles.ratingStars}>
-          <Ionicons name="star" size={16} color="#F59E0B" />
-          <Ionicons name="star" size={16} color="#F59E0B" />
-          <Ionicons name="star" size={16} color="#F59E0B" />
-          <Ionicons name="star" size={16} color="#F59E0B" />
-          <Ionicons name="star" size={16} color="#F59E0B" />
-        </View>
-        <Text style={styles.testiText}>
-          "Proses pendaftarannya sangat cepat dan tanggap. Dalam 2 jam sudah ada Mitra pendamping yang datang ke bangsal ibu saya di RS. Sangat menenangkan."
-        </Text>
-        <Text style={styles.testiAuthor}>— Budi Santoso (Yogyakarta)</Text>
-      </View>
-
-      {/* Bottom CS Contact CTA */}
-      <View style={styles.csCtaCard}>
-        <Text style={styles.csCtaTitle}>Ada Pertanyaan Tambahan?</Text>
-        <Text style={styles.csCtaDesc}>Hubungi customer service kami yang bersedia melayani konsultasi gratis 24 jam.</Text>
-        <TouchableOpacity 
-          style={styles.csCtaBtn}
-          onPress={onNavigateToWhatsApp}
-        >
-          <Ionicons name="logo-whatsapp" size={18} color="#FFF" />
-          <Text style={styles.csCtaBtnText}>Hubungi CS Sekarang</Text>
-        </TouchableOpacity>
-      </View>
-
+      <Text style={styles.footNote}>PINA · Penjaga Hati Indonesia</Text>
     </ScrollView>
   );
 }
 
+function QuickAction({
+  icon,
+  label,
+  onPress,
+  primary,
+}: {
+  icon: any;
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+}) {
+  return (
+    <TouchableOpacity
+      style={styles.quickItem}
+      onPress={onPress}
+      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <View style={[styles.quickIcon, primary && styles.quickIconPrimary]}>
+        <Ionicons name={icon} size={21} color={primary ? tone.onDark : colors.primaryDark} />
+      </View>
+      <Text style={styles.quickLabel}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function SectionHead({ eyebrow, title }: { eyebrow: string; title: string }) {
+  return (
+    <View style={styles.sectionHead}>
+      <Text style={styles.sectionEyebrow}>{eyebrow}</Text>
+      <Text style={styles.sectionTitle}>{title}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 24,
+  scroll: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 120 },
+
+  // Sapaan
+  greetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
+  greetSmall: { fontSize: 12.5, color: colors.textLight, fontWeight: '600' },
+  greetName: { fontSize: 21, fontWeight: '900', color: colors.textDark, letterSpacing: -0.6, marginTop: 2 },
+  greetAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  heroCard: {
-    backgroundColor: '#0F172A',
-    borderRadius: 24,
-    padding: 24,
-    marginBottom: 20,
-    shadowColor: '#0F172A',
+  greetAvatarText: { fontSize: 17, fontWeight: '900', color: colors.primaryDark },
+
+  // Kartu pesanan aktif
+  liveCard: {
+    backgroundColor: tone.heroDeep,
+    borderRadius: 26,
+    padding: 20,
+    overflow: 'hidden',
+    shadowColor: tone.heroDeep,
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 15,
-    elevation: 6,
+    shadowOpacity: 0.28,
+    shadowRadius: 22,
+    elevation: 8,
+  },
+  liveGlowA: {
+    position: 'absolute',
+    top: -60,
+    right: -40,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: colors.primary,
+    opacity: 0.32,
+  },
+  liveGlowB: {
+    position: 'absolute',
+    bottom: -70,
+    left: -50,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: tone.mintBright,
+    opacity: 0.1,
+  },
+  liveTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  liveChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 999,
+    paddingLeft: 9,
+    paddingRight: 12,
+    paddingVertical: 6,
+  },
+  liveChipText: { fontSize: 9.5, fontWeight: '900', color: tone.mintBright, letterSpacing: 1.1 },
+  liveOrderNo: { fontSize: 11, fontWeight: '800', color: tone.onDarkMuted },
+  liveStatus: { fontSize: 22, fontWeight: '900', color: tone.onDark, letterSpacing: -0.7, marginTop: 16 },
+  liveHint: { fontSize: 12.5, color: tone.onDarkMuted, marginTop: 5, lineHeight: 18 },
+  liveTrack: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    marginTop: 16,
+    overflow: 'hidden',
+  },
+  liveTrackFill: { height: '100%', borderRadius: 3, backgroundColor: tone.mintBright },
+  liveMetaRow: { flexDirection: 'row', gap: 16, marginTop: 14 },
+  liveMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 },
+  liveMetaText: { fontSize: 11.5, color: tone.mintSoft, fontWeight: '600', flex: 1 },
+  liveCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: tone.mintBright,
+    borderRadius: 15,
+    paddingVertical: 13,
+    marginTop: 18,
+  },
+  liveCtaText: { fontSize: 13.5, fontWeight: '900', color: tone.heroDeep, letterSpacing: -0.2 },
+
+  // Hero
+  heroCard: {
+    backgroundColor: tone.heroDeep,
+    borderRadius: 26,
+    padding: 22,
+    overflow: 'hidden',
+    shadowColor: tone.heroDeep,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.28,
+    shadowRadius: 22,
+    elevation: 8,
+  },
+  heroGlowA: {
+    position: 'absolute',
+    top: -70,
+    right: -50,
+    width: 190,
+    height: 190,
+    borderRadius: 95,
+    backgroundColor: colors.primary,
+    opacity: 0.35,
+  },
+  heroGlowB: {
+    position: 'absolute',
+    bottom: -80,
+    left: -60,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: tone.mintBright,
+    opacity: 0.09,
   },
   heroBadge: {
-    fontSize: 10,
-    fontWeight: 'bold',
-    color: '#10B981',
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     alignSelf: 'flex-start',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 12,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
   },
-  heroTitle: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#FFF',
-    lineHeight: 28,
-  },
-  heroDesc: {
-    fontSize: 13,
-    color: '#94A3B8',
-    marginTop: 8,
-    lineHeight: 18,
-  },
-  heroBtnRow: {
-    flexDirection: 'row',
-    marginTop: 20,
-    gap: 10,
-  },
-  heroBtnPrimary: {
-    flex: 1.2,
-    height: 44,
-    backgroundColor: '#10B981',
-    borderRadius: 12,
+  heroBadgeText: { fontSize: 9.5, fontWeight: '900', color: tone.mintBright, letterSpacing: 1.1 },
+  heroTitle: { fontSize: 27, lineHeight: 33, fontWeight: '900', color: tone.onDark, letterSpacing: -1, marginTop: 16 },
+  heroDesc: { fontSize: 13, lineHeight: 20, color: tone.onDarkMuted, marginTop: 10 },
+  heroBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  heroBtnPrimaryText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#FFF',
-  },
-  heroBtnOutline: {
-    flex: 1,
-    height: 44,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  heroBtnOutlineText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#E2E8F0',
-  },
-  activeOrderNotice: {
-    flexDirection: 'row',
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
+    justifyContent: 'space-between',
+    backgroundColor: colors.primary,
     borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 24,
+    paddingLeft: 18,
+    paddingRight: 6,
+    paddingVertical: 6,
+    marginTop: 20,
   },
-  activeNoticeLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 10,
-  },
-  pulseDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#10B981',
-    marginRight: 8,
-  },
-  activeNoticeText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#047857',
-  },
-  activeNoticeSubtext: {
-    fontSize: 10,
-    color: '#065F46',
-    marginTop: 2,
-  },
-  activeNoticeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  activeNoticeBtnText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#059669',
-  },
-  quickMenuCard: {
-    backgroundColor: colors.white,
-    borderRadius: 24,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 24,
-  },
-  sectionLabel: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.textDark,
-    marginBottom: 12,
-  },
-  quickMenuGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  quickMenuItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  quickIconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 20,
+  heroBtnText: { fontSize: 14, fontWeight: '900', color: tone.onDark, letterSpacing: -0.2 },
+  heroBtnIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
   },
-  quickMenuLabel: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: colors.textDark,
-  },
-  sectionHeader: {
-    marginBottom: 16,
-    marginTop: 4,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: -0.3,
-  },
-  sectionSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 4,
-  },
-  horizontalScroll: {
-    paddingRight: 16,
-    marginBottom: 24,
-  },
-  serviceBox: {
+
+  // Aksi cepat
+  quickRow: { flexDirection: 'row', gap: 10, marginTop: 18 },
+  quickItem: {
+    flex: 1,
     backgroundColor: colors.white,
-    width: width * 0.55,
     borderRadius: 20,
-    padding: 16,
-    marginRight: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    shadowColor: colors.textDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 8,
-    elevation: 1,
+    paddingVertical: 15,
+    alignItems: 'center',
+    gap: 9,
   },
-  serviceEmoji: {
-    fontSize: 32,
-    marginBottom: 8,
+  quickIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  serviceBoxTitle: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: colors.textDark,
+  quickIconPrimary: { backgroundColor: colors.primary },
+  quickLabel: { fontSize: 11.5, fontWeight: '800', color: colors.textDark },
+
+  // Judul seksi
+  sectionHead: { marginTop: 28, marginBottom: 13 },
+  sectionEyebrow: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: colors.primary,
+    letterSpacing: 1.3,
+    textTransform: 'uppercase',
   },
-  serviceBoxDesc: {
-    fontSize: 11,
-    color: colors.textLight,
-    marginTop: 6,
-    lineHeight: 16,
-  },
-  timelineCard: {
+  sectionTitle: { fontSize: 18.5, fontWeight: '900', color: colors.textDark, letterSpacing: -0.5, marginTop: 4 },
+
+  // Layanan
+  serviceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  serviceCard: {
+    width: '47.6%',
+    flexGrow: 1,
     backgroundColor: colors.white,
-    borderRadius: 24,
-    padding: 20,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 24,
+    padding: 15,
   },
-  timelineItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+  serviceIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  serviceTitle: { fontSize: 13.5, fontWeight: '900', color: colors.textDark, marginTop: 12 },
+  serviceDesc: { fontSize: 11.5, lineHeight: 17, color: colors.textLight, marginTop: 4 },
+
+  // Langkah
+  stepsCard: {
+    backgroundColor: colors.white,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 18,
   },
-  timelineCircle: {
+  stepRow: { flexDirection: 'row', gap: 13 },
+  stepRail: { alignItems: 'center', width: 28 },
+  stepDot: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: 10,
     backgroundColor: colors.primaryLight,
-    borderWidth: 2,
+    borderWidth: 1,
     borderColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  timelineNum: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: colors.primaryDark,
-  },
-  timelineContent: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  timelineItemTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.textDark,
-  },
-  timelineItemDesc: {
-    fontSize: 11,
-    color: colors.textLight,
-    marginTop: 4,
-    lineHeight: 16,
-  },
-  timelineLine: {
-    width: 2,
-    height: 18,
-    backgroundColor: '#A7F3D0',
-    marginLeft: 13,
-    marginVertical: 4,
-  },
-  featuresContainer: {
+  stepDotText: { fontSize: 12, fontWeight: '900', color: colors.primaryDark },
+  stepLine: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 4 },
+  stepBody: { flex: 1, paddingBottom: 20 },
+  stepTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  stepTitle: { fontSize: 13.5, fontWeight: '900', color: colors.textDark, flex: 1 },
+  stepDesc: { fontSize: 11.5, lineHeight: 17.5, color: colors.textLight, marginTop: 4 },
+
+  // Keunggulan
+  advCard: {
     backgroundColor: colors.white,
-    borderRadius: 24,
-    padding: 20,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 24,
-    gap: 16,
+    paddingHorizontal: 16,
   },
-  featureItem: {
+  advRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    gap: 13,
+    paddingVertical: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.gray100,
   },
-  featureIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+  advIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  featureTextContainer: {
-    flex: 1,
-    marginLeft: 14,
-  },
-  featureTitle: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.textDark,
-  },
-  featureDesc: {
-    fontSize: 11,
-    color: colors.textLight,
-    marginTop: 3,
-    lineHeight: 15,
-  },
+  advTitle: { fontSize: 13.5, fontWeight: '900', color: colors.textDark },
+  advDesc: { fontSize: 11.5, lineHeight: 17, color: colors.textLight, marginTop: 3 },
+
+  // Testimoni
+  testiScroll: { gap: 11, paddingRight: 4 },
   testiCard: {
+    width: 270,
     backgroundColor: colors.white,
-    borderRadius: 24,
-    padding: 20,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 24,
-    alignItems: 'center',
+    padding: 16,
   },
-  ratingStars: {
+  testiStars: { flexDirection: 'row', gap: 2 },
+  testiText: { fontSize: 12.5, lineHeight: 19, color: colors.textDark, marginTop: 10, fontStyle: 'italic' },
+  testiName: { fontSize: 11.5, fontWeight: '800', color: colors.primaryDark, marginTop: 11 },
+
+  // Bantuan
+  helpCard: {
     flexDirection: 'row',
-    gap: 2,
-    marginBottom: 10,
-  },
-  testiText: {
-    fontSize: 13,
-    color: '#475569',
-    textAlign: 'center',
-    lineHeight: 18,
-    fontStyle: 'italic',
-  },
-  testiAuthor: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    color: colors.textDark,
-    marginTop: 12,
-  },
-  csCtaCard: {
-    backgroundColor: '#E6F4EA',
+    alignItems: 'center',
+    gap: 13,
+    backgroundColor: colors.white,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: 24,
-    padding: 20,
-    alignItems: 'center',
-    marginBottom: 20,
+    borderColor: colors.border,
+    padding: 16,
+    marginTop: 28,
   },
-  csCtaTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#065F46',
-    textAlign: 'center',
-  },
-  csCtaDesc: {
-    fontSize: 11,
-    color: '#047857',
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 16,
-    paddingHorizontal: 10,
-  },
-  csCtaBtn: {
-    height: 44,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    flexDirection: 'row',
+  helpIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 20,
-    marginTop: 16,
-    gap: 8,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
   },
-  csCtaBtnText: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: colors.white,
+  helpTitle: { fontSize: 13.5, fontWeight: '900', color: colors.textDark },
+  helpDesc: { fontSize: 11.5, color: colors.textLight, marginTop: 3 },
+
+  footNote: {
+    fontSize: 10.5,
+    color: colors.gray300,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: 26,
+    letterSpacing: 0.5,
   },
+
+  // Pulse
+  pulseWrap: { width: 9, height: 9, alignItems: 'center', justifyContent: 'center' },
+  pulseRing: { position: 'absolute', width: 9, height: 9, borderRadius: 5, backgroundColor: tone.mintBright },
+  pulseCore: { width: 7, height: 7, borderRadius: 4, backgroundColor: tone.mintBright },
 });

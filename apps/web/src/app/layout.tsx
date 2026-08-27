@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Noto_Serif, JetBrains_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
 import FloatingWhatsApp from "@/components/layout/FloatingWhatsApp";
@@ -7,17 +7,6 @@ import { WebProviders } from "@/providers";
 
 const inter = Inter({
   variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-const notoSerif = Noto_Serif({
-  variable: "--font-noto-serif",
-  weight: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
 });
 
@@ -42,9 +31,13 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${inter.variable} ${notoSerif.variable} ${jetbrainsMono.variable} antialiased`}
+      suppressHydrationWarning
+      className={`${inter.variable} antialiased`}
     >
-      <body className="min-h-screen flex flex-col font-sans bg-brand-light text-brand-dark">
+      <body
+        className="min-h-screen flex flex-col font-sans bg-brand-light text-brand-dark"
+        suppressHydrationWarning
+      >
         <WebProviders>
           <Toaster position="top-center" richColors />
           {children}

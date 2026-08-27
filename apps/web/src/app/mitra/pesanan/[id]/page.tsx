@@ -14,6 +14,7 @@ import StartServiceButton from "@/components/actions/mitra/StartServiceButton";
 import CompleteServiceButton from "@/components/actions/mitra/CompleteServiceButton";
 import AttendanceCard from "../components/AttendanceCard";
 import WorkflowPhotosHistory from "../components/WorkflowPhotosHistory";
+import OrderChatPanel from "../components/OrderChatPanel";
 import { 
   getMitraOrderDetailAction, 
   updateOrderStatusAction 
@@ -445,6 +446,9 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
                       )}
                     </div>
                   </div>
+
+                  {/* Chat in-app dengan pemesan */}
+                  <OrderChatPanel orderId={order.id} clientName={clientProfile.full_name} />
                 </div>
               );
             })()}

@@ -14,7 +14,8 @@ import {
   LogOut,
   Loader2,
   ShieldCheck,
-  MessageSquare
+  MessageSquare,
+  Bot
 } from "lucide-react";
 
 export default function OwnerLayout({ children }: { children: ReactNode }) {
@@ -136,6 +137,12 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
       title: "Umpan Balik",
       items: [
         { name: "Kritik & Saran", href: "/owner/kritik-saran", icon: MessageSquare },
+      ]
+    },
+    {
+      title: "Sistem",
+      items: [
+        { name: "Pengaturan AI", href: "/owner/pengaturan-ai", icon: Bot },
       ]
     }
   ];

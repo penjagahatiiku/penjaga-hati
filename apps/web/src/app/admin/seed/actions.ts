@@ -1,6 +1,7 @@
 'use server'
 
 import { createAdminClient } from '@/utils/supabase/admin'
+import { requireAdmin } from '@/utils/auth/admin'
 import { revalidatePath } from 'next/cache'
 
 /**
@@ -9,6 +10,9 @@ import { revalidatePath } from 'next/cache'
  */
 export async function applySeedData() {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
+
     console.log('=== Applying Test Data ===');
     const adminClient = createAdminClient();
 

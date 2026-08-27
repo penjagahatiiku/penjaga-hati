@@ -5,6 +5,63 @@ import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
 
 /**
+ * Resolve the mitra record for the currently authenticated user.
+ * SECURITY: never trust a mitraId sent from the client. If the caller passes
+ * a claimedMitraId, it must match the session's own mitra id, otherwise reject.
+ * Returns { mitraId } on success or { error } on failure.
+ */
+async function resolveMitraId(
+  claimedMitraId?: string
+): Promise<{ mitraId: string; userId: string } | { error: string }> {
+  const supabase = await createClient()
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) {
+    return { error: 'Silakan login kembali.' }
+  }
+
+  const adminClient = createAdminClient()
+  const { data: mitra, error: mitraError } = await adminClient
+    .from('mitras')
+    .select('id')
+    .eq('user_id', user.id)
+    .single()
+
+  if (mitraError || !mitra) {
+    return { error: 'Profil mitra tidak ditemukan.' }
+  }
+  if (claimedMitraId && claimedMitraId !== mitra.id) {
+    return { error: 'Anda tidak berhak mengakses data mitra lain.' }
+  }
+  return { mitraId: mitra.id, userId: user.id }
+}
+
+/**
+ * Verify the given order is assigned to the current user's mitra profile.
+ * Used by read actions that only receive an orderId.
+ */
+async function assertOrderOwnedByCurrentMitra(
+  orderId: string
+): Promise<{ mitraId: string } | { error: string }> {
+  const auth = await resolveMitraId()
+  if ('error' in auth) return auth
+
+  const adminClient = createAdminClient()
+  const { data: order, error } = await adminClient
+    .from('orders')
+    .select('mitra_id')
+    .eq('id', orderId)
+    .single()
+
+  if (error || !order) {
+    return { error: 'Pesanan tidak ditemukan.' }
+  }
+  if (order.mitra_id !== auth.mitraId) {
+    return { error: 'Anda tidak berhak mengakses pesanan ini.' }
+  }
+  return { mitraId: auth.mitraId }
+}
+
+/**
  * Get all orders assigned to a specific mitra
  * Filters by status and includes related data
  */
@@ -13,6 +70,10 @@ export async function getMitraOrdersAction(
   statusFilter?: string
 ) {
   try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, data: [], error: auth.error }
+    mitraId = auth.mitraId
+
     const adminClient = createAdminClient()
 
     let query = adminClient
@@ -56,12 +117,9 @@ export async function getMitraOrdersAction(
  */
 export async function acceptOrderAction(orderId: string, mitraId: string) {
   try {
-    const supabase = await createClient()
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-
-    if (userError || !user) {
-      return { success: false, error: 'Silakan login kembali.' }
-    }
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, error: auth.error }
+    mitraId = auth.mitraId
 
     // Verify that the order belongs to this mitra
     const adminClient = createAdminClient()
@@ -115,12 +173,9 @@ export async function rejectOrderAction(
   reason?: string
 ) {
   try {
-    const supabase = await createClient()
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-
-    if (userError || !user) {
-      return { success: false, error: 'Silakan login kembali.' }
-    }
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, error: auth.error }
+    mitraId = auth.mitraId
 
     // Verify that the order belongs to this mitra
     const adminClient = createAdminClient()
@@ -181,12 +236,9 @@ export async function updateOrderStatusAction(
   proof?: { photoUrl?: string; notes?: string }
 ) {
   try {
-    const supabase = await createClient()
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-
-    if (userError || !user) {
-      return { success: false, error: 'Silakan login kembali.' }
-    }
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, error: auth.error }
+    mitraId = auth.mitraId
 
     // Validate status transition
     const validStatuses = ['accepted', 'in_transit', 'arrived', 'in_progress', 'completed', 'service_done']
@@ -343,6 +395,10 @@ export async function updateOrderStatusAction(
  */
 export async function getMitraOrderDetailAction(orderId: string, mitraId: string) {
   try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, data: null, error: auth.error }
+    mitraId = auth.mitraId
+
     const adminClient = createAdminClient()
 
     const { data: order, error } = await adminClient
@@ -383,6 +439,10 @@ export async function getMitraOrderDetailAction(orderId: string, mitraId: string
  */
 export async function getMitraOrderStatsAction(mitraId: string) {
   try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, data: null, error: auth.error }
+    mitraId = auth.mitraId
+
     const adminClient = createAdminClient()
 
     // Fetch all orders for this mitra
@@ -477,11 +537,9 @@ export async function submitAttendanceAction(
   data: { photoUrl?: string; gps?: { lat: number; lng: number } | null; notes?: string }
 ) {
   try {
-    const supabase = await createClient()
-    const { data: { user }, error: userError } = await supabase.auth.getUser()
-    if (userError || !user) {
-      return { success: false, error: 'Silakan login kembali.' }
-    }
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, error: auth.error }
+    mitraId = auth.mitraId
 
     const adminClient = createAdminClient()
 
@@ -559,6 +617,9 @@ export async function submitAttendanceAction(
  */
 export async function getOrderPhotosAction(orderId: string) {
   try {
+    const guard = await assertOrderOwnedByCurrentMitra(orderId)
+    if ('error' in guard) return { success: false, data: [], error: guard.error }
+
     const adminClient = createAdminClient()
     const { data, error } = await adminClient
       .from('order_photos')
@@ -579,6 +640,9 @@ export async function getOrderPhotosAction(orderId: string) {
  */
 export async function getOrderAttendancesAction(orderId: string) {
   try {
+    const guard = await assertOrderOwnedByCurrentMitra(orderId)
+    if ('error' in guard) return { success: false, data: [], error: guard.error }
+
     const adminClient = createAdminClient()
     const { data, error } = await adminClient
       .from('attendances')

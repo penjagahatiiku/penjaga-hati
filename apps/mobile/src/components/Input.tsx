@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
@@ -30,11 +30,15 @@ export default function Input({
   numberOfLines = 1,
   style
 }: InputProps) {
+  const [focused, setFocused] = useState(false);
+  const [hidden, setHidden] = useState(secureTextEntry);
+
   return (
     <View style={[styles.container, style]}>
       <Text style={styles.label}>{label}</Text>
       <View style={[
         styles.inputContainer,
+        focused ? styles.inputFocused : null,
         error ? styles.inputError : null,
         multiline ? styles.inputMultiline : null
       ]}>
@@ -42,7 +46,7 @@ export default function Input({
           <Ionicons
             name={iconName as any}
             size={18}
-            color={colors.textLight}
+            color={focused ? colors.primary : colors.textLight}
             style={styles.icon}
           />
         )}
@@ -51,14 +55,30 @@ export default function Input({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor="#94A3B8"
-          secureTextEntry={secureTextEntry}
+          placeholderTextColor="#9DB0AA"
+          secureTextEntry={hidden}
           keyboardType={keyboardType}
           multiline={multiline}
           numberOfLines={numberOfLines}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
         />
+        {secureTextEntry && (
+          <Ionicons
+            name={hidden ? 'eye-outline' : 'eye-off-outline'}
+            size={19}
+            color={colors.textLight}
+            onPress={() => setHidden((h) => !h)}
+            style={styles.eye}
+          />
+        )}
       </View>
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error ? (
+        <View style={styles.errorRow}>
+          <Ionicons name="alert-circle" size={13} color={colors.error} />
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -70,45 +90,64 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: 'bold',
-    color: '#334155',
-    marginBottom: 6,
+    fontWeight: '700',
+    color: colors.textDark,
+    marginBottom: 7,
   },
   inputContainer: {
-    height: 48,
-    borderWidth: 1,
+    minHeight: 50,
+    borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 12,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    backgroundColor: '#F8FAFC',
+    paddingHorizontal: 14,
+    backgroundColor: '#FBFDFC',
+  },
+  inputFocused: {
+    borderColor: colors.primary,
+    backgroundColor: '#FFFFFF',
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 2,
   },
   inputMultiline: {
-    height: 100,
+    minHeight: 100,
     alignItems: 'flex-start',
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   icon: {
-    marginRight: 8,
+    marginRight: 9,
+  },
+  eye: {
+    marginLeft: 8,
+    padding: 2,
   },
   textInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.textDark,
-    height: '100%',
+    paddingVertical: 12,
   },
   textArea: {
     textAlignVertical: 'top',
-    height: '100%',
+    minHeight: 76,
   },
   inputError: {
     borderColor: colors.error,
+    backgroundColor: '#FEF2F2',
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 5,
   },
   errorText: {
-    fontSize: 11,
+    fontSize: 12,
     color: colors.error,
-    marginTop: 4,
-    fontWeight: 'medium',
+    fontWeight: '600',
   },
 });

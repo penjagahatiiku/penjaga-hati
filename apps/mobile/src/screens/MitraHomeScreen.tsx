@@ -438,6 +438,12 @@ const styles = StyleSheet.create({
     borderColor: '#EF4444',
     backgroundColor: '#FFF',
   },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 12,
+  },
   btnPrimary: {
     backgroundColor: '#10B981',
   },

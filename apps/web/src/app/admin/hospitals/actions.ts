@@ -1,10 +1,13 @@
 'use server'
 
 import { createAdminClient } from '@/utils/supabase/admin'
+import { requireAdmin } from '@/utils/auth/admin'
 import { revalidatePath } from 'next/cache'
 
 export async function addHospitalAction(data: { name: string, city: string, address: string }) {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
     const adminClient = createAdminClient()
     const { error } = await adminClient.from('hospitals').insert(data)
     
@@ -21,6 +24,8 @@ export async function addHospitalAction(data: { name: string, city: string, addr
 
 export async function updateHospitalAction(id: string, data: { name: string, city: string, address: string }) {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
     const adminClient = createAdminClient()
     const { error } = await adminClient.from('hospitals').update(data).eq('id', id)
     
@@ -37,6 +42,8 @@ export async function updateHospitalAction(id: string, data: { name: string, cit
 
 export async function deleteHospitalAction(id: string) {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
     const adminClient = createAdminClient()
     const { error } = await adminClient.from('hospitals').delete().eq('id', id)
     

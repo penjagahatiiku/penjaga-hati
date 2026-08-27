@@ -66,6 +66,9 @@ export async function POST(req: NextRequest) {
     const midtransOrderId = `PH-${orderId.slice(0, 8).toUpperCase()}-${Date.now()}`
     const grossAmount = Math.round(Number(pkg.base_price))
 
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+    const orderUrl = `${appUrl}/user/orders/${orderId}`
+
     const parameter = {
       transaction_details: {
         order_id: midtransOrderId,
@@ -85,9 +88,9 @@ export async function POST(req: NextRequest) {
         },
       ],
       callbacks: {
-        finish: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/orders/${orderId}?payment=success`,
-        error: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/orders/${orderId}?payment=error`,
-        pending: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/orders/${orderId}?payment=pending`,
+        finish: `${orderUrl}?payment=success`,
+        error: `${orderUrl}?payment=error`,
+        pending: `${orderUrl}?payment=pending`,
       },
     }
 

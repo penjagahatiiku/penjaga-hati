@@ -2,29 +2,19 @@
 
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { requireAdmin } from "@/utils/auth/admin";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+const errMsg = (e: unknown) =>
+  e instanceof Error ? e.message : "Terjadi kesalahan tak terduga.";
 
 export async function fetchPaymentsAction() {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
-      return { success: false, data: [], error: "Not authenticated" };
-    }
+    const auth = await requireAdmin("keuangan");
+    if ("error" in auth) return { success: false, data: [] as never[], error: auth.error };
 
     const adminClient = createAdminClient();
-
-    // Verify admin role
-    const { data: adminUser } = await adminClient
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    if (!['admin', 'owner', 'keuangan'].includes(adminUser?.role)) {
-      return { success: false, data: [], error: "Unauthorized" };
-    }
 
     const { data, error } = await adminClient
       .from('payments')
@@ -32,84 +22,96 @@ export async function fetchPaymentsAction() {
         id,
         order_id,
         amount,
-        proof_of_transfer_url,
+        method,
         status,
+        proof_image_url,
         created_at,
-        verified_by:verified_by_admin_id,
-        orders:order_id (
-          id,
+        orders (
           order_number,
           patient_name,
-          service_packages:package_id (name),
-          users:user_id (full_name, phone)
+          users:user_id (full_name)
         )
       `)
-      .order('created_at', { ascending: false });
+      .in('status', ['pending', 'submitted'])
+      .order('created_at', { ascending: true });
 
     if (error) throw error;
-    return { success: true, data: data || [] };
-  } catch (err: any) {
-    console.error("Fetch Payments Error:", err);
-    return { success: false, data: [], error: err.message };
+    return { success: true, data: data ?? [] };
+  } catch (err) {
+    console.error(err);
+    return { success: false, data: null as never, error: errMsg(err) };
   }
 }
 
-export async function verifyPaymentAction(paymentId: string, orderId: string) {
-  try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+const verifySchema = z.object({
+  paymentId: z.string().uuid('ID pembayaran tidak valid.'),
+});
 
-    if (!user) {
-      return { success: false, error: "Not authenticated" };
+/**
+ * Verify a pending payment and advance the order to 'waiting_mitra'.
+ */
+export async function verifyPaymentAction(paymentId: string) {
+  try {
+    const parsed = verifySchema.safeParse({ paymentId });
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message ?? "Input tidak valid." };
     }
+
+    const auth = await requireAdmin("keuangan");
+    if ("error" in auth) return { success: false, error: auth.error };
+    const user = { id: auth.userId };
 
     const adminClient = createAdminClient();
 
-    // Verify admin role
-    const { data: adminUser } = await adminClient
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
+    // 1. Lock the payment row state: must be pending/submitted
+    const { data: payment, error: paymentError } = await adminClient
+      .from('payments')
+      .select('id, order_id, status')
+      .eq('id', parsed.data.paymentId)
       .single();
 
-    if (!['admin', 'owner', 'keuangan'].includes(adminUser?.role)) {
-      return { success: false, error: "Unauthorized" };
+    if (paymentError || !payment) throw new Error('Payment not found');
+    if (!['pending', 'submitted'].includes(payment.status)) {
+      return { success: false, error: 'Pembayaran sudah diverifikasi sebelumnya.' }
     }
 
-    // 1. Update payment status → 'verified'
-    const { error: pErr } = await adminClient
+    // 2. Update payment: status = verified
+    const { error: updatePaymentError } = await adminClient
       .from('payments')
       .update({
         status: 'verified',
-        verified_by_admin_id: user.id
+        verified_by_admin_id: user.id,
+        verified_at: new Date().toISOString(),
       })
-      .eq('id', paymentId);
-    if (pErr) throw pErr;
+      .eq('id', payment.id);
 
-    // 2. Update order status → 'waiting_mitra'
-    const { error: oErr } = await adminClient
+    if (updatePaymentError) throw updatePaymentError;
+
+    // 3. Advance order status
+    const { error: updateOrderError } = await adminClient
       .from('orders')
       .update({ status: 'waiting_mitra' })
-      .eq('id', orderId);
-    if (oErr) throw oErr;
+      .eq('id', payment.order_id);
 
-    // 3. Log to audit trail
+    if (updateOrderError) throw updateOrderError;
+
+    // 4. Log audit trail
     await adminClient.from('admin_activity_log').insert({
       admin_id: user.id,
       action: 'verify_payment',
       resource_type: 'payment',
-      resource_id: paymentId,
-      changes: { status: 'verified', verified_by: user.id }
+      resource_id: payment.id,
+      changes: { status: 'verified', verified_by: user.id },
     });
 
-    // 4. Log to order timeline
+    // 5. Log order timeline
     await adminClient.from('order_timeline').insert({
-      order_id: orderId,
+      order_id: payment.order_id,
       event_type: 'payment_verified',
       status_before: 'pending_payment',
       status_after: 'waiting_mitra',
       triggered_by: 'admin',
-      created_by: user.id
+      created_by: user.id,
     });
 
     // 🔐 Send WhatsApp Notifications (Client & Mitra)
@@ -126,79 +128,86 @@ export async function verifyPaymentAction(paymentId: string, orderId: string) {
             users:user_id (full_name, phone)
           )
         `)
-        .eq('id', orderId)
+        .eq('id', payment.order_id)
         .single();
 
       if (orderDetails) {
-        const clientProfile = orderDetails.users ? (Array.isArray(orderDetails.users) ? orderDetails.users[0] : orderDetails.users) : null;
-        const rawMitra = orderDetails.mitras ? (Array.isArray(orderDetails.mitras) ? orderDetails.mitras[0] : orderDetails.mitras) : null;
-        const mitraProfile = rawMitra?.users ? (Array.isArray(rawMitra.users) ? rawMitra.users[0] : rawMitra.users) : null;
-        const rawHospital: any = orderDetails.hospitals;
-        const hospitalName = (Array.isArray(rawHospital) ? rawHospital[0]?.name : rawHospital?.name) || 'Rumah Sakit Terkait';
+        const clientProfile = orderDetails.users
+          ? (Array.isArray(orderDetails.users) ? orderDetails.users[0] : orderDetails.users)
+          : null;
+        const rawMitra = orderDetails.mitras
+          ? (Array.isArray(orderDetails.mitras) ? orderDetails.mitras[0] : orderDetails.mitras)
+          : null;
+        const mitraProfile = rawMitra?.users
+          ? (Array.isArray(rawMitra.users) ? rawMitra.users[0] : rawMitra.users)
+          : null;
 
         const { sendWhatsAppNotification } = await import('@/utils/whatsapp');
 
-        // 1. Notify Client (User)
         if (clientProfile?.phone) {
-          const clientMessage = `💳 *PEMBAYARAN DIVERIFIKASI* 💳\n\nHalo *${clientProfile.full_name}*,\nPembayaran Anda untuk pesanan *#${orderDetails.order_number}* sebesar Rp ${orderDetails.total_amount?.toLocaleString('id-ID')} telah berhasil diverifikasi.\n\nMitra pendamping Anda *${mitraProfile?.full_name || 'Mitra Penjaga Hati'}* sedang bersiap-siap. Terima kasih telah mempercayai kami!`;
-          await sendWhatsAppNotification(clientProfile.phone, clientMessage);
+          await sendWhatsAppNotification(
+            clientProfile.phone,
+            `*PEMBAYARAN DIVERIFIKASI*\n\nHalo *${clientProfile.full_name}*,\nPembayaran *#${orderDetails.order_number}* sebesar Rp ${orderDetails.total_amount?.toLocaleString('id-ID')} telah kami terima. Tim pendamping akan segera bersiap-siap.`,
+          );
         }
 
-        // 2. Notify Mitra
         if (mitraProfile?.phone) {
-          const mitraMessage = `✅ *PEMBAYARAN TUGAS TERKONFIRMASI* ✅\n\nHalo *${mitraProfile.full_name}*,\nTugas pendampingan *#${orderDetails.order_number}* untuk pasien *${orderDetails.patient_name}* di *${hospitalName}* telah dibayar oleh klien.\n\nSilakan bersiap-siap dan berangkat menuju lokasi sesuai jadwal. Terima kasih!`;
-          await sendWhatsAppNotification(mitraProfile.phone, mitraMessage);
+          await sendWhatsAppNotification(
+            mitraProfile.phone,
+            `*TUGAS BARU TERKONFIRMASI*\n\nHalo *${mitraProfile.full_name}*,\nTugas *#${orderDetails.order_number}* (*${orderDetails.patient_name}*) telah terkonfirmasi dan bersiap-siap.`,
+          );
         }
       }
-    } catch (notifyErr) {
-      console.error('WhatsApp notification error during payment verification:', notifyErr);
+    } catch (waErr) {
+      console.error('WhatsApp notify failed:', waErr);
     }
 
     revalidatePath('/admin/verifikasi');
     revalidatePath('/admin/dashboard');
     revalidatePath('/admin/pesanan');
     return { success: true };
-  } catch (err: any) {
-    console.error("Verify Payment Error:", err);
-    return { success: false, error: err.message || "Gagal memverifikasi pembayaran." };
+  } catch (err) {
+    console.error(err);
+    return { success: false, error: errMsg(err) };
   }
 }
 
-export async function rejectPaymentAction(paymentId: string, rejectionReason: string, refundUser: boolean = false) {
-  try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+const rejectSchema = z.object({
+  paymentId: z.string().uuid('ID pembayaran tidak valid.'),
+  rejectionReason: z.string().trim().min(5, 'Alasan penolakan wajib diisi (min 5 karakter).'),
+  refundUser: z.boolean(),
+});
 
-    if (!user) {
-      return { success: false, error: "Not authenticated" };
+/**
+ * Reject a pending payment; optionally flag for refund.
+ */
+export async function rejectPaymentAction(
+  paymentId: string,
+  rejectionReason: string,
+  refundUser: boolean
+) {
+  try {
+    const parsed = rejectSchema.safeParse({ paymentId, rejectionReason, refundUser });
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message ?? "Input tidak valid." };
     }
 
+    const auth = await requireAdmin("keuangan");
+    if ("error" in auth) return { success: false, error: auth.error };
+
+    const user = { id: auth.userId };
     const adminClient = createAdminClient();
 
-    // Verify admin role
-    const { data: adminUser } = await adminClient
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    if (!['admin', 'owner', 'keuangan'].includes(adminUser?.role)) {
-      return { success: false, error: "Unauthorized" };
-    }
-
-    if (!rejectionReason || rejectionReason.length < 5) {
-      return { success: false, error: "Reason required (min 5 characters)" };
-    }
-
-    // Get payment and order info
+    // Get payment order info
     const { data: payment, error: paymentError } = await adminClient
       .from('payments')
       .select('id, order_id, amount, status')
-      .eq('id', paymentId)
+      .eq('id', parsed.data.paymentId)
       .single();
 
-    if (paymentError || !payment) {
-      throw new Error('Payment not found');
+    if (paymentError || !payment) throw new Error('Payment not found');
+    if (!['pending', 'submitted'].includes(payment.status)) {
+      return { success: false, error: 'Pembayaran sudah diproses sebelumnya.' };
     }
 
     // 1. Update payment: status = 'rejected'
@@ -206,9 +215,10 @@ export async function rejectPaymentAction(paymentId: string, rejectionReason: st
       .from('payments')
       .update({
         status: 'rejected',
-        verified_by_admin_id: user.id
+        verified_by_admin_id: user.id,
+        verified_at: new Date().toISOString(),
       })
-      .eq('id', paymentId);
+      .eq('id', payment.id);
 
     if (updatePaymentError) throw updatePaymentError;
 
@@ -225,31 +235,19 @@ export async function rejectPaymentAction(paymentId: string, rejectionReason: st
       admin_id: user.id,
       action: 'reject_payment',
       resource_type: 'payment',
-      resource_id: paymentId,
+      resource_id: payment.id,
       changes: {
-        rejection_reason: rejectionReason,
-        refund_requested: refundUser
-      }
-    });
-
-    // 4. Log to order timeline
-    await adminClient.from('order_timeline').insert({
-      order_id: payment.order_id,
-      event_type: 'payment_rejected',
-      status_before: 'pending_payment',
-      status_after: 'pending_payment',
-      details: { rejection_reason: rejectionReason },
-      triggered_by: 'admin',
-      created_by: user.id
+        rejection_reason: parsed.data.rejectionReason,
+        refund_requested: refundUser,
+      },
     });
 
     revalidatePath('/admin/verifikasi');
     revalidatePath('/admin/dashboard');
     revalidatePath('/admin/pesanan');
-
     return { success: true };
-  } catch (err: any) {
-    console.error("Reject Payment Error:", err);
-    return { success: false, error: err.message || "Gagal menolak pembayaran." };
+  } catch (err) {
+    console.error(err);
+    return { success: false, error: errMsg(err) };
   }
 }

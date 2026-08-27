@@ -1,6 +1,7 @@
 'use server'
 
 import { createAdminClient } from '@/utils/supabase/admin'
+import { requireAdmin } from '@/utils/auth/admin'
 import { revalidatePath } from 'next/cache'
 
 export async function getPackagesAction() {
@@ -21,6 +22,8 @@ export async function getPackagesAction() {
 
 export async function addPackageAction(data: { name: string, description: string, duration_hours: number, price_per_hour: number, base_price: number; tier?: string }) {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
     const adminClient = createAdminClient()
     const { error } = await adminClient.from('service_packages').insert({ ...data, price_per_unit: data.base_price })
     
@@ -37,6 +40,8 @@ export async function addPackageAction(data: { name: string, description: string
 
 export async function updatePackageAction(id: string, data: { name: string, description: string, duration_hours: number, price_per_hour: number, base_price: number; tier?: string }) {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
     const adminClient = createAdminClient()
     const { error } = await adminClient.from('service_packages').update({ ...data, price_per_unit: data.base_price }).eq('id', id)
     
@@ -53,6 +58,8 @@ export async function updatePackageAction(id: string, data: { name: string, desc
 
 export async function deletePackageAction(id: string) {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
     const adminClient = createAdminClient()
     
     // First, get all orders that reference this package

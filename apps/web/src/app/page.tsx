@@ -117,7 +117,7 @@ export default function Home() {
         {/* ===================== Hero Section ===================== */}
         <section
           className="relative w-full flex items-center justify-center min-h-[100svh] pt-28 pb-20 md:pt-36 md:pb-28 px-5 sm:px-8 md:px-20 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: 'linear-gradient(rgba(10, 31, 24, 0.78), rgba(10, 31, 24, 0.88)), url("/dashboard.png")' }}
+          style={{ backgroundImage: 'linear-gradient(rgba(10, 31, 24, 0.78), rgba(10, 31, 24, 0.88)), url("/dashboard.webp")' }}
         >
           <div id="floating-leaves" className="absolute inset-0 pointer-events-none overflow-hidden" />
           <div id="hero-particles" className="absolute bottom-0 left-0 right-0 h-1/3 pointer-events-none overflow-hidden" />
@@ -203,7 +203,7 @@ export default function Home() {
         {/* ===================== Cara Kerja - Timeline ===================== */}
         <section
           className="flex flex-col items-center w-full py-16 md:py-24 px-5 sm:px-8 md:px-20 gap-12 md:gap-16 relative overflow-hidden bg-cover bg-center"
-          style={{ backgroundImage: 'linear-gradient(rgba(10, 31, 24, 0.88), rgba(10, 31, 24, 0.95)), url("/dashboard.png")' }}
+          style={{ backgroundImage: 'linear-gradient(rgba(10, 31, 24, 0.88), rgba(10, 31, 24, 0.95)), url("/dashboard.webp")' }}
         >
           <div className="absolute inset-0 overflow-hidden pointer-events-none">
             <div className="absolute top-1/4 left-0 w-72 md:w-80 h-72 md:h-80 bg-emerald-900/40 rounded-full blur-3xl opacity-50" />
