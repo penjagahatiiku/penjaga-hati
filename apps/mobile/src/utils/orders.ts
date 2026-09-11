@@ -315,6 +315,35 @@ export function subscribeOrderTimeline(orderId: string, onChange: () => void) {
 }
 
 /**
+ * Berlangganan UPDATE langsung pada baris orders (status berubah).
+ * Menutup celah: event yang tidak menulis timeline (mis. perubahan oleh
+ * sistem/owner) tetap membuat UI reload. WAJIB unsub saat unmount.
+ */
+export function subscribeOrderUpdates(
+  orderId: string,
+  userId: string,
+  onUpdate: (newStatus: string) => void
+) {
+  const channel = supabase
+    .channel(`orders_row:${orderId}:${userId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'orders',
+        filter: `id=eq.${orderId}`,
+      },
+      (payload) => onUpdate((payload.new as any)?.status ?? '')
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+/**
  * Berlangganan foto laporan mitra baru secara realtime.
  * Mengembalikan fungsi unsubscribe — WAJIB dipanggil saat unmount.
  */

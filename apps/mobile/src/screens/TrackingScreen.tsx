@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Alert, ScrollView, ActivityIndicator, Linking, RefreshControl, Modal, TextInput, Platform, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
-import { fetchOrderDetail, fetchOrderPhotos, confirmCompletion, cancelOrder, CANCELLABLE_STATUSES, subscribeOrderTimeline, subscribeOrderPhotos } from '../utils/orders';
+import { fetchOrderDetail, fetchOrderPhotos, confirmCompletion, cancelOrder, CANCELLABLE_STATUSES, subscribeOrderTimeline, subscribeOrderPhotos, subscribeOrderUpdates } from '../utils/orders';
 import { countUnreadMessages, subscribeMessages } from '../utils/messages';
 import ReviewForm from '../components/ReviewForm';
 import OrderHistoryList from '../components/OrderHistoryList';
@@ -31,9 +31,68 @@ const EVENT_META: Record<string, { label: string; icon: string; color: string }>
   completed: { label: 'Pendampingan Selesai', icon: 'flag-outline', color: '#168273' },
   cancelled: { label: 'Pesanan Dibatalkan', icon: 'close-circle-outline', color: '#EF4444' },
   reviewed: { label: 'Ulasan Dikirim', icon: 'star-outline', color: '#F59E0B' },
+  // Event hasil trigger DB (session19): event_type = status baru.
+  accepted: { label: 'Mitra Menerima Tugas', icon: 'checkmark-circle-outline', color: '#168273' },
+  waiting_mitra: { label: 'Menunggu Mitra', icon: 'hourglass-outline', color: '#B45309' },
+  service_done: { label: 'Menunggu Konfirmasi Selesai', icon: 'flag-outline', color: '#B45309' },
+  pending_payment: { label: 'Menunggu Pembayaran', icon: 'card-outline', color: '#B45309' },
 };
 
-const ACTOR_LABEL: Record<string, string> = { user: 'Anda', mitra: 'Mitra', admin: 'Admin', system: 'Sistem' };
+const ACTOR_LABEL: Record<string, string> = { user: 'Anda', mitra: 'Mitra', admin: 'Admin', owner: 'Owner', system: 'Sistem' };
+
+/** Ikon/label/warna per event — fallback untuk event tak dikenal. */
+function getEventMeta(ev: any) {
+  return EVENT_META[ev.event_type]
+    || { label: ev.status_after ? getStatusLabel(ev.status_after) : 'Update Pesanan', icon: 'ellipse-outline', color: '#168273' };
+}
+
+/** Detail tambahan dari kolom details (jsonb) untuk konteks lebih kaya. */
+function getEventDetail(ev: any): string | null {
+  const d = ev?.details;
+  if (!d) return null;
+  if (typeof d === 'string') return d;
+  if (d.cancellation_reason) return `Alasan: ${d.cancellation_reason}`;
+  if (d.reason) return `Alasan: ${d.reason}`;
+  if (d.note || d.notes) return String(d.note || d.notes);
+  return null;
+}
+
+/** Waktu relatif ringkas bahasa Indonesia. */
+function relativeTime(dateStr?: string): string {
+  if (!dateStr) return '';
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return 'baru saja';
+  if (m < 60) return `${m} mnt lalu`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} jam lalu`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d} hr lalu`;
+  return new Date(dateStr).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
+
+/** Jam presisi (HH.mm) untuk meta baris. */
+function exactTime(dateStr?: string): string {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+
+function sameDay(a?: string, b?: string): boolean {
+  if (!a || !b) return false;
+  const da = new Date(a);
+  const db = new Date(b);
+  return da.getFullYear() === db.getFullYear() && da.getMonth() === db.getMonth() && da.getDate() === db.getDate();
+}
+
+function dayLabel(dateStr?: string): string {
+  if (!dateStr) return '';
+  const today = new Date();
+  if (sameDay(dateStr, today.toISOString())) return 'Hari Ini';
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (sameDay(dateStr, yesterday.toISOString())) return 'Kemarin';
+  return new Date(dateStr).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+}
 
 export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp, onOpenChat, onRefresh }: TrackingScreenProps) {
   const [order, setOrder] = useState<any>(activeOrder);
@@ -76,20 +135,26 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
     }
   }, [orderId, activeOrder, loadData]);
 
-  // Realtime: status berubah atau foto laporan mitra baru masuk -> muat ulang otomatis.
+  // Realtime: status berubah ATAU foto laporan mitra baru -> muat ulang otomatis.
   useEffect(() => {
     if (!orderId) return;
-    const unsubTimeline = subscribeOrderTimeline(orderId, () => {
+    const reload = () => {
       fetchOrderDetail(orderId).then((d) => d && setOrder(d));
-    });
-    const unsubPhotos = subscribeOrderPhotos(orderId, () => {
       fetchOrderPhotos(orderId).then(setPhotos);
+    };
+    const unsubTimeline = subscribeOrderTimeline(orderId, reload);
+    const unsubPhotos = subscribeOrderPhotos(orderId, reload);
+    // UPDATE langsung pada orders (menutup celah event tanpa timeline).
+    const unsubOrders = subscribeOrderUpdates(orderId, userId, () => {
+      reload();
+      onRefresh?.();
     });
     return () => {
       unsubTimeline();
       unsubPhotos();
+      unsubOrders();
     };
-  }, [orderId]);
+  }, [orderId, userId, onRefresh]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -355,23 +420,47 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
         </View>
       </View>
 
-      {/* Log aktivitas pesanan (riwayat lengkap) */}
+      {/* Log aktivitas pesanan — dikelompokkan per hari, transisi status, alasan */}
       {timeline.length > 0 && (
         <View style={styles.logCard}>
-          <Text style={styles.detailTitle}>Riwayat Aktivitas</Text>
-          {[...timeline].reverse().map((ev: any, idx: number) => {
-            const meta = EVENT_META[ev.event_type] || { label: ev.event_type, icon: 'ellipse-outline', color: colors.textLight };
+          <View style={styles.logHeader}>
+            <Text style={styles.detailTitle}>Riwayat Aktivitas</Text>
+            <Text style={styles.logCount}>{timeline.length} kejadian</Text>
+          </View>
+          {[...timeline].reverse().map((ev: any, idx: number, arr: any[]) => {
+            const meta = getEventMeta(ev);
+            const prev = arr[idx - 1];
+            const showDay = !prev || !sameDay(prev.created_at, ev.created_at);
             return (
-              <View key={ev.id ?? idx} style={styles.logRow}>
-                <View style={[styles.logIcon, { backgroundColor: `${meta.color}18` }]}>
-                  <Ionicons name={meta.icon as any} size={14} color={meta.color} />
-                </View>
-                <View style={styles.logBody}>
-                  <Text style={styles.logLabel}>{meta.label}</Text>
-                  <Text style={styles.logMeta}>
-                    {formatTime(ev.created_at)}
-                    {ev.triggered_by ? ` • oleh ${ACTOR_LABEL[ev.triggered_by] || ev.triggered_by}` : ''}
-                  </Text>
+              <View key={ev.id ?? idx}>
+                {showDay && (
+                  <View style={styles.dayChip}>
+                    <Text style={styles.dayChipText}>{dayLabel(ev.created_at)}</Text>
+                  </View>
+                )}
+                <View style={styles.logRow}>
+                  <View style={styles.logTimelineCol}>
+                    <View style={[styles.logIcon, { backgroundColor: `${meta.color}18` }]}>
+                      <Ionicons name={meta.icon as any} size={14} color={meta.color} />
+                    </View>
+                    {idx < arr.length - 1 && <View style={styles.logLine} />}
+                  </View>
+                  <View style={styles.logBody}>
+                    <Text style={styles.logLabel}>{meta.label}</Text>
+                    {ev.status_before && ev.status_after && ev.status_before !== ev.status_after && (
+                      <Text style={styles.logTransition}>
+                        {getStatusLabel(ev.status_before)} → {getStatusLabel(ev.status_after)}
+                      </Text>
+                    )}
+                    {getEventDetail(ev) ? (
+                      <Text style={styles.logDetailText}>{getEventDetail(ev)}</Text>
+                    ) : null}
+                    <Text style={styles.logMeta}>
+                      {relativeTime(ev.created_at)}
+                      {ev.triggered_by ? ` • oleh ${ACTOR_LABEL[ev.triggered_by] || ev.triggered_by}` : ''}
+                      {` • ${exactTime(ev.created_at)}`}
+                    </Text>
+                  </View>
                 </View>
               </View>
             );
@@ -609,6 +698,14 @@ const styles = StyleSheet.create({
   detailValueStrong: { fontWeight: '800', fontSize: 14.5 },
   detailDivider: { height: 1, backgroundColor: colors.border, marginVertical: 10 },
   logCard: { backgroundColor: colors.white, borderRadius: 20, padding: 18, marginTop: 16, borderWidth: 1, borderColor: colors.border },
+  logHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  logCount: { fontSize: 11.5, fontWeight: '700', color: colors.textLight, backgroundColor: colors.gray100, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  dayChip: { backgroundColor: colors.primaryLight, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10, marginTop: 8, marginBottom: 4 },
+  dayChipText: { fontSize: 11, fontWeight: '800', color: colors.primaryDark, letterSpacing: 0.3 },
+  logTimelineCol: { alignItems: 'center', width: 30 },
+  logLine: { width: 2, flex: 1, backgroundColor: colors.border, minHeight: 18, marginTop: 2 },
+  logTransition: { fontSize: 12, color: colors.primaryDark, fontWeight: '700', marginTop: 3 },
+  logDetailText: { fontSize: 12.5, color: '#475569', marginTop: 4, lineHeight: 18 },
   logRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 8 },
   logIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   logBody: { flex: 1 },
