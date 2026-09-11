@@ -1,6 +1,19 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { Database } from '@/types/database.types'
+
+/**
+ * Session middleware.
+ *
+ * AUDIT 2026-09-07:
+ * - M3: role dibaca dari app_metadata (JWT) — TIDAK ada query DB per request
+ *   untuk user yang sudah login setelah deploy. app_metadata hanya bisa ditulis
+ *   via service_role, jadi aman dari pemalsuan klien.
+ * - Fallback: user lama yang app_metadata-nya belum tersinkron tetap lewat query
+ *   DB sekali (berhenti sendiri setelah mereka login lagi).
+ * - M1: akun is_active=false (suspend) dilogout paksa dari semua path protected.
+ */
+
+type RoleSource = { role: string; active: boolean; fromJwt: boolean }
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -16,7 +29,7 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({
             request,
           })
@@ -39,6 +52,44 @@ export async function updateSession(request: NextRequest) {
   const isUserPath = pathname.startsWith('/user') || pathname.startsWith('/booking') || pathname.startsWith('/diagnose')
   const isAuthPath = pathname.startsWith('/auth/login') || pathname.startsWith('/auth/register')
 
+  // Hapus cookie sesi supabase lalu redirect (dipakai untuk logout paksa suspend).
+  const redirectWithLogout = (path: string, message?: string) => {
+    const url = request.nextUrl.clone()
+    url.pathname = path
+    if (message) url.searchParams.set('error', message)
+    const res = NextResponse.redirect(url)
+    for (const c of request.cookies.getAll()) {
+      if (c.name.startsWith('sb-')) res.cookies.delete(c.name)
+    }
+    return res
+  }
+
+  // Resolve role & status akun: JWT dulu, fallback query DB bila belum ada.
+  const resolveRole = async (): Promise<RoleSource> => {
+    const jwtRole = user?.app_metadata?.role
+    const jwtActive = user?.app_metadata?.is_active
+    if (typeof jwtRole === 'string' && jwtRole && typeof jwtActive === 'boolean') {
+      return { role: jwtRole.toLowerCase(), active: jwtActive, fromJwt: true }
+    }
+    if (!user) return { role: 'user', active: true, fromJwt: false }
+    const { data } = await supabase
+      .from('users')
+      .select('role, is_active')
+      .eq('id', user.id)
+      .single()
+    return {
+      role: (data?.role ?? 'user').toLowerCase(),
+      active: data?.is_active !== false,
+      fromJwt: false,
+    }
+  }
+
+  const dashboardFor = (role: string) =>
+    role === 'owner' ? '/owner/dashboard'
+      : role === 'admin' ? '/admin/dashboard'
+      : role === 'mitra' ? '/mitra/dashboard'
+      : '/user/dashboard'
+
   if (isOwnerPath || isAdminPath || isMitraPath || isUserPath) {
     if (!user) {
       const url = request.nextUrl.clone()
@@ -47,89 +98,43 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url)
     }
 
-    // Get user role strictly from database
-    let role = 'user'
-    const { data: userData } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-    if (userData?.role) {
-      role = userData.role.toLowerCase()
+    const { role, active } = await resolveRole()
+
+    // M1: user suspend dilogout dari path protected.
+    if (!active) {
+      return redirectWithLogout('/auth/login', 'Akun Anda dinonaktifkan. Hubungi admin.')
     }
 
     // Role-based restrictions
     if (isOwnerPath && role !== 'owner') {
-      const url = request.nextUrl.clone()
-      if (role === 'admin') {
-        url.pathname = '/admin/dashboard'
-      } else if (role === 'mitra') {
-        url.pathname = '/mitra/dashboard'
-      } else {
-        url.pathname = '/user/dashboard'
-      }
-      return NextResponse.redirect(url)
+      return NextResponse.redirect(new URL(dashboardFor(role), request.url))
     }
 
     if (isAdminPath && role !== 'admin') {
-      const url = request.nextUrl.clone()
-      if (role === 'owner') {
-        url.pathname = '/owner/dashboard'
-      } else if (role === 'mitra') {
-        url.pathname = '/mitra/dashboard'
-      } else {
-        url.pathname = '/user/dashboard'
-      }
-      return NextResponse.redirect(url)
+      return NextResponse.redirect(new URL(dashboardFor(role), request.url))
     }
 
     if (isMitraPath && role !== 'mitra') {
-      const url = request.nextUrl.clone()
-      if (role === 'owner') {
-        url.pathname = '/owner/dashboard'
-      } else if (role === 'admin') {
-        url.pathname = '/admin/dashboard'
-      } else {
-        url.pathname = '/user/dashboard'
-      }
-      return NextResponse.redirect(url)
+      return NextResponse.redirect(new URL(dashboardFor(role), request.url))
     }
 
     if (isUserPath && role !== 'user') {
-      const url = request.nextUrl.clone()
-      if (role === 'owner') {
-        url.pathname = '/owner/dashboard'
-      } else if (role === 'admin') {
-        url.pathname = '/admin/dashboard'
-      } else {
-        url.pathname = '/mitra/dashboard'
-      }
-      return NextResponse.redirect(url)
+      return NextResponse.redirect(new URL(dashboardFor(role), request.url))
     }
   }
 
   // If logged in and trying to access auth pages, redirect to their dashboard
   if (isAuthPath && user) {
-    let role = 'user'
-    const { data: userData } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-    if (userData?.role) {
-      role = userData.role.toLowerCase()
+    const { role, active } = await resolveRole()
+
+    // Suspend user yang membuka /auth/login: bersihkan sesi, biarkan lihat form
+    // (pesan error sudah ada di URL).
+    if (!active) {
+      return redirectWithLogout('/auth/login', 'Akun Anda dinonaktifkan. Hubungi admin.')
     }
 
     const url = request.nextUrl.clone()
-    if (role === 'owner') {
-      url.pathname = '/owner/dashboard'
-    } else if (role === 'admin') {
-      url.pathname = '/admin/dashboard'
-    } else if (role === 'mitra') {
-      url.pathname = '/mitra/dashboard'
-    } else {
-      url.pathname = '/user/dashboard'
-    }
+    url.pathname = dashboardFor(role)
     return NextResponse.redirect(url)
   }
 

@@ -5,6 +5,18 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    // DEBT (audit 2026-09-07): warisan kode lama, dibersihkan bertahap.
+    // no-explicit-any: 300+ titik → naikkan ke 'error' setelah database.types.ts
+    // dipakai di semua file. Sisanya: refactor pattern async-effect & teks JSX.
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'warn',
+      '@typescript-eslint/ban-ts-comment': 'warn',
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/purity': 'warn',
+      'react/no-unescaped-entities': 'warn',
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

@@ -1,39 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/utils/supabase/admin'
-import crypto from 'crypto'
+import { verifyMidtransSignature, amountsMatch, mapMidtransStatus, MidtransNotification } from '@/lib/midtrans'
 
 /**
  * POST /api/midtrans/notification
  * Webhook handler for Midtrans payment notifications.
  * Midtrans will POST here when a transaction status changes.
- * 
+ *
  * Configure the webhook URL in Midtrans Dashboard:
  * Settings > Configuration > Payment Notification URL
  * URL: https://yourdomain.com/api/midtrans/notification
+ *
+ * Logika signature/amount/status di-extract ke @/lib/midtrans (unit-tested).
  */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json()
+    const body = (await req.json()) as MidtransNotification
+    const { order_id: midtransOrderId, gross_amount, transaction_status } = body
 
-    const {
-      order_id: midtransOrderId,
-      status_code,
-      gross_amount,
-      signature_key,
-      transaction_status,
-      fraud_status,
-      payment_type,
-    } = body
-
-    // 🔐 Verify signature to prevent spoofing
+    // 🔐 1. Verify signature to prevent spoofing
     const serverKey = process.env.MIDTRANS_SERVER_KEY || ''
-    const expectedSignature = crypto
-      .createHash('sha512')
-      .update(`${midtransOrderId}${status_code}${gross_amount}${serverKey}`)
-      .digest('hex')
-
-    if (signature_key !== expectedSignature) {
-      console.error('Invalid Midtrans signature!')
+    if (!verifyMidtransSignature(body, serverKey)) {
+      console.error('Invalid Midtrans signature!', { midtransOrderId })
       return NextResponse.json({ error: 'Invalid signature' }, { status: 403 })
     }
 
@@ -42,7 +30,7 @@ export async function POST(req: NextRequest) {
     // Find the payment by midtrans_order_id
     const { data: payment, error: paymentError } = await adminClient
       .from('payments')
-      .select('id, order_id, status')
+      .select('id, order_id, status, amount')
       .eq('midtrans_order_id', midtransOrderId)
       .single()
 
@@ -51,47 +39,54 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Payment not found' }, { status: 404 })
     }
 
-    // Determine new payment status based on Midtrans notification
-    let newPaymentStatus = payment.status
-    let newOrderStatus: string | null = null
+    // 🔐 2. Defense-in-depth: nominal harus sama dengan tagihan di DB.
+    if (!amountsMatch(payment.amount, gross_amount ?? '')) {
+      console.error('Midtrans amount mismatch!', {
+        midtransOrderId,
+        notified: gross_amount,
+        expected: payment.amount,
+      })
+      return NextResponse.json({ error: 'Amount mismatch' }, { status: 400 })
+    }
 
-    if (transaction_status === 'capture' || transaction_status === 'settlement') {
-      if (fraud_status === 'accept' || !fraud_status) {
-        newPaymentStatus = 'verified'
-        newOrderStatus = 'waiting_mitra' // Order is paid, now waiting for mitra
-      }
-    } else if (transaction_status === 'pending') {
-      newPaymentStatus = 'pending'
-    } else if (['cancel', 'deny', 'expire', 'failure'].includes(transaction_status)) {
-      newPaymentStatus = 'cancelled'
-      newOrderStatus = 'cancelled'
+    // 3. Determine new statuses (null = status tidak dikenali, jangan ubah apa pun)
+    const mapped = mapMidtransStatus(body)
+    if (!mapped) {
+      console.warn('Unhandled Midtrans transaction_status:', transaction_status)
+      return NextResponse.json({ success: true, status: payment.status })
+    }
+
+    // Idempotensi: lewati kalau payment sudah berada di status tujuan.
+    if (payment.status === mapped.paymentStatus && !mapped.orderStatus) {
+      return NextResponse.json({ success: true, status: payment.status })
     }
 
     // Update payment status
     await adminClient
       .from('payments')
       .update({
-        status: newPaymentStatus,
-        payment_type: payment_type || null,
-        verified_at: newPaymentStatus === 'verified' ? new Date().toISOString() : null,
+        status: mapped.paymentStatus,
+        payment_type: body.payment_type || null,
+        verified_at: mapped.paymentStatus === 'verified' ? new Date().toISOString() : null,
       })
       .eq('id', payment.id)
 
     // Update order status if needed
-    if (newOrderStatus && payment.order_id) {
+    if (mapped.orderStatus && payment.order_id) {
       await adminClient
         .from('orders')
         .update({
-          status: newOrderStatus,
+          status: mapped.orderStatus,
         })
         .eq('id', payment.order_id)
     }
 
-    console.log(`✅ Midtrans webhook processed: ${midtransOrderId} → ${newPaymentStatus}`)
+    console.log(`✅ Midtrans webhook processed: ${midtransOrderId} → ${mapped.paymentStatus}`)
 
-    return NextResponse.json({ success: true, status: newPaymentStatus })
-  } catch (err: any) {
+    return NextResponse.json({ success: true, status: mapped.paymentStatus })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Internal error'
     console.error('Midtrans Notification Error:', err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }

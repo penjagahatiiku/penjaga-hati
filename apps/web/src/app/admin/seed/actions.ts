@@ -10,6 +10,11 @@ import { revalidatePath } from 'next/cache'
  */
 export async function applySeedData() {
   try {
+    // m4: seed test data tidak boleh jalan di production.
+    if (process.env.NODE_ENV === 'production') {
+      return { success: false, error: 'Fitur seed dinonaktifkan di production.' }
+    }
+
     const auth = await requireAdmin()
     if ('error' in auth) return { success: false, error: auth.error }
 

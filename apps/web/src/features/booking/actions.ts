@@ -33,7 +33,9 @@ export async function submitBookingAction(
           id: user.id,
           full_name: user.user_metadata?.full_name || user.email?.split('@')[0] || 'User',
           phone: user.user_metadata?.phone || user.phone || '-',
-          role: user.user_metadata?.role || 'user'
+          // B1 SECURITY: user_metadata.role tidak dipercaya (bisa ditulis user
+          // sendiri). Auto-create selalu 'user'.
+          role: 'user'
         })
 
       if (insertUserError) {

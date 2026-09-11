@@ -30,9 +30,11 @@ export async function registerMitraAction(formData: FormData) {
       password: 'PenjagaHati123', // Default password sesuai kesepakatan
       email_confirm: true, // Otomatis terkonfirmasi karena didaftarkan admin
       user_metadata: {
-        full_name: fullName,
-        role: 'mitra'
-      }
+        full_name: fullName
+      },
+      // B1/M3: role disimpan di app_metadata — hanya service_role yang bisa
+      // menulisnya, jadi tidak bisa dipalsukan klien (user_metadata bisa).
+      app_metadata: { role: 'mitra', is_active: true }
     })
 
     if (authError) {

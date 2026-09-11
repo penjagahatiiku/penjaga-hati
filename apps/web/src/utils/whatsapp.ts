@@ -30,12 +30,18 @@ export async function sendWhatsAppNotification(
 
     // Fallback Mock Log if Fonnte token is not configured in .env.local
     if (!token) {
-      console.log(`\n==================================================`);
-      console.log(`📱 [WA NOTIFICATION MOCK (FONNTE_TOKEN NOT SET)]`);
-      console.log(`To: ${targets}`);
-      console.log(`Message:\n${message}`);
-      console.log(`==================================================\n`);
-      return { success: true };
+      // m3: log detail hanya di development; di production jangan cetak PII
+      // dan jangan pura-pura sukses.
+      if (process.env.NODE_ENV === "development") {
+        console.log(`\n==================================================`);
+        console.log(`📱 [WA NOTIFICATION MOCK (FONNTE_TOKEN NOT SET)]`);
+        console.log(`To: ${targets}`);
+        console.log(`Message:\n${message}`);
+        console.log(`==================================================\n`);
+        return { success: true };
+      }
+      console.warn("[WA NOTIFICATION SKIPPED] FONNTE_TOKEN not set.");
+      return { success: false, error: "FONNTE_TOKEN not configured." };
     }
 
     const response = await fetch("https://api.fonnte.com/send", {

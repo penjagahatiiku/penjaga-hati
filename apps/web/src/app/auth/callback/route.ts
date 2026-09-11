@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
-import { verifyAndGetUserRole } from '@/app/auth/actions'
+import { verifyAndGetUserRole, syncAuthMetadata } from '@/app/auth/actions'
 import { createAdminClient } from '@/utils/supabase/admin'
 import crypto from 'crypto'
 
@@ -32,6 +32,13 @@ export async function GET(request: Request) {
 
       // 1. Check and ensure profile is synced/created
       const result = await verifyAndGetUserRole()
+
+      // M1: akun suspend tidak boleh masuk via OAuth callback.
+      if (result.success && result.profile?.is_active === false) {
+        await supabase.auth.signOut()
+        return NextResponse.redirect(`${origin}/auth/login?error=${encodeURIComponent('Akun Anda dinonaktifkan. Hubungi admin.')}`)
+      }
+
       const role = result.role || 'user'
 
       // 2. Try to update token in database (public.users)
@@ -41,7 +48,8 @@ export async function GET(request: Request) {
         console.warn("Could not save security_token to public.users table in callback:", dbErr)
       }
 
-      // 3. Save token to auth user metadata
+      // 3. Save token + role (M3) to auth metadata
+      await syncAuthMetadata(adminClient, user.id, result.profile ?? {})
       try {
         await adminClient.auth.admin.updateUserById(user.id, {
           user_metadata: { ...user.user_metadata, security_token: securityToken }
