@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS public.login_attempts (
   id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email        text NOT NULL,
   success      boolean NOT NULL,
-  ip           text,
+  ip           text,  
   attempted_at timestamptz NOT NULL DEFAULT now()
 );
 
