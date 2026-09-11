@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../utils/supabase';
+import { unregisterPushToken } from '../utils/push';
 
 type UserRole = 'user' | 'mitra' | 'admin' | 'owner';
 
@@ -59,13 +60,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const signOut = async () => {
+    try {
+      await unregisterPushToken();
+    } catch {
+      // best-effort — tetap logout walau hapus token gagal
+    }
+    await supabase.auth.signOut();
+  };
+
   const value = useMemo<AuthContextValue>(() => ({
     session,
     user: session?.user ?? null,
     role,
     isLoading,
-    signOut: async () => { await supabase.auth.signOut(); },
-  }), [session, role, isLoading]);
+    signOut,
+  }), [session, role, isLoading, signOut]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
