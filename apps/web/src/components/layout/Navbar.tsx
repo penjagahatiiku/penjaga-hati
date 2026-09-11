@@ -26,13 +26,9 @@ export default function Navbar() {
       if (session?.user) {
         setUser(session.user);
         const { data } = await supabase.from('users').select('role, full_name, avatar_url').eq('id', session.user.id).single();
-        let userRole = data?.role;
-        let name = data?.full_name;
-        let avatar = data?.avatar_url || session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture;
-
-        if (session.user.email === 'admin@penjagahati.com') {
-          userRole = 'admin';
-        }
+        const userRole = data?.role;
+        const name = data?.full_name;
+        const avatar = data?.avatar_url || session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture;
 
         if (data) {
           setRole(userRole);
@@ -91,6 +87,7 @@ export default function Navbar() {
   }, []);
 
   const getDashboardLink = () => {
+    if (role === 'owner') return '/owner/dashboard';
     if (role === 'admin') return '/admin/dashboard';
     if (role === 'mitra') return '/mitra/dashboard';
     return '/user/dashboard';

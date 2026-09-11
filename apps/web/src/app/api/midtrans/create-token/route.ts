@@ -9,13 +9,24 @@ import midtransClient from 'midtrans-client'
  * Creates a Midtrans Snap transaction token for an order.
  * Called when user wants to pay for a booking.
  * Body: { orderId: string }
+ *
+ * FIX 2026-09-12 (jalur pembayaran):
+ * - Tolak pesanan berstatus final (cancelled/rejected/completed).
+ * - Tolak jika pembayaran sudah `verified` — upsert sebelumnya menimpa status
+ *   lunas menjadi `pending` (reset riwayat bayar).
+ * - Nominal pakai order.total_amount (bukan harga paket saat ini) supaya
+ *   cocok dengan verifikasi `gross_amount` di webhook & tidak pecah untuk
+ *   paket tier (base_price null, hanya price_per_unit).
  */
+
+const FINAL_ORDER_STATUSES = ['cancelled', 'rejected', 'completed']
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
     const { orderId } = body
 
-    if (!orderId) {
+    if (!orderId || typeof orderId !== 'string') {
       return NextResponse.json({ error: 'orderId is required' }, { status: 400 })
     }
 
@@ -35,7 +46,8 @@ export async function POST(req: NextRequest) {
         id,
         user_id,
         status,
-        service_packages:package_id (id, name, base_price),
+        total_amount,
+        service_packages:package_id (id, name, base_price, price_per_unit),
         users:user_id (full_name, email, phone)
       `)
       .eq('id', orderId)
@@ -50,11 +62,37 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
+    // 1. Pesanan final tidak boleh dibayar lagi.
+    if (FINAL_ORDER_STATUSES.includes(String(order.status))) {
+      return NextResponse.json(
+        { error: 'Pesanan sudah ditutup dan tidak dapat dibayar.' },
+        { status: 409 }
+      )
+    }
+
+    // 2. Jangan reset pembayaran yang sudah lunas/valid.
+    const { data: existingPayment } = await adminClient
+      .from('payments')
+      .select('status')
+      .eq('order_id', orderId)
+      .maybeSingle()
+
+    if (existingPayment?.status === 'verified') {
+      return NextResponse.json(
+        { error: 'Pembayaran untuk pesanan ini sudah diverifikasi.' },
+        { status: 409 }
+      )
+    }
+
     const pkg = Array.isArray(order.service_packages) ? order.service_packages[0] : order.service_packages
     const userData = Array.isArray(order.users) ? order.users[0] : order.users
 
-    if (!pkg?.base_price) {
-      return NextResponse.json({ error: 'Harga paket tidak ditemukan' }, { status: 400 })
+    // 3. Nominal: tagihan pesanan > harga paket base > paket tier.
+    const grossAmount = Math.round(
+      Number(order.total_amount ?? pkg?.base_price ?? pkg?.price_per_unit ?? 0)
+    )
+    if (!Number.isFinite(grossAmount) || grossAmount <= 0) {
+      return NextResponse.json({ error: 'Nominal pesanan tidak valid' }, { status: 400 })
     }
 
     // Init Midtrans Snap
@@ -64,7 +102,6 @@ export async function POST(req: NextRequest) {
     })
 
     const midtransOrderId = `PH-${orderId.slice(0, 8).toUpperCase()}-${Date.now()}`
-    const grossAmount = Math.round(Number(pkg.base_price))
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
     const orderUrl = `${appUrl}/user/orders/${orderId}`
@@ -81,10 +118,10 @@ export async function POST(req: NextRequest) {
       },
       item_details: [
         {
-          id: pkg.id,
+          id: pkg?.id ?? orderId,
           price: grossAmount,
           quantity: 1,
-          name: `Layanan: ${pkg.name}`.substring(0, 50),
+          name: `Layanan: ${pkg?.name ?? 'Penjaga Hati'}`.substring(0, 50),
         },
       ],
       callbacks: {
@@ -115,11 +152,9 @@ export async function POST(req: NextRequest) {
       payment_url: transaction.redirect_url,
       midtrans_order_id: midtransOrderId,
     })
-  } catch (err: any) {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Gagal membuat transaksi'
     console.error('Midtrans Create Token Error:', err)
-    return NextResponse.json(
-      { error: err.message || 'Gagal membuat transaksi' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: message }, { status: 500 })
   }
 }
