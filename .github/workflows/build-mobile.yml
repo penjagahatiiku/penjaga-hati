@@ -1,0 +1,31 @@
+name: Build Mobile (EAS)
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      
+      - name: Install EAS CLI
+        run: npm install -g eas-cli
+      
+      - name: Install dependencies
+        working-directory: apps/mobile
+        run: npm ci
+      
+      - name: Build Android (Internal)
+        working-directory: apps/mobile
+        run: eas build --profile internal --platform android --non-interactive
+        env:
+          EAS_BUILD_PROFILE: internal
