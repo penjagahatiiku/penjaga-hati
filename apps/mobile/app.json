@@ -51,11 +51,8 @@
       ]
     ],
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "21f1963f-1222-4e51-a53b-9a8c26c62cb9"
-      }
+      "router": {}
     },
-    "owner": "rgamer_z"
+    "owner": "penjagahati"
   }
 }
