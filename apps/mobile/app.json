@@ -51,7 +51,10 @@
       ]
     ],
     "extra": {
-      "router": {}
+      "router": {},
+      "eas": {
+        "projectId": "9b038f73-1350-4695-b604-6b2c483a0580"
+      }
     },
     "owner": "penjagahati"
   }
