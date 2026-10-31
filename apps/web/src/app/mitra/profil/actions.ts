@@ -5,6 +5,51 @@ import { createAdminClient } from '@/utils/supabase/admin'
 import { resolveMitraId } from '@/utils/auth/mitra'
 import { revalidatePath } from 'next/cache'
 
+export async function getCurrentMitraFullProfileAction() {
+  try {
+    const supabase = await createClient()
+    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    if (userError || !user) return { success: false, data: null, error: 'Silakan login kembali.' }
+
+    const adminClient = createAdminClient()
+    const { data: mitra, error } = await adminClient
+      .from('mitras')
+      .select(`
+        *,
+        users!mitras_user_id_fkey (
+          id,
+          full_name,
+          phone,
+          email,
+          avatar_url,
+          created_at
+        )
+      `)
+      .eq('user_id', user.id)
+      .single()
+
+    if (error || !mitra) {
+      return { success: false, data: null, error: 'Profil mitra tidak ditemukan.' }
+    }
+
+    const userData = Array.isArray(mitra.users) ? mitra.users[0] : mitra.users
+    const avatarUrlFallback = userData?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || ''
+
+    return {
+      success: true,
+      data: {
+        ...mitra,
+        user: { ...userData, avatar_url: avatarUrlFallback },
+        email: user.email,
+        password_changed_at: user.user_metadata?.password_changed_at
+      }
+    }
+  } catch (err) {
+    return { success: false, data: null, error: err.message }
+  }
+}
+
+
 /**
  * Get mitra profile details
  * Includes user info, specializations, ratings, availability

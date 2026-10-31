@@ -11,7 +11,8 @@ import {
   updateMitraNameAction,
   updateMitraPhoneAction,
   updateMitraAvatarAction,
-  updateMitraAvailabilityAction
+  updateMitraAvailabilityAction,
+  getCurrentMitraFullProfileAction
 } from "./actions";
 
 // Sub-komponen Modular
@@ -45,34 +46,15 @@ export default function MitraProfilPage() {
   const fetchProfile = async () => {
     setLoading(true);
     try {
-      const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-
-      if (!user) {
-        toast.error("Silakan login kembali.");
-        return;
+      const res = await getCurrentMitraFullProfileAction();
+      if (!res.success || !res.data) {
+        throw new Error(res.error || "Gagal memuat profil.");
       }
+      const data = res.data;
+      const userData = data.user;
+      const avatarUrlFallback = userData?.avatar_url || "";
 
-      const { data, error } = await supabase
-        .from('mitras')
-        .select(`
-          *,
-          users!inner(full_name, phone, email, avatar_url, created_at)
-        `)
-        .eq('user_id', user.id)
-        .single();
-
-      if (error) throw error;
-
-      const userData = Array.isArray(data.users) ? data.users[0] : data.users;
-      const avatarUrlFallback = userData?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || "";
-
-      setMitra({
-        ...data,
-        user: { ...userData, avatar_url: avatarUrlFallback },
-        email: user.email,
-        password_changed_at: user.user_metadata?.password_changed_at
-      });
+      setMitra(data);
       setFormData({
         full_name: userData.full_name || "",
         phone: userData.phone || "",
@@ -84,13 +66,12 @@ export default function MitraProfilPage() {
         confirm_password: "",
         avatar_url: avatarUrlFallback
       });
-
-
-    } catch (error: any) {
+    } catch (error) {
       toast.error("Gagal memuat profil: " + error.message);
     } finally {
       setLoading(false);
     }
+  }
   };
 
   useEffect(() => {
