@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
+import { getMitraLayoutAuthAction } from "./layout-actions";
 import {
   LayoutDashboard,
   ClipboardList,
@@ -38,47 +39,20 @@ export default function MitraLayout({ children }: { children: ReactNode }) {
     const fetchUser = async () => {
       setLoading(true);
       try {
-        const supabase = createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-          router.push("/auth/login?next=" + encodeURIComponent(pathname));
-          return;
-        }
-
-        // Fetch user role from public.users table directly
-        const { data: profile } = await supabase
-          .from('users')
-          .select('role')
-          .eq('id', user.id)
-          .single();
-
-        if (!profile || profile.role !== 'mitra') {
-          toast.error("Akses ditolak", "Halaman ini khusus untuk Mitra.");
-          router.push("/auth/login");
-          return;
-        }
-
-        const { data: mitraData } = await supabase
-          .from('mitras')
-          .select('id, is_verified, users!inner(full_name, avatar_url)')
-          .eq('user_id', user.id)
-          .single();
-
-        if (mitraData) {
-          const u = Array.isArray(mitraData.users) ? mitraData.users[0] : mitraData.users;
-          setUserData({ full_name: u?.full_name || 'Mitra', is_verified: mitraData.is_verified, avatar_url: u?.avatar_url || null });
-          setAuthorized(true);
-
-          // Fetch badge count via server action
-          const { getMitraOrdersAction } = await import('@/app/mitra/pesanan/actions');
-          const res = await getMitraOrdersAction(mitraData.id, 'waiting_mitra');
-          if (res.success && res.data) {
-            setPendingCount(res.data.length);
+        const res = await getMitraLayoutAuthAction();
+        if (!res.success || !res.userData) {
+          if (res.error === 'Bukan mitra') {
+            toast.error("Akses ditolak", "Halaman ini khusus untuk Mitra.");
+          } else if (res.error === 'Profil mitra tidak ditemukan') {
+            toast.error("Profil mitra tidak ditemukan.");
           }
-        } else {
-          toast.error("Profil mitra tidak ditemukan.");
           router.push("/auth/login");
+          return;
         }
+
+        setUserData(res.userData);
+        setPendingCount(res.pendingCount || 0);
+        setAuthorized(true);
       } catch (err) {
         console.error("Auth check failed:", err);
         router.push("/auth/login");

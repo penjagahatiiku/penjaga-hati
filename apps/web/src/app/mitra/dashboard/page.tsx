@@ -14,8 +14,8 @@ export default async function MitraDashboardPage() {
     redirect('/auth/login');
   }
 
-  // 2. Ambil data mitra
-  const { data: mitra } = await supabase
+  // 2. Ambil data mitra (menggunakan adminClient untuk query relasi yang aman)
+  const { data: mitra } = await adminClient
     .from('mitras')
     .select('*, users!inner(full_name)')
     .eq('user_id', user.id)
