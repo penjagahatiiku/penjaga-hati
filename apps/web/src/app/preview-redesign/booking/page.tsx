@@ -9,15 +9,16 @@ import {
   ShieldCheck,
   CheckCircle2,
   Clock,
-  Sparkles,
   Building2,
   User,
   Heart,
   CreditCard,
   QrCode,
   AlertCircle,
-  Copy,
-  UploadCloud,
+  FileText,
+  Calendar,
+  Lock,
+  PhoneCall,
   Check
 } from "lucide-react";
 
@@ -33,15 +34,17 @@ export default function BookingRedesignPreview() {
     hospital: "RSUP Dr. Kariadi Semarang",
     room: "",
     diagnosis: "",
+    specialNeeds: [] as string[],
     shiftType: "12_hours", // 12_hours atau 24_hours
     shiftTime: "07:00 - 19:00 (Pagi)",
     startDate: "2026-11-05",
     mitraPreference: "auto", // auto (rekomendasi PT) atau manual
     selectedMitraId: "",
     paymentMethod: "qris", // qris, va_bca, va_mandiri, manual
+    contactPhone: "",
+    agreementChecked: false
   });
 
-  const [copied, setCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
 
@@ -51,13 +54,20 @@ export default function BookingRedesignPreview() {
     return base + adminFee;
   };
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const toggleSpecialNeed = (need: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      specialNeeds: prev.specialNeeds.includes(need)
+        ? prev.specialNeeds.filter((n) => n !== need)
+        : [...prev.specialNeeds, need]
+    }));
   };
 
   const handleSubmit = () => {
+    if (!formData.agreementChecked) {
+      alert("Harap centang persetujuan syarat & ketentuan pendampingan.");
+      return;
+    }
     setIsSubmitting(true);
     setTimeout(() => {
       setIsSubmitting(false);
@@ -66,71 +76,91 @@ export default function BookingRedesignPreview() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] font-sans">
-      {/* Top Header */}
-      <header className="bg-white border-b border-stone-200 sticky top-0 z-40">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] font-sans antialiased">
+      {/* ================= CLINICAL HEADER ================= */}
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link
             href="/preview-redesign"
-            className="flex items-center gap-2 text-sm font-semibold text-stone-600 hover:text-[#086257]"
+            className="flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-[#0F172A] transition-colors"
           >
-            <ArrowLeft size={16} />
+            <ArrowLeft size={14} />
             <span>Kembali ke Ringkasan</span>
           </Link>
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-xs font-semibold text-[#086257]">Sistem Penugasan Resmi PT</span>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <ShieldCheck size={16} className="text-emerald-600" />
+            <span className="font-semibold text-slate-800">Sistem Penugasan Resmi PT Penjaga Hati</span>
           </div>
         </div>
       </header>
 
-      {/* Main Container */}
+      {/* ================= MAIN WIZARD ================= */}
       <main className="max-w-3xl mx-auto px-4 py-8 md:py-12">
-        {/* Stepper Progress */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between relative">
-            <div className="absolute top-1/2 left-0 w-full h-0.5 bg-stone-200 -z-10 -translate-y-1/2" />
+        
+        {/* Step Indicator Header (Clean Horizontal Tabs) */}
+        <div className="mb-8 border-b border-slate-200 pb-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Langkah {step} dari 3
+              </span>
+              <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] mt-0.5">
+                {step === 1 && "Formulir Klinis & Kondisi Pasien"}
+                {step === 2 && "Pilihan Shift & Model Penugasan"}
+                {step === 3 && "Verifikasi & Konfirmasi Pembayaran"}
+              </h1>
+            </div>
             
-            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold ${step >= 1 ? 'bg-[#086257] text-white' : 'bg-stone-200 text-stone-500'}`}>
-              <span>1</span>
-              <span>Data Pasien</span>
-            </div>
-
-            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold ${step >= 2 ? 'bg-[#086257] text-white' : 'bg-stone-200 text-stone-500'}`}>
-              <span>2</span>
-              <span>Shift & Mitra</span>
-            </div>
-
-            <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold ${step >= 3 ? 'bg-[#086257] text-white' : 'bg-stone-200 text-stone-500'}`}>
-              <span>3</span>
-              <span>Pembayaran</span>
+            {/* Minimal Numerical Indicator */}
+            <div className="flex items-center gap-2">
+              <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${step === 1 ? 'bg-[#0F172A] text-white' : 'bg-slate-100 text-slate-500'}`}>1</span>
+              <span className="text-slate-300">—</span>
+              <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${step === 2 ? 'bg-[#0F172A] text-white' : 'bg-slate-100 text-slate-500'}`}>2</span>
+              <span className="text-slate-300">—</span>
+              <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${step === 3 ? 'bg-[#0F172A] text-white' : 'bg-slate-100 text-slate-500'}`}>3</span>
             </div>
           </div>
         </div>
 
-        {/* Content Box */}
-        <div className="bg-white rounded-2xl border border-stone-200 p-6 md:p-8 shadow-sm">
+        {/* Wizard Card Container */}
+        <div className="bg-white rounded-xl border border-slate-200 p-6 sm:p-8 shadow-sm">
           {success ? (
             <div className="text-center py-10 space-y-4">
-              <div className="w-16 h-16 rounded-full bg-emerald-100 text-[#086257] flex items-center justify-center mx-auto">
-                <CheckCircle2 size={36} />
+              <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto">
+                <CheckCircle2 size={32} />
               </div>
-              <h2 className="text-2xl font-bold text-[#0F172A]">Pesanan Berhasil Diajukan!</h2>
-              <p className="text-sm text-stone-600 max-w-md mx-auto">
-                Sistem telah meneruskan tugas pendampingan ke tim dispatcher PT Penjaga Hati. Mitra akan segera merapat ke lokasi rumah sakit.
+              <h2 className="text-2xl font-bold text-[#0F172A]">Tugas Pendampingan Terdaftar</h2>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+                Dispatcher kantor pusat PT Penjaga Hati Indonesia segera mengonfirmasi mitra terverifikasi untuk merapat ke <strong>{formData.hospital}</strong>. Surat Tugas Resmi akan diterbitkan di portal.
               </p>
-              <div className="pt-4 flex justify-center gap-3">
+              
+              <div className="p-4 rounded-lg bg-slate-50 border border-slate-200 text-xs text-left max-w-sm mx-auto space-y-1.5 my-4">
+                <div className="flex justify-between text-slate-500">
+                  <span>Nama Pasien:</span>
+                  <span className="font-semibold text-slate-800">{formData.patientName || "Bpk. Soedirman"}</span>
+                </div>
+                <div className="flex justify-between text-slate-500">
+                  <span>Durasi:</span>
+                  <span className="font-semibold text-slate-800">{formData.shiftType === "12_hours" ? "12 Jam" : "24 Jam (2 Shift)"}</span>
+                </div>
+                <div className="flex justify-between text-slate-500">
+                  <span>Status:</span>
+                  <span className="font-bold text-emerald-700">Terkonfirmasi Otomatis</span>
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-center gap-3">
                 <Link
                   href="/preview-redesign"
-                  className="rounded-xl bg-[#086257] text-white font-semibold px-6 py-3 text-sm hover:bg-[#064e45]"
+                  className="rounded-lg bg-[#0F172A] text-white font-bold px-5 py-3 text-xs hover:bg-slate-800"
                 >
                   Kembali ke Beranda
                 </Link>
                 <Link
                   href="/user/dashboard"
-                  className="rounded-xl border border-stone-300 text-stone-700 font-semibold px-6 py-3 text-sm hover:bg-stone-50"
+                  className="rounded-lg border border-slate-300 text-slate-700 font-bold px-5 py-3 text-xs hover:bg-slate-50"
                 >
-                  Buka Dashboard Asli
+                  Buka Portal Keluarga
                 </Link>
               </div>
             </div>
@@ -139,40 +169,40 @@ export default function BookingRedesignPreview() {
               {/* ================= STEP 1: DATA PASIEN ================= */}
               {step === 1 && (
                 <div className="space-y-6">
-                  <div>
-                    <h2 className="text-xl font-bold text-[#0F172A]">Informasi Pasien Rawat Inap</h2>
-                    <p className="text-xs text-stone-500 mt-1">Lengkapi data kondisi pasien untuk pencocokan mitra yang kompeten.</p>
+                  <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start gap-2.5">
+                    <FileText size={16} className="text-slate-500 shrink-0 mt-0.5" />
+                    <span>Data kondisi fisik dibutuhkan agar kantor dispatcher menugaskan mitra yang memiliki kompetensi sesuai (misal: penanganan luka decubitus atau pendampingan tirah baring).</span>
                   </div>
 
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-xs font-semibold text-stone-700 mb-1.5">Nama Lengkap Pasien</label>
+                      <label className="block text-xs font-bold text-slate-800 mb-1.5">Nama Lengkap Pasien *</label>
                       <input
                         type="text"
-                        placeholder="Contoh: Bpk. Soedirman"
+                        placeholder="Contoh: Soedirman Hadipranoto"
                         value={formData.patientName}
                         onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
-                        className="w-full text-sm px-4 py-3 rounded-xl border border-stone-200 focus:outline-none focus:border-[#086257]"
+                        className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:border-[#0F172A]"
                       />
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">Usia Pasien</label>
+                        <label className="block text-xs font-bold text-slate-800 mb-1.5">Usia Pasien (Tahun) *</label>
                         <input
                           type="number"
-                          placeholder="Tahun"
+                          placeholder="Contoh: 68"
                           value={formData.patientAge}
                           onChange={(e) => setFormData({ ...formData, patientAge: e.target.value })}
-                          className="w-full text-sm px-4 py-3 rounded-xl border border-stone-200 focus:outline-none focus:border-[#086257]"
+                          className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:border-[#0F172A]"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">Jenis Kelamin</label>
+                        <label className="block text-xs font-bold text-slate-800 mb-1.5">Jenis Kelamin Pasien *</label>
                         <select
                           value={formData.gender}
                           onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                          className="w-full text-sm px-4 py-3 rounded-xl border border-stone-200 focus:outline-none focus:border-[#086257]"
+                          className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:border-[#0F172A] bg-white"
                         >
                           <option>Laki-laki</option>
                           <option>Perempuan</option>
@@ -181,225 +211,321 @@ export default function BookingRedesignPreview() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-stone-700 mb-1.5">Rumah Sakit</label>
+                      <label className="block text-xs font-bold text-slate-800 mb-1.5">Nama Rumah Sakit *</label>
                       <input
                         type="text"
                         value={formData.hospital}
                         onChange={(e) => setFormData({ ...formData, hospital: e.target.value })}
-                        className="w-full text-sm px-4 py-3 rounded-xl border border-stone-200 focus:outline-none focus:border-[#086257]"
+                        className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:border-[#0F172A]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-stone-700 mb-1.5">Gedung / Ruang & No. Kamar</label>
+                      <label className="block text-xs font-bold text-slate-800 mb-1.5">Gedung / Ruang Perawatan & No. Kamar *</label>
                       <input
                         type="text"
-                        placeholder="Contoh: Gedung Dahlia Lt. 3 Kamar 304"
+                        placeholder="Contoh: Paviliun Garuda Lt. 2 Kamar 208"
                         value={formData.room}
                         onChange={(e) => setFormData({ ...formData, room: e.target.value })}
-                        className="w-full text-sm px-4 py-3 rounded-xl border border-stone-200 focus:outline-none focus:border-[#086257]"
+                        className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:border-[#0F172A]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-stone-700 mb-1.5">Kondisi / Diagnosa Singkat Pasien</label>
+                      <label className="block text-xs font-bold text-slate-800 mb-1.5">Diagnosa atau Keluhan Utama Pasien</label>
                       <textarea
-                        rows={3}
-                        placeholder="Contoh: Pasca operasi paha, butuh dibantu ke toilet & pengawasan infus"
+                        rows={2}
+                        placeholder="Contoh: Pasca operasi paha kiri, tirah baring total, infus di tangan kanan."
                         value={formData.diagnosis}
                         onChange={(e) => setFormData({ ...formData, diagnosis: e.target.value })}
-                        className="w-full text-sm px-4 py-3 rounded-xl border border-stone-200 focus:outline-none focus:border-[#086257]"
+                        className="w-full text-xs px-3.5 py-2.5 rounded-lg border border-slate-300 focus:outline-none focus:border-[#0F172A]"
                       />
+                    </div>
+
+                    {/* Checkbox Kebutuhan Khusus Pasien */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 mb-2">Bantuan Khusus yang Diperlukan:</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        {[
+                          "Bantuan miring berkala (Cegah Dekubitus)",
+                          "Bantuan menyeka / mandi di kasur",
+                          "Penggantian popok dewasa berkala",
+                          "Pengawasan infus & bel darurat",
+                          "Bantuan suap makan & minum obat"
+                        ].map((need, idx) => (
+                          <label
+                            key={idx}
+                            onClick={() => toggleSpecialNeed(need)}
+                            className={`p-2.5 rounded-lg border flex items-center gap-2 cursor-pointer transition-colors ${
+                              formData.specialNeeds.includes(need)
+                                ? "bg-slate-100 border-[#0F172A] text-slate-900 font-semibold"
+                                : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={formData.specialNeeds.includes(need)}
+                              readOnly
+                              className="rounded border-slate-300 text-[#0F172A]"
+                            />
+                            <span>{need}</span>
+                          </label>
+                        ))}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="pt-4 flex justify-end">
+                  <div className="pt-4 flex justify-end border-t border-slate-100">
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#086257] hover:bg-[#064e45] text-white font-semibold text-sm px-6 py-3"
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-xs px-6 py-3 transition-colors"
                     >
-                      <span>Lanjut: Pilih Shift & Mitra</span>
-                      <ArrowRight size={16} />
+                      <span>Lanjut ke Pilihan Shift</span>
+                      <ArrowRight size={14} />
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* ================= STEP 2: SHIFT & MITRA ================= */}
+              {/* ================= STEP 2: PILIHAN SHIFT & MITRA ================= */}
               {step === 2 && (
                 <div className="space-y-6">
+                  
+                  {/* Pilihan Shift Durasi */}
                   <div>
-                    <h2 className="text-xl font-bold text-[#0F172A]">Pilihan Shift & Model Penugasan</h2>
-                    <p className="text-xs text-stone-500 mt-1">Standar shift 12 jam mencegah kelelahan perawat sehingga pasien tetap terawasi optimal.</p>
+                    <label className="block text-xs font-bold text-slate-800 mb-2">Durasi Pendampingan Pasien</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      
+                      <div
+                        onClick={() => setFormData({ ...formData, shiftType: "12_hours" })}
+                        className={`cursor-pointer p-4 rounded-xl border-2 transition-all ${
+                          formData.shiftType === "12_hours"
+                            ? "border-[#0F172A] bg-slate-50"
+                            : "border-slate-200 hover:border-slate-300 bg-white"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-bold text-[#0F172A]">Shift 12 Jam (Tunggal)</span>
+                          <span className="text-xs font-black text-slate-900">Rp 150.000</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 leading-relaxed mb-3">
+                          1 Mitra mendampingi 12 jam penuh. Pilihan waktu: Siang (07-19) atau Malam (19-07).
+                        </p>
+                        {formData.shiftType === "12_hours" && (
+                          <div className="pt-2 border-t border-slate-200">
+                            <label className="block text-[10px] font-bold text-slate-600 mb-1">Pilih Jam Jaga:</label>
+                            <select
+                              value={formData.shiftTime}
+                              onChange={(e) => setFormData({ ...formData, shiftTime: e.target.value })}
+                              className="w-full text-xs p-1.5 rounded border border-slate-300 bg-white"
+                            >
+                              <option>07:00 - 19:00 (Shift Siang)</option>
+                              <option>19:00 - 07:00 (Shift Malam)</option>
+                            </select>
+                          </div>
+                        )}
+                      </div>
+
+                      <div
+                        onClick={() => setFormData({ ...formData, shiftType: "24_hours" })}
+                        className={`cursor-pointer p-4 rounded-xl border-2 transition-all ${
+                          formData.shiftType === "24_hours"
+                            ? "border-[#0F172A] bg-slate-50"
+                            : "border-slate-200 hover:border-slate-300 bg-white"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-bold text-[#0F172A]">24 Jam Estafet (2 Shift)</span>
+                          <span className="text-xs font-black text-slate-900">Rp 280.000</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 leading-relaxed mb-2">
+                          Mencegah kejenuhan kerja. Jam 19:00 dilakukan pergantian mitra dengan serah terima catatan klinis.
+                        </p>
+                        <span className="inline-block text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          Standar SOP Keselamatan Pasien PT
+                        </span>
+                      </div>
+
+                    </div>
                   </div>
 
-                  {/* Shift Selection */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div
-                      onClick={() => setFormData({ ...formData, shiftType: "12_hours" })}
-                      className={`cursor-pointer p-4 rounded-xl border-2 transition-all ${formData.shiftType === "12_hours" ? 'border-[#086257] bg-emerald-50/40' : 'border-stone-200 hover:border-stone-300'}`}
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-bold uppercase text-[#086257]">Shift 12 Jam</span>
-                        <span className="text-sm font-extrabold text-[#0F172A]">Rp 150.000</span>
-                      </div>
-                      <p className="text-xs text-stone-600">Pilihan: Siang (07:00-19:00) atau Malam (19:00-07:00). 1 Mitra berdedikasi.</p>
-                    </div>
-
-                    <div
-                      onClick={() => setFormData({ ...formData, shiftType: "24_hours" })}
-                      className={`cursor-pointer p-4 rounded-xl border-2 transition-all ${formData.shiftType === "24_hours" ? 'border-[#086257] bg-emerald-50/40' : 'border-stone-200 hover:border-stone-300'}`}
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-bold uppercase text-[#086257]">24 Jam (2 Shift Rotasi)</span>
-                        <span className="text-sm font-extrabold text-[#0F172A]">Rp 280.000</span>
-                      </div>
-                      <p className="text-xs text-stone-600">Otomatis dirotasi 2 mitra berbeda dengan laporan serah terima estafet digital.</p>
-                    </div>
-                  </div>
-
-                  {/* Mitra Matching Option (Solving the Family Hesitation) */}
+                  {/* Model Penugasan Mitra */}
                   <div className="pt-2">
-                    <label className="block text-xs font-semibold text-stone-700 mb-2">Metode Pemilihan Mitra Pendamping</label>
+                    <label className="block text-xs font-bold text-slate-800 mb-2">Metode Penugasan Mitra Pendamping</label>
                     <div className="space-y-3">
+                      
                       <div
                         onClick={() => setFormData({ ...formData, mitraPreference: "auto" })}
-                        className={`cursor-pointer p-4 rounded-xl border-2 flex items-start gap-3 transition-all ${formData.mitraPreference === "auto" ? 'border-[#086257] bg-emerald-50/30' : 'border-stone-200'}`}
+                        className={`cursor-pointer p-4 rounded-xl border-2 flex items-start gap-3 transition-all ${
+                          formData.mitraPreference === "auto"
+                            ? "border-[#0F172A] bg-slate-50"
+                            : "border-slate-200 bg-white"
+                        }`}
                       >
-                        <div className="w-5 h-5 rounded-full border-2 border-[#086257] flex items-center justify-center shrink-0 mt-0.5">
-                          {formData.mitraPreference === "auto" && <div className="w-2.5 h-2.5 bg-[#086257] rounded-full" />}
+                        <div className="w-4 h-4 rounded-full border-2 border-[#0F172A] flex items-center justify-center shrink-0 mt-0.5">
+                          {formData.mitraPreference === "auto" && <div className="w-2 h-2 bg-[#0F172A] rounded-full" />}
                         </div>
-                        <div>
+                        <div className="text-xs">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-[#0F172A]">Tugaskan Otomatis oleh Sistem PT (Rekomendasi Utama)</span>
-                            <span className="text-[10px] bg-emerald-100 text-[#086257] font-bold px-2 py-0.5 rounded-full">Paling Cepat</span>
+                            <span className="font-bold text-slate-900">Auto-Dispatch oleh Kantor PT (Direkomendasikan)</span>
+                            <span className="text-[10px] bg-slate-200 text-slate-800 font-bold px-1.5 py-0.5 rounded">Terkontrol</span>
                           </div>
-                          <p className="text-xs text-stone-600 mt-0.5">
-                            Sistem mencocokkan perawat terdekat yang memiliki sertifikasi sesuai kondisi penyakit pasien. Anda tidak perlu repot memilih.
+                          <p className="text-slate-500 mt-1 leading-relaxed">
+                            Sistem mencocokkan mitra berijazah/sertifikasi paling sesuai dengan diagnosa pasien yang sedang berada dalam radius 5 km dari rumah sakit.
                           </p>
                         </div>
                       </div>
 
                       <div
                         onClick={() => setFormData({ ...formData, mitraPreference: "manual" })}
-                        className={`cursor-pointer p-4 rounded-xl border-2 flex items-start gap-3 transition-all ${formData.mitraPreference === "manual" ? 'border-[#086257] bg-emerald-50/30' : 'border-stone-200'}`}
+                        className={`cursor-pointer p-4 rounded-xl border-2 flex items-start gap-3 transition-all ${
+                          formData.mitraPreference === "manual"
+                            ? "border-[#0F172A] bg-slate-50"
+                            : "border-slate-200 bg-white"
+                        }`}
                       >
-                        <div className="w-5 h-5 rounded-full border-2 border-[#086257] flex items-center justify-center shrink-0 mt-0.5">
-                          {formData.mitraPreference === "manual" && <div className="w-2.5 h-2.5 bg-[#086257] rounded-full" />}
+                        <div className="w-4 h-4 rounded-full border-2 border-[#0F172A] flex items-center justify-center shrink-0 mt-0.5">
+                          {formData.mitraPreference === "manual" && <div className="w-2 h-2 bg-[#0F172A] rounded-full" />}
                         </div>
-                        <div>
-                          <span className="text-sm font-bold text-[#0F172A]">Pilih Sendiri dari Daftar Mitra</span>
-                          <p className="text-xs text-stone-600 mt-0.5">
-                            Lihat profil, riwayat pengalaman, dan rating mitra yang sedang standby di sekitar RS.
+                        <div className="text-xs">
+                          <span className="font-bold text-slate-900">Pilih Mitra Tertentu</span>
+                          <p className="text-slate-500 mt-1 leading-relaxed">
+                            Lihat daftar perawat yang sedang siaga untuk memilih perawat pria/wanita berdasarkan profil dan ulasan tugas terdahulu.
                           </p>
                         </div>
                       </div>
+
                     </div>
                   </div>
 
-                  <div className="pt-4 flex justify-between">
+                  <div className="pt-4 flex justify-between border-t border-slate-100">
                     <button
                       type="button"
                       onClick={() => setStep(1)}
-                      className="rounded-xl border border-stone-300 text-stone-700 font-semibold text-sm px-5 py-3 hover:bg-stone-50"
+                      className="rounded-lg border border-slate-300 text-slate-700 font-bold text-xs px-5 py-3 hover:bg-slate-50"
                     >
                       Kembali
                     </button>
                     <button
                       type="button"
                       onClick={() => setStep(3)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#086257] hover:bg-[#064e45] text-white font-semibold text-sm px-6 py-3"
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-xs px-6 py-3 transition-colors"
                     >
-                      <span>Lanjut: Pembayaran</span>
-                      <ArrowRight size={16} />
+                      <span>Lanjut ke Pembayaran</span>
+                      <ArrowRight size={14} />
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* ================= STEP 3: PEMBAYARAN ================= */}
+              {/* ================= STEP 3: PEMBAYARAN & LEGAL AGREEMENT ================= */}
               {step === 3 && (
                 <div className="space-y-6">
-                  <div>
-                    <h2 className="text-xl font-bold text-[#0F172A]">Konfirmasi & Metode Pembayaran</h2>
-                    <p className="text-xs text-stone-500 mt-1">Pilih metode instan (QRIS / VA) untuk auto-dispatch tanpa antre approval manual.</p>
-                  </div>
-
+                  
                   {/* Ringkasan Tagihan */}
-                  <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
-                    <div className="flex justify-between text-xs text-stone-600">
-                      <span>Paket Pendampingan ({formData.shiftType === "12_hours" ? "12 Jam" : "24 Jam Rotasi"})</span>
-                      <span className="font-semibold text-stone-900">
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
+                      Ringkasan Biaya Resmi
+                    </span>
+                    <div className="flex justify-between text-xs text-slate-600">
+                      <span>Jasa Pendampingan ({formData.shiftType === "12_hours" ? "12 Jam" : "24 Jam (2 Shift)"})</span>
+                      <span className="font-bold text-slate-900">
                         Rp {formData.shiftType === "12_hours" ? "150.000" : "280.000"}
                       </span>
                     </div>
-                    <div className="flex justify-between text-xs text-stone-600">
-                      <span>Biaya Operasional & Asuransi Penugasan</span>
-                      <span className="font-semibold text-stone-900">Rp 5.000</span>
+                    <div className="flex justify-between text-xs text-slate-600">
+                      <span>Biaya Operasional & Asuransi Supervisi PT</span>
+                      <span className="font-bold text-slate-900">Rp 5.000</span>
                     </div>
-                    <div className="pt-2 border-t border-stone-200 flex justify-between text-sm font-bold text-[#0F172A]">
-                      <span>Total Tagihan</span>
-                      <span className="text-base text-[#086257]">Rp {calculateTotal().toLocaleString("id-ID")}</span>
+                    <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-black text-[#0F172A]">
+                      <span>Total Tagihan Bersih:</span>
+                      <span className="text-base text-emerald-700">Rp {calculateTotal().toLocaleString("id-ID")}</span>
                     </div>
                   </div>
 
-                  {/* Payment Methods */}
+                  {/* Pilihan Metode Pembayaran */}
                   <div className="space-y-3">
-                    <label className="block text-xs font-semibold text-stone-700">Pilih Metode Pembayaran</label>
+                    <label className="block text-xs font-bold text-slate-800">Pilih Metode Pembayaran Resmi</label>
 
-                    {/* QRIS Instan */}
+                    {/* QRIS Otomatis */}
                     <div
                       onClick={() => setFormData({ ...formData, paymentMethod: "qris" })}
-                      className={`cursor-pointer p-4 rounded-xl border-2 flex items-center justify-between transition-all ${formData.paymentMethod === "qris" ? 'border-[#086257] bg-emerald-50/40' : 'border-stone-200'}`}
+                      className={`cursor-pointer p-3.5 rounded-lg border-2 flex items-center justify-between transition-all ${
+                        formData.paymentMethod === "qris" ? "border-[#0F172A] bg-slate-50" : "border-slate-200 bg-white"
+                      }`}
                     >
                       <div className="flex items-center gap-3">
-                        <QrCode size={20} className="text-[#086257]" />
-                        <div>
-                          <div className="text-xs font-bold text-[#0F172A]">QRIS Instan (BCA, GoPay, OVO, ShopeePay, Dana)</div>
-                          <div className="text-[11px] text-stone-500">Otomatis terverifikasi dalam 5 detik</div>
+                        <QrCode size={18} className="text-slate-800" />
+                        <div className="text-xs">
+                          <span className="font-bold text-slate-900 block">QRIS Dinamis (BCA, GoPay, OVO, ShopeePay, Dana, Mandiri)</span>
+                          <span className="text-[11px] text-slate-500">Verifikasi instan otomatis tanpa perlu upload struk bukti</span>
                         </div>
                       </div>
-                      <span className="text-xs font-bold text-[#086257]">Auto-Check</span>
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        Instan
+                      </span>
                     </div>
 
-                    {/* Virtual Account */}
+                    {/* Virtual Account BCA */}
                     <div
                       onClick={() => setFormData({ ...formData, paymentMethod: "va_bca" })}
-                      className={`cursor-pointer p-4 rounded-xl border-2 flex items-center justify-between transition-all ${formData.paymentMethod === "va_bca" ? 'border-[#086257] bg-emerald-50/40' : 'border-stone-200'}`}
+                      className={`cursor-pointer p-3.5 rounded-lg border-2 flex items-center justify-between transition-all ${
+                        formData.paymentMethod === "va_bca" ? "border-[#0F172A] bg-slate-50" : "border-slate-200 bg-white"
+                      }`}
                     >
                       <div className="flex items-center gap-3">
-                        <CreditCard size={20} className="text-[#086257]" />
-                        <div>
-                          <div className="text-xs font-bold text-[#0F172A]">BCA Virtual Account</div>
-                          <div className="text-[11px] text-stone-500">Konfirmasi otomatis tanpa upload struk</div>
+                        <CreditCard size={18} className="text-slate-800" />
+                        <div className="text-xs">
+                          <span className="font-bold text-slate-900 block">BCA Virtual Account</span>
+                          <span className="text-[11px] text-slate-500">Konfirmasi otomatis 24 jam</span>
                         </div>
                       </div>
-                      <span className="text-xs font-bold text-[#086257]">Auto-Check</span>
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                        Instan
+                      </span>
                     </div>
 
-                    {/* Transfer Bank Manual (Fallback) */}
+                    {/* Rekening Perusahaan Manual */}
                     <div
                       onClick={() => setFormData({ ...formData, paymentMethod: "manual" })}
-                      className={`cursor-pointer p-4 rounded-xl border-2 flex items-center justify-between transition-all ${formData.paymentMethod === "manual" ? 'border-[#086257] bg-emerald-50/40' : 'border-stone-200'}`}
+                      className={`cursor-pointer p-3.5 rounded-lg border-2 flex items-center justify-between transition-all ${
+                        formData.paymentMethod === "manual" ? "border-[#0F172A] bg-slate-50" : "border-slate-200 bg-white"
+                      }`}
                     >
                       <div className="flex items-center gap-3">
-                        <Building2 size={20} className="text-stone-500" />
-                        <div>
-                          <div className="text-xs font-bold text-[#0F172A]">Transfer Manual Bank Mandiri (PT Penjaga Hati)</div>
-                          <div className="text-[11px] text-stone-500">Memerlukan verifikasi admin (10-15 menit)</div>
+                        <Building2 size={18} className="text-slate-600" />
+                        <div className="text-xs">
+                          <span className="font-bold text-slate-900 block">Transfer Manual ke Rekening PT Penjaga Hati Indonesia</span>
+                          <span className="text-[11px] text-slate-500">Bank Mandiri No. Rek: 136-00-1234567-8 (Verifikasi 5-10 menit)</span>
                         </div>
                       </div>
-                      <span className="text-xs font-medium text-stone-400">Manual</span>
+                      <span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                        Manual
+                      </span>
                     </div>
                   </div>
 
-                  {/* Action Buttons */}
-                  <div className="pt-4 flex justify-between">
+                  {/* Persetujuan Legalitas (Anti-Sengketa) */}
+                  <div className="pt-2">
+                    <label className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-start gap-2.5 cursor-pointer text-xs text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={formData.agreementChecked}
+                        onChange={(e) => setFormData({ ...formData, agreementChecked: e.target.checked })}
+                        className="rounded border-slate-300 text-[#0F172A] mt-0.5"
+                      />
+                      <span className="leading-relaxed">
+                        Saya memahami bahwa pendamping bertugas membantu ADL (mandi, makan, mobilitas) dan pengawasan non-invasif. Tindakan medis injeksi obat langsung tetap merupakan kewenangan perawat jaga RS.
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="pt-4 flex justify-between border-t border-slate-100">
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="rounded-xl border border-stone-300 text-stone-700 font-semibold text-sm px-5 py-3 hover:bg-stone-50"
+                      className="rounded-lg border border-slate-300 text-slate-700 font-bold text-xs px-5 py-3 hover:bg-slate-50"
                     >
                       Kembali
                     </button>
@@ -407,14 +533,14 @@ export default function BookingRedesignPreview() {
                       type="button"
                       disabled={isSubmitting}
                       onClick={handleSubmit}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#086257] hover:bg-[#064e45] text-white font-semibold text-sm px-7 py-3 shadow-md shadow-[#086257]/20"
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white font-bold text-xs px-7 py-3 transition-colors shadow-sm disabled:opacity-50"
                     >
                       {isSubmitting ? (
-                        <span>Memproses Pesanan...</span>
+                        <span>Menerbitkan Surat Tugas...</span>
                       ) : (
                         <>
-                          <span>Konfirmasi & Bayar Sekarang</span>
-                          <CheckCircle2 size={16} />
+                          <span>Konfirmasi & Terbitkan Penugasan</span>
+                          <CheckCircle2 size={14} className="text-emerald-400" />
                         </>
                       )}
                     </button>
@@ -424,6 +550,7 @@ export default function BookingRedesignPreview() {
             </>
           )}
         </div>
+
       </main>
     </div>
   );
