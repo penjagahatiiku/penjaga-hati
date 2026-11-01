@@ -66,12 +66,11 @@ export default function MitraProfilPage() {
         confirm_password: "",
         avatar_url: avatarUrlFallback
       });
-    } catch (error) {
-      toast.error("Gagal memuat profil: " + error.message);
+    } catch (error: any) {
+      toast.error("Gagal memuat profil: " + error?.message);
     } finally {
       setLoading(false);
     }
-  }
   };
 
   useEffect(() => {

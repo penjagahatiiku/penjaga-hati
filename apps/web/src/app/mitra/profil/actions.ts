@@ -44,7 +44,7 @@ export async function getCurrentMitraFullProfileAction() {
         password_changed_at: user.user_metadata?.password_changed_at
       }
     }
-  } catch (err) {
+  } catch (err: any) {
     return { success: false, data: null, error: err.message }
   }
 }
