@@ -49,7 +49,7 @@ export default function PreviewLandingRedesign() {
             <span>Siaga RS 24/7 Semarang & Sekitarnya</span>
             <span>•</span>
             <a
-              href="https://wa.me/628123456789?text=Halo%20Penjaga%20Hati,%20saya%20butuh%20info%20pendamping%20RS"
+              href="https://wa.me/628112889959?text=Halo%20Penjaga%20Hati,%20saya%20butuh%20info%20pendamping%20RS"
               className="text-emerald-400 hover:underline font-semibold"
             >
               Call Center Hotline: 0812-3456-789
@@ -139,7 +139,7 @@ export default function PreviewLandingRedesign() {
                 <ArrowRight size={16} className="text-emerald-400" />
               </Link>
               <a
-                href="https://wa.me/628123456789?text=Halo%20Penjaga%20Hati,%20saya%20ingin%20tanya%20layanan%20pendamping%20RS"
+                href="https://wa.me/628112889959?text=Halo%20Penjaga%20Hati,%20saya%20ingin%20tanya%20layanan%20pendamping%20RS"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold text-sm px-5 py-3.5 transition-colors"
@@ -576,7 +576,7 @@ export default function PreviewLandingRedesign() {
               <ArrowRight size={14} />
             </Link>
             <a
-              href="https://wa.me/628123456789?text=Halo%20Penjaga%20Hati"
+              href="https://wa.me/628112889959?text=Halo%20Penjaga%20Hati"
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold px-6 py-3.5 text-xs border border-slate-700 transition-colors"

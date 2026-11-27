@@ -33,14 +33,15 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       patient_age,
       patient_condition,
       status,
+      total_amount,
       created_at,
-      hospitals (name, city),
-      mitras (
+      hospitals:hospital_id (name, city),
+      mitras:mitra_id (
         id,
         average_rating,
-        users (full_name, phone)
+        users!mitras_user_id_fkey (full_name, phone)
       ),
-      service_packages (name, duration_hours, base_price),
+      service_packages:package_id (name, duration_hours, base_price, price_per_unit),
       payments (id, status, proof_of_transfer_url, amount, created_at),
       order_timeline (event_type, status_after, created_at),
       reviews (id, rating, comment, admin_response, admin_response_at, created_at)
@@ -197,7 +198,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const rawUser: any = rawMitra ? (Array.isArray(rawMitra.users) ? rawMitra.users[0] : rawMitra.users) : null;
   const mitras = rawMitra ? { ...rawMitra, users: rawUser } : null;
   
-  const totalPrice = pkg?.base_price || 0;
+  const totalPrice = (order as any).total_amount ?? pkg?.base_price ?? pkg?.price_per_unit ?? 0;
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50 font-sans antialiased">

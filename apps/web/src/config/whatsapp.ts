@@ -7,13 +7,13 @@
 export const WHATSAPP_CONTACTS = {
   // List of Customer Service / Admin numbers that receive notification when a user orders a service
   CS_NUMBERS: [
-    "6285172081518",
-    "6285172081519"
+    "628112889959",
+    "628112889959"
   ],
   
   // Owner number for payout approvals or analytical updates
-  OWNER_NUMBER: "6285172081518",
+  OWNER_NUMBER: "628112889959",
   
   // CS display contact (used for user support links in dashboard)
-  CS_DEFAULT_DISPLAY: "+62 851-7208-1518"
+  CS_DEFAULT_DISPLAY: "+62 811-2889-959"
 };

@@ -19,22 +19,13 @@ export default function FloatingWhatsApp() {
 
   const csList = [
     {
-      initials: "A1",
-      badge: "Admin 1",
-      name: "Fadil",
-      role: "Admin Utama",
+      initials: "RE",
+      badge: "CS",
+      name: "Riski Eka",
+      role: "Customer Service",
       desc: "Layanan, Pemesanan & Info Paket",
-      phone: "+62 851-7208-1518",
-      url: "https://wa.me/6285172081518?text=Halo%20Penjaga%20Hati,%20saya%20butuh%20informasi%20mengenai%20layanan%20pendampingan.",
-    },
-    {
-      initials: "A2",
-      badge: "Admin 2",
-      name: "Admin Operasional",
-      role: "Admin Pendukung",
-      desc: "Bantuan, Kendala & Follow-up",
-      phone: "+62 851-7208-1519",
-      url: "https://wa.me/6285172081519?text=Halo%20Penjaga%20Hati,%20saya%20butuh%20bantuan%20operasional%20pendampingan.",
+      phone: "0813-2684-2285",
+      url: "https://wa.me/628112889959?text=Halo%20Penjaga%20Hati,%20saya%20butuh%20informasi%20mengenai%20layanan%20pendampingan.",
     },
   ];
 
@@ -69,7 +60,7 @@ export default function FloatingWhatsApp() {
           </div>
         </div>
 
-        {/* CS List - Admin 1 & 2 */}
+        {/* CS List */}
         <div className="p-4 bg-gray-50 flex flex-col gap-3 max-h-[340px] overflow-y-auto">
           {csList.map((cs, index) => (
             <a
@@ -106,7 +97,7 @@ export default function FloatingWhatsApp() {
 
         {/* Footer */}
         <div className="p-3 text-center bg-white border-t border-gray-100">
-          <p className="text-[11px] text-gray-400 font-medium">Aktif 24 Jam • Respon cepat & ramah</p>
+          <p className="text-[11px] text-gray-400 font-medium">Aktif 24 Jam â€¢ Respon cepat & ramah</p>
         </div>
       </div>
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import Navbar from "@/components/layout/Navbar";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Star, Play } from "lucide-react";
 import { initAllScrollAnimations } from "@/utils/scrollAnimation";
@@ -103,10 +103,10 @@ export default function Home() {
   ];
 
   const steps = [
-    { num: "1", title: "Konsultasi Awal", desc: "Hubungi kami melalui telepon, WhatsApp, atau website. Tim kami akan mendengarkan kebutuhan Anda secara gratis." },
-    { num: "2", title: "Asesmen Kebutuhan", desc: "Koordinator kami melakukan penilaian kondisi pasien untuk menyusun rencana pendampingan yang tepat." },
-    { num: "3", title: "Penugasan Penjaga Profesional", desc: "Kami mencocokkan pasien dengan penjaga yang paling sesuai berdasarkan keahlian dan lokasi." },
-    { num: "4", title: "Pemantauan Berkelanjutan", desc: "Supervisor memantau kualitas layanan secara rutin dan keluarga dapat mengakses laporan kapan saja." }
+    { num: "1", title: "Mulai Pesan", desc: "Buka menu Pesan untuk membuat permintaan pendampingan." },
+    { num: "2", title: "Isi Informasi Pasien", desc: "Lengkapi nama, usia, dan kondisi pasien yang akan didampingi." },
+    { num: "3", title: "Cari Mitra, Jadwal & Pembayaran", desc: "Pilih mitra pendamping, tentukan jadwal, lalu selesaikan pembayaran." },
+    { num: "4", title: "Pantau Pesanan", desc: "Ikuti status layanan secara real-time di menu Aktivitas." }
   ];
 
   return (
@@ -212,8 +212,8 @@ export default function Home() {
 
           <div className="flex flex-col items-center max-w-2xl gap-4 text-center relative z-10" data-scroll-animation="scroll-slide-up">
             <div className="tracking-[0.08em] uppercase font-semibold text-emerald-400 text-xs sm:text-[13px]">Cara Kerja</div>
-            <h2 className="tracking-tight font-bold text-white text-2xl sm:text-3xl md:text-[42px] leading-tight">Mulai dalam 4 Langkah Mudah</h2>
-            <p className="text-white/60 text-base sm:text-[17px] leading-relaxed">Proses kami dirancang agar cepat, transparan, dan berpusat pada kebutuhan pasien.</p>
+            <h2 className="tracking-tight font-bold text-white text-2xl sm:text-3xl md:text-[42px] leading-tight">Empat langkah saja</h2>
+            <p className="text-white/60 text-base sm:text-[17px] leading-relaxed">Pesan pendampingan dalam hitungan menit cepat, transparan, dan mudah diikuti.</p>
           </div>
 
           <div className="w-full max-w-2xl relative z-10" data-stagger-animation="scroll-slide-up" data-stagger-delay="150">
@@ -271,7 +271,7 @@ export default function Home() {
               Pilih Tier Pendampingan Terbaik
             </h2>
             <p className="text-gray-600 text-base sm:text-[17px] leading-relaxed max-w-2xl">
-              Tiga level paket dengan fitur lengkap — dari kunjungan singkat hingga perawatan intensif berminggu-minggu.
+              Tiga level paket dengan fitur lengkap â€” dari kunjungan singkat hingga perawatan intensif berminggu-minggu.
             </p>
           </div>
 
@@ -285,11 +285,10 @@ export default function Home() {
               return (
                 <div
                   key={tierKey}
-                  className={`group relative flex flex-col rounded-2xl md:rounded-3xl pt-9 pb-8 px-6 md:px-7 gap-5 transition-all duration-500 ${
-                    featured
-                      ? "bg-gradient-to-br from-emerald-600 to-teal-600 shadow-xl md:shadow-2xl shadow-emerald-900/30 md:-translate-y-3 ring-2 ring-emerald-400/40"
-                      : `${info.bgGradient} border-2 border-gray-200 hover:shadow-xl hover:-translate-y-1 hover:border-emerald-300`
-                  }`}
+                  className={`group relative flex flex-col rounded-2xl md:rounded-3xl pt-9 pb-8 px-6 md:px-7 gap-5 transition-all duration-500 ${featured
+                    ? "bg-gradient-to-br from-emerald-600 to-teal-600 shadow-xl md:shadow-2xl shadow-emerald-900/30 md:-translate-y-3 ring-2 ring-emerald-400/40"
+                    : `${info.bgGradient} border-2 border-gray-200 hover:shadow-xl hover:-translate-y-1 hover:border-emerald-300`
+                    }`}
                   data-scroll-animation="scroll-fade"
                 >
                   <div className={`absolute top-0 left-0 right-0 h-1.5 rounded-t-2xl md:rounded-t-3xl bg-gradient-to-r ${info.color}`} />
@@ -297,7 +296,7 @@ export default function Home() {
                   {featured && (
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap">
                       <div className="rounded-full py-1.5 px-4 bg-amber-400 shadow-lg">
-                        <div className="font-bold text-emerald-900 text-[11px] tracking-wider">⭐ PALING DIMINATI</div>
+                        <div className="font-bold text-emerald-900 text-[11px] tracking-wider">â­ PALING DIMINATI</div>
                       </div>
                     </div>
                   )}
@@ -322,9 +321,8 @@ export default function Home() {
 
                   <div className="flex flex-wrap gap-2">
                     {info.features.map((feat, i) => (
-                      <span key={i} className={`px-3 py-1 rounded-full text-xs font-medium ${
-                        featured ? "bg-white/20 text-white" : "bg-emerald-50 text-emerald-700"
-                      }`}>
+                      <span key={i} className={`px-3 py-1 rounded-full text-xs font-medium ${featured ? "bg-white/20 text-white" : "bg-emerald-50 text-emerald-700"
+                        }`}>
                         {feat}
                       </span>
                     ))}
@@ -346,11 +344,10 @@ export default function Home() {
                     ))}
                   </div>
 
-                  <Link href="/booking" className={`w-full text-center rounded-full py-3.5 px-6 font-bold transition-all transform hover:scale-[1.03] shadow-md ${
-                    featured
-                      ? "bg-white text-emerald-600 hover:bg-gray-50"
-                      : "bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:shadow-lg"
-                  }`}>
+                  <Link href="/booking" className={`w-full text-center rounded-full py-3.5 px-6 font-bold transition-all transform hover:scale-[1.03] shadow-md ${featured
+                    ? "bg-white text-emerald-600 hover:bg-gray-50"
+                    : "bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:shadow-lg"
+                    }`}>
                     Pilih {tierKey.charAt(0).toUpperCase() + tierKey.slice(1)}
                   </Link>
                 </div>
@@ -359,7 +356,7 @@ export default function Home() {
           </div>
 
           <Link href="/booking" className="inline-flex items-center gap-2 text-emerald-600 font-semibold hover:gap-3 transition-all">
-            Lihat semua paket →
+            Lihat semua paket â†’
           </Link>
         </section>
 
@@ -381,13 +378,13 @@ export default function Home() {
                 </button>
               </div>
               <div className="hidden md:block absolute top-8 left-8 bg-white/12 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white font-medium whitespace-nowrap animate-float">
-                👨‍⚕️ Perawat Profesional
+                ðŸ‘¨â€âš•ï¸ Perawat Profesional
               </div>
               <div className="hidden md:block absolute top-1/2 right-8 bg-white/12 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white font-medium whitespace-nowrap animate-float">
-                💚 Pendampingan Penuh Hati
+                ðŸ’š Pendampingan Penuh Hati
               </div>
               <div className="hidden md:block absolute bottom-8 left-1/4 bg-white/12 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white font-medium whitespace-nowrap animate-float">
-                ⭐ Rating 4.9 / 5
+                â­ Rating 4.9 / 5
               </div>
             </div>
           </div>
@@ -411,14 +408,14 @@ export default function Home() {
             <Link href="/booking" className="flex items-center justify-center rounded-full py-4 px-9 gap-2.5 bg-white text-emerald-700 hover:bg-gray-100 transition-all font-bold shadow-lg shadow-emerald-900/30 transform hover:-translate-y-1">
               <span>Mulai Sekarang</span><ArrowRight size={20} />
             </Link>
-            <a href="https://wa.me/6285172081518?text=Halo%20Penjaga%20Hati,%20saya%20tertarik%20untuk%20bergabung%20sebagai%20mitra%20pendamping." target="_blank" rel="noopener noreferrer" className="flex items-center justify-center rounded-full py-4 px-9 gap-2.5 border-2 border-white hover:bg-white/10 transition-all text-white font-semibold backdrop-blur-sm">
+            <a href="https://wa.me/628112889959?text=Halo%20Penjaga%20Hati,%20saya%20tertarik%20untuk%20bergabung%20sebagai%20mitra%20pendamping." target="_blank" rel="noopener noreferrer" className="flex items-center justify-center rounded-full py-4 px-9 gap-2.5 border-2 border-white hover:bg-white/10 transition-all text-white font-semibold backdrop-blur-sm">
               <span>Daftar Sebagai Mitra</span>
             </a>
           </div>
         </section>
       </main>
-
       <Footer />
+
     </>
   );
 }

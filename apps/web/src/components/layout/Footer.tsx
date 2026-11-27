@@ -1,5 +1,5 @@
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
 
 export default function Footer() {
   return (
@@ -9,30 +9,12 @@ export default function Footer() {
           {/* Brand Col */}
           <div className="col-span-1 md:col-span-1">
             <div className="flex items-center gap-3 mb-6">
-              <Image
-                src="/logo.png"
-                alt="Penjaga Hati Logo"
-                width={40}
-                height={40}
-                className="shrink-0"
-              />
-              <span className="font-extrabold text-2xl tracking-tight leading-none select-none">
-                <span className="text-white">Penjaga</span>{" "}
-                <span className="text-red-400">Hati</span>
-              </span>
+              <Image src="/logo.png" alt="Penjaga Hati Logo" width={40} height={40} className="shrink-0" />
+              <span className="font-semibold text-lg">Penjaga Hati</span>
             </div>
             <p className="text-gray-300 text-sm leading-relaxed mb-6">
               Platform penyedia jasa pendamping pasien profesional di rumah sakit. Kami memberikan ketenangan bagi keluarga dan pendampingan optimal bagi pasien.
             </p>
-            <div className="mt-6 pt-6 border-t border-white/10 flex items-center gap-3">
-              <div className="relative w-12 h-12 bg-white rounded-lg p-1 overflow-hidden shrink-0">
-                <Image src="/logo TI.jpg" alt="Teknik Informatika UMK Logo" fill className="object-contain" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-[10px] text-gray-400 uppercase font-semibold">Didukung oleh</span>
-                <span className="text-xs text-gray-200 font-bold leading-tight">Teknik Informatika UMK</span>
-              </div>
-            </div>
           </div>
 
           {/* Links Col 1 */}
@@ -40,7 +22,7 @@ export default function Footer() {
             <h3 className="font-semibold mb-6">Perusahaan</h3>
             <ul className="space-y-4">
               <li><Link href="/#tentang" className="text-gray-300 hover:text-white text-sm transition-colors">Tentang Kami</Link></li>
-              <li><a href="https://wa.me/6285172081518?text=Halo%20Penjaga%20Hati,%20saya%20tertarik%20untuk%20bergabung%20sebagai%20mitra%20pendamping." target="_blank" rel="noopener noreferrer" className="text-gray-300 hover:text-white text-sm transition-colors">Karir Mitra</a></li>
+              <li><a href="https://wa.me/628112889959?text=Halo%20Penjaga%20Hati,%20saya%20tertarik%20untuk%20bergabung%20sebagai%20mitra%20pendamping." target="_blank" rel="noopener noreferrer" className="text-gray-300 hover:text-white text-sm transition-colors">Karir Mitra</a></li>
               <li><Link href="/#kontak" className="text-gray-300 hover:text-white text-sm transition-colors">Hubungi Kami</Link></li>
             </ul>
           </div>
@@ -62,7 +44,7 @@ export default function Footer() {
             <ul className="space-y-4 text-sm text-gray-300">
               <li className="flex items-start gap-3">
                 <span className="mt-0.5">📞</span>
-                <span>+62 813 2684 2285</span>
+                <span>+62 811 2889 959</span>
               </li>
               <li className="flex items-start gap-3">
                 <span className="mt-0.5">✉️</span>

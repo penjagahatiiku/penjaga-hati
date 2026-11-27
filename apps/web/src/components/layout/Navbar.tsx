@@ -112,7 +112,7 @@ export default function Navbar() {
           {/* Logo - Wordmark Penjaga Hati (hitam & merah) */}
           <Link href="/" className="flex-shrink-0 flex items-center gap-4 group">
             <Image
-              src="/logo.png"
+              src="/icon.png"
               alt="Penjaga Hati Logo"
               width={56}
               height={56}
