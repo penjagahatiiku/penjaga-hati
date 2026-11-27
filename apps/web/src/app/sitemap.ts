@@ -1,8 +1,8 @@
 import { MetadataRoute } from "next";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://penjaga-hati.vercel.app";
-  
+  const baseUrl = "https://penjaga-hati.com";
+
   const routes = [
     "",
     "/auth/login",
@@ -10,7 +10,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/diagnose",
     "/booking",
   ];
-  
+
   return routes.map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: new Date(),
