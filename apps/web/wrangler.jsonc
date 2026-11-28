@@ -4,6 +4,13 @@
   "name": "penjaga-hati",
   "compatibility_date": "2026-11-27",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Jangan hapus secret (SUPABASE_SERVICE_ROLE_KEY) yang diset di dashboard.
+  "keep_vars": true,
+  "vars": {
+    // NEXT_PUBLIC_* memang publik (dikirim ke browser).
+    "NEXT_PUBLIC_SUPABASE_URL": "https://ycywlgkzxbfplnceqqxr.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InljeXdsZ2t6eGJmcGxuY2VxcXhyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgzNDUxNzIsImV4cCI6MjA5MzkyMTE3Mn0.SFaV_CDyc-Lkb2Nz3V-ArXS5mA6G2LG8baE4WDNINr4"
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
