@@ -1,263 +1,349 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { Search, Image as ImageIcon, Loader2, FileCheck } from "lucide-react";
-import { fetchPaymentsAction } from "./actions";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Clock3,
+  FileCheck2,
+  Image as ImageIcon,
+  Loader2,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
+import { adminFetch } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
 import VerifyPaymentButton from "@/components/actions/admin/VerifyPaymentButton";
 import RejectPaymentButton from "@/components/actions/admin/RejectPaymentButton";
 
+type PaymentRow = {
+  id: string;
+  order_id: string;
+  amount: number;
+  method: string | null;
+  status: string;
+  proof_of_transfer_url: string | null;
+  created_at: string;
+  verified_at: string | null;
+  orders: {
+    id: string;
+    order_number: string | null;
+    patient_name: string | null;
+    users: { full_name: string } | { full_name: string }[] | null;
+    service_packages: { name: string } | { name: string }[] | null;
+  } | null;
+};
+
+type Filter = "pending" | "history" | "all";
+
+const PENDING = ["pending", "submitted"];
+const APPROVED = ["verified", "completed"];
+
+const isPending = (p: PaymentRow) => PENDING.includes(p.status);
+const isApproved = (p: PaymentRow) => APPROVED.includes(p.status);
+const shortId = (id?: string | null) => `#${(id || "").slice(0, 8).toUpperCase()}`;
+const nameOf = (value: any) => (Array.isArray(value) ? value[0]?.full_name : value?.full_name);
+
+function StatusBadge({ status }: { status: string }) {
+  const pending = isPending({ status } as PaymentRow);
+  const approved = isApproved({ status } as PaymentRow);
+  const cls = pending
+    ? "bg-amber-50 text-amber-700 border-amber-200"
+    : approved
+      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+      : "bg-red-50 text-red-700 border-red-200";
+  const label = pending ? "Menunggu" : approved ? "Terverifikasi" : "Ditolak";
+  return <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold ${cls}`}>
+    {pending ? <Clock3 size={11} /> : approved ? <CheckCircle2 size={11} /> : <X size={11} />}
+    {label}
+  </span>;
+}
+
+function ProofImage({ payment }: { payment: PaymentRow }) {
+  const [failed, setFailed] = useState(false);
+  const path = `/api/payments/${payment.id}/proof`;
+
+  useEffect(() => setFailed(false), [payment.id]);
+
+  if (!payment.proof_of_transfer_url) {
+    return (
+      <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-sm text-slate-500">
+        Bukti transfer belum diunggah
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 text-center text-sm text-amber-700">
+        <ImageIcon size={26} />
+        <span>Bukti tidak dapat dimuat.</span>
+        <span className="text-xs">Status pembayaran tetap dapat diverifikasi.</span>
+        <a href={path} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold underline">Coba buka ulang</a>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-48 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+      <img
+        key={payment.id}
+        src={path}
+        alt={`Bukti transfer ${shortId(payment.order_id)}`}
+        loading="eager"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className="max-h-[420px] w-full object-contain p-2"
+      />
+    </div>
+  );
+}
+
 export default function AdminVerifikasiPage() {
-  const [payments, setPayments] = useState<any[]>([]);
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [proofLoading, setProofLoading] = useState(false);
-  const [proofError, setProofError] = useState(false);
-  const proofCache = useRef(new Map<string, string>());
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>("pending");
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const loadedOnce = useRef(false);
 
-  const isPending = (p: any) => p.status === 'pending' || p.status === 'submitted';
-  const isApproved = (p: any) => p.status === 'verified' || p.status === 'completed';
-
-  const fetchPayments = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
-    const result = await fetchPaymentsAction();
-    
-    if (result.success && result.data) {
-      setPayments(result.data);
-      const preselected = new URLSearchParams(window.location.search).get('payment');
-      const preferred = result.data.find((p: any) => p.id === preselected);
-      if (preferred) {
-        setSelectedPaymentId(preferred.id);
-      } else if (selectedPaymentId && !result.data.some((p: any) => p.id === selectedPaymentId)) {
-        setSelectedPaymentId(null);
-      } else if (!selectedPaymentId && result.data.length > 0) {
-        const pending = result.data.find((p: any) => isPending(p));
-        setSelectedPaymentId((pending || result.data[0]).id);
-      }
+    setError(null);
+    const result = await adminFetch<PaymentRow[]>("/api/admin/payments");
+    if (!result.success || !result.data) {
+      setError(result.error || "Gagal mengambil data pembayaran.");
+      setPayments([]);
+      setLoading(false);
+      return;
     }
+
+    const data = result.data;
+    setPayments(data);
+    const preselected = new URLSearchParams(window.location.search).get("payment");
+    const preferred = data.find((p) => p.id === preselected);
+    if (preferred) {
+      setFilter("all");
+      setSelectedId(preferred.id);
+    } else if (!selectedId || !data.some((p) => p.id === selectedId)) {
+      setSelectedId(data.find((p) => isPending(p))?.id ?? data[0]?.id ?? null);
+    }
+    loadedOnce.current = true;
     setLoading(false);
-  };
+  }, [selectedId]);
 
   useEffect(() => {
-    fetchPayments();
+    if (!loadedOnce.current) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const selectPayment = (payment: any) => {
-    setSelectedPaymentId(payment.id);
-    setProofError(false);
-    setProofLoading(Boolean(payment.proof_of_transfer_url && !proofCache.current.has(payment.id)));
+  const counts = useMemo(() => ({
+    pending: payments.filter(isPending).length,
+    history: payments.filter((p) => !isPending(p)).length,
+    all: payments.length,
+  }), [payments]);
+
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return payments
+      .filter((p) => filter === "all" || (filter === "pending" ? isPending(p) : !isPending(p)))
+      .filter((p) => !term || [
+        p.orders?.id,
+        p.orders?.order_number,
+        nameOf(p.orders?.users),
+        nameOf(p.orders?.service_packages),
+        String(p.amount),
+      ].some((v) => String(v ?? "").toLowerCase().includes(term)))
+      .sort((a, b) => Number(isPending(b)) - Number(isPending(a)) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }, [payments, filter, search]);
+
+  useEffect(() => {
+    if (loading || visible.length === 0) return;
+    if (!visible.some((p) => p.id === selectedId)) setSelectedId(visible[0].id);
+  }, [visible, selectedId, loading]);
+
+  const selected = payments.find((p) => p.id === selectedId) ?? null;
+
+  const handleSelect = (id: string) => {
+    setSelectedId(id);
+    if (window.innerWidth < 1024) {
+      requestAnimationFrame(() => document.getElementById("verifikasi-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
   };
 
-  const sortedPayments = [...payments].sort((a, b) =>
-    Number(isPending(b)) - Number(isPending(a)) ||
-    new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  );
-  const filteredPayments = sortedPayments.filter(p =>
-    p.orders?.id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.orders?.users?.full_name?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const pendingCount = payments.filter(isPending).length;
-  const historyCount = payments.length - pendingCount;
-  const selectedPayment = payments.find(p => p.id === selectedPaymentId);
-
   return (
-      <div className="flex flex-col flex-1 overflow-hidden gap-6 p-8">
-        {/* Header */}
-        <div className="flex items-center justify-between shrink-0 mb-2">
-          <div className="flex flex-col gap-1">
-            <h1 className="font-serif font-bold text-brand-navy text-2xl">Verifikasi Pembayaran</h1>
-            <p className="text-gray-500 text-sm">Periksa bukti transfer dan verifikasi pembayaran pesanan</p>
-          </div>
-          {pendingCount > 0 && (
-            <div className="flex items-center rounded py-1.5 px-3 gap-2 bg-amber-50 border border-amber-200">
-              <span className="font-medium text-amber-700 text-sm">{pendingCount} menunggu · {historyCount} riwayat</span>
-            </div>
-          )}
+    <div className="flex min-h-full flex-col gap-5 p-4 sm:p-6 lg:p-8">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-serif text-2xl font-bold text-brand-navy">Verifikasi Pembayaran</h1>
+          <p className="mt-1 text-sm text-slate-500">Periksa bukti transfer, lalu setujui atau tolak pembayaran.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1 font-medium text-amber-700">{counts.pending} menunggu</span>
+          <span className="rounded border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-600">{counts.history} riwayat</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            aria-label="Muat ulang pembayaran"
+            className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw size={13} className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
+            Muat ulang
+          </button>
+        </div>
+      </header>
 
-        {/* Main Content (Split view) */}
-        <div className="flex flex-1 overflow-hidden gap-6">
-          {/* Left List */}
-          <div className="flex flex-col w-[350px] shrink-0 rounded bg-white border border-slate-200 overflow-hidden shadow-sm">
-            <div className="p-4 border-b border-slate-200 bg-slate-50">
-              <div className="flex items-center rounded py-2 px-3 gap-2 bg-white border border-slate-300 focus-within:border-brand-navy focus-within:ring-1 focus-within:ring-brand-navy transition-all">
-                <Search size={16} className="text-gray-400" />
-                <input 
-                  type="text" 
-                  placeholder="Cari ID atau Pemesan..." 
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="bg-transparent outline-none text-sm text-brand-navy placeholder:text-gray-400 w-full"
-                />
-              </div>
+      {error && (
+        <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between" role="alert">
+          <span className="flex items-center gap-2"><AlertCircle size={16} /> {error}</span>
+          <button type="button" onClick={() => void load()} className="self-start rounded border border-red-300 bg-white px-3 py-1.5 font-semibold hover:bg-red-100">Coba lagi</button>
+        </div>
+      )}
+
+      <div className="grid min-h-[65vh] grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
+        <section className="flex min-h-[280px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Daftar pembayaran">
+          <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 p-4">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 focus-within:border-brand-navy focus-within:ring-1 focus-within:ring-brand-navy">
+              <Search size={16} className="shrink-0 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari ID, nama, atau nominal..."
+                aria-label="Cari pembayaran"
+                className="w-full bg-transparent text-sm text-brand-navy outline-none placeholder:text-slate-400"
+              />
             </div>
-            
-            <div className="flex-1 overflow-y-auto custom-scrollbar">
-              {loading ? (
-                <div className="flex flex-col items-center justify-center p-8">
-                  <Loader2 className="w-6 h-6 animate-spin text-brand-evergreen" />
-                </div>
-              ) : filteredPayments.length === 0 ? (
-                <div className="p-8 text-center text-sm text-gray-500">
-                  Tidak ada data pembayaran.
-                </div>
-              ) : (
-                filteredPayments.map(payment => {
-                  const isSelected = selectedPaymentId === payment.id;
-                  const rowPending = isPending(payment);
-                  const rowApproved = isApproved(payment);
-                  return (
-                    <button 
-                      key={payment.id}
-                      onClick={() => selectPayment(payment)}
-                      className={`w-full flex items-center p-4 gap-3.5 text-left border-l-4 transition-colors ${isSelected ? "bg-slate-50 border-brand-navy" : "bg-white border-transparent hover:bg-slate-50 border-b border-b-slate-100"}`}
-                    >
-                      <div className="flex flex-col flex-1 gap-1">
-                        <div className="flex items-center justify-between">
-                          <span className={`font-mono font-bold text-sm ${isSelected ? 'text-brand-navy' : 'text-gray-700'}`}>
-                            #{payment.orders?.id?.slice(0,8).toUpperCase()}
-                          </span>
-                          {rowPending ? (
-                            <div className="rounded-sm py-0.5 px-2 bg-amber-50 border border-amber-200">
-                              <span className="font-medium text-amber-700 text-[10px]">Pending</span>
-                            </div>
-                          ) : rowApproved ? (
-                            <div className="rounded-sm py-0.5 px-2 bg-green-50 border border-green-200">
-                              <span className="font-medium text-green-700 text-[10px]">Verified</span>
-                            </div>
-                          ) : (
-                            <div className="rounded-sm py-0.5 px-2 bg-red-50 border border-red-200">
-                              <span className="font-medium text-red-700 text-[10px]">Ditolak</span>
-                            </div>
-                          )}
-                        </div>
-                        <span className="font-medium text-brand-navy text-[13px] truncate">{payment.orders?.users?.full_name || 'Tanpa Nama'}</span>
-                        <span className="text-gray-500 text-[11px]">Rp {payment.amount.toLocaleString('id-ID')} • {new Date(payment.created_at).toLocaleDateString('id-ID')}</span>
-                      </div>
-                    </button>
-                  )
-                })
-              )}
+            <div className="flex gap-1 rounded-lg bg-slate-200/70 p-1" role="tablist" aria-label="Filter pembayaran">
+              {([
+                ["pending", `Pending (${counts.pending})`],
+                ["history", `Riwayat (${counts.history})`],
+                ["all", `Semua (${counts.all})`],
+              ] as [Filter, string][]).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === value}
+                  onClick={() => setFilter(value)}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors motion-reduce:transition-none ${filter === value ? "bg-white text-brand-navy shadow-sm" : "text-slate-500 hover:text-brand-navy"}`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Right Detail */}
-          <div className="flex flex-col flex-1 rounded bg-white border border-slate-200 p-7 overflow-y-auto shadow-sm custom-scrollbar">
-            {!selectedPayment ? (
-              <div className="flex flex-col items-center justify-center h-full text-gray-400">
-                <FileCheck size={48} className="mb-4 opacity-50 text-slate-300" />
-                <p className="font-medium text-brand-navy">Pilih pembayaran untuk melihat detail</p>
+          <div className="custom-scrollbar max-h-[55vh] flex-1 overflow-y-auto lg:max-h-none">
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 p-8 text-sm text-slate-500">
+                <Loader2 size={18} className="animate-spin text-brand-evergreen motion-reduce:animate-none" /> Memuat...
+              </div>
+            ) : visible.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 p-8 text-center">
+                <FileCheck2 size={30} className="text-slate-300" />
+                <p className="text-sm font-medium text-brand-navy">Tidak ada pembayaran</p>
+                <p className="text-xs text-slate-500">Coba filter lain atau kata kunci berbeda.</p>
               </div>
             ) : (
-              <>
-                {/* Top Info */}
-                <div className="flex items-center justify-between pb-6 border-b border-slate-200">
-                  <div className="flex flex-col gap-1">
-                    <h2 className="font-serif font-bold text-brand-navy text-xl">Pesanan <span className="font-mono">#{selectedPayment.orders?.id?.slice(0,8).toUpperCase()}</span></h2>
-                    <span className="text-gray-500 text-sm">
-                      Diunggah: {new Date(selectedPayment.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })} WIB
-                    </span>
-                  </div>
-                  <div className="font-bold text-brand-navy text-2xl">
-                    Rp {selectedPayment.amount.toLocaleString('id-ID')}
-                  </div>
-                </div>
-
-                {/* Details Grid */}
-                <div className="grid grid-cols-2 gap-8 py-6 border-b border-slate-200">
-                  <div className="flex flex-col gap-4">
-                    <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Info Pemesan</h3>
-                    <div className="flex flex-col gap-3">
-                      <div className="flex justify-between">
-                        <span className="text-gray-500 text-sm">Nama Pemesan</span>
-                        <span className="font-medium text-brand-navy text-sm">{selectedPayment.orders?.users?.full_name}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500 text-sm">Nama Pasien</span>
-                        <span className="font-medium text-brand-navy text-sm">{selectedPayment.orders?.patient_name}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500 text-sm">Paket</span>
-                        <span className="font-medium text-brand-navy text-sm">{selectedPayment.orders?.service_packages?.name}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-4">
-                    <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Info Transfer</h3>
-                    <div className="flex flex-col gap-3">
-                      <div className="flex justify-between">
-                        <span className="text-gray-500 text-sm">Metode</span>
-                        <span className="font-medium text-brand-navy text-sm">Bank Transfer</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500 text-sm">Status</span>
-                        <span className={`font-semibold text-sm ${
-                          selectedPayment.status === 'pending' || selectedPayment.status === 'submitted' ? 'text-amber-600' :
-                          isApproved(selectedPayment) ? 'text-green-600' : 'text-red-600'
-                        }`}>
-                          {isPending(selectedPayment) ? 'Menunggu Verifikasi' :
-                           isApproved(selectedPayment) ? 'Terverifikasi' : 'Ditolak'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bukti Transfer */}
-                <div className="flex flex-col gap-4 py-6">
-                  <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Bukti Transfer</h3>
-                  {selectedPayment.proof_of_transfer_url ? (
-                    <div className="relative w-full min-h-48 flex justify-center rounded bg-slate-50 border border-slate-200 overflow-hidden">
-                      {proofLoading && <Loader2 className="absolute top-3 right-3 animate-spin text-brand-evergreen" size={18} />}
-                      {proofError ? (
-                        <div className="w-full h-48 flex flex-col items-center justify-center gap-2 rounded bg-slate-50 border border-slate-200 text-gray-400 text-sm">
-                          <ImageIcon size={28} className="opacity-50" />
-                          <span>Bukti tidak dapat dimuat. Status pembayaran tetap dapat diverifikasi.</span>
+              <ul className="divide-y divide-slate-100">
+                {visible.map((p) => {
+                  const active = p.id === selectedId;
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => handleSelect(p.id)}
+                        aria-current={active ? "true" : undefined}
+                        className={`flex w-full items-start gap-3 border-l-4 p-4 text-left transition-colors motion-reduce:transition-none ${active ? "border-brand-navy bg-slate-50" : "border-transparent hover:bg-slate-50"}`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-sm font-bold text-brand-navy">{shortId(p.orders?.id || p.order_id)}</span>
+                            <StatusBadge status={p.status} />
+                          </div>
+                          <p className="mt-1 truncate text-[13px] font-medium text-brand-navy">{nameOf(p.orders?.users) || "Tanpa Nama"}</p>
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            Rp {Number(p.amount || 0).toLocaleString("id-ID")} · {new Date(p.created_at).toLocaleDateString("id-ID")}
+                          </p>
                         </div>
-                      ) : (
-                      <img
-                        key={selectedPayment.id}
-                        src={proofCache.current.get(selectedPayment.id) || `/api/payments/${selectedPayment.id}/proof`}
-                        alt="Bukti Transfer"
-                        loading="eager"
-                        decoding="async"
-                        onLoad={() => {
-                          proofCache.current.set(selectedPayment.id, `/api/payments/${selectedPayment.id}/proof`);
-                          setProofLoading(false);
-                        }}
-                        onError={() => { setProofLoading(false); setProofError(true); }}
-                        className="max-h-[400px] object-contain p-2"
-                      />
-                      )}
-                    </div>
-                  ) : (
-                    <div className="w-full h-48 flex items-center justify-center rounded bg-slate-50 border border-slate-200 text-gray-400 text-sm">
-                      Tidak ada foto bukti transfer
-                    </div>
-                  )}
-                </div>
-
-                {/* Action Buttons */}
-                {isPending(selectedPayment) && (
-                  <div className="flex gap-4 mt-auto pt-4 border-t border-gray-100">
-                    <RejectPaymentButton
-                      paymentId={selectedPayment.id}
-                      onSuccess={fetchPayments}
-                    />
-                    <VerifyPaymentButton
-                      paymentId={selectedPayment.id}
-                      orderId={selectedPayment.order_id}
-                      onSuccess={fetchPayments}
-                    />
-                  </div>
-                )}
-              </>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
-        </div>
+        </section>
+
+        <section id="verifikasi-detail" className="custom-scrollbar flex min-h-[420px] flex-col overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-label="Detail pembayaran">
+          {!selected ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 text-slate-400">
+              <FileCheck2 size={44} className="opacity-40" />
+              <p className="font-medium text-brand-navy">Pilih pembayaran untuk melihat detail</p>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h2 className="font-serif text-xl font-bold text-brand-navy">
+                    Pesanan <span className="font-mono">{shortId(selected.orders?.id || selected.order_id)}</span>
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Diunggah {new Date(selected.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })} WIB
+                  </p>
+                </div>
+                <div className="text-left sm:text-right">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Nominal</span>
+                  <span className="text-2xl font-bold text-brand-navy">Rp {Number(selected.amount || 0).toLocaleString("id-ID")}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 border-b border-slate-200 py-5 sm:grid-cols-2 sm:gap-8">
+                <div className="flex flex-col gap-3">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Info Pemesan</h3>
+                  <dl className="space-y-2 text-sm">
+                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Nama Pemesan</dt><dd className="text-right font-medium text-brand-navy">{nameOf(selected.orders?.users) || "-"}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Nama Pasien</dt><dd className="text-right font-medium text-brand-navy">{selected.orders?.patient_name || "-"}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Paket</dt><dd className="text-right font-medium text-brand-navy">{nameOf(selected.orders?.service_packages) || "-"}</dd></div>
+                  </dl>
+                </div>
+                <div className="flex flex-col gap-3">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Info Transfer</h3>
+                  <dl className="space-y-2 text-sm">
+                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Metode</dt><dd className="text-right font-medium text-brand-navy">{selected.method?.toUpperCase() || "Transfer Bank"}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Status</dt><dd className="text-right"><StatusBadge status={selected.status} /></dd></div>
+                    {selected.verified_at && <div className="flex justify-between gap-3"><dt className="text-slate-500">Diverifikasi</dt><dd className="text-right font-medium text-brand-navy">{new Date(selected.verified_at).toLocaleDateString("id-ID")}</dd></div>}
+                  </dl>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 py-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Bukti Transfer</h3>
+                  <a href={`/api/payments/${selected.id}/proof`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand-evergreen hover:underline">Buka gambar</a>
+                </div>
+                <ProofImage payment={selected} />
+              </div>
+
+              {isPending(selected) ? (
+                <div className="mt-auto flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row">
+                  <RejectPaymentButton paymentId={selected.id} onSuccess={() => void load()} />
+                  <VerifyPaymentButton paymentId={selected.id} orderId={selected.order_id} onSuccess={() => void load()} />
+                </div>
+              ) : (
+                <div className="mt-auto flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+                  <Check size={16} /> Pembayaran sudah diproses. Perubahan status tidak tersedia.
+                </div>
+              )}
+            </>
+          )}
+        </section>
       </div>
+    </div>
   );
 }

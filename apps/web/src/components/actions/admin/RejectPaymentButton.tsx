@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, X, AlertTriangle } from "lucide-react";
-import { rejectPaymentAction } from "@/app/admin/verifikasi/actions";
+import { adminPost } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
 
 export interface RejectPaymentButtonProps {
@@ -21,12 +21,6 @@ export default function RejectPaymentButton({
   const [reason, setReason] = useState("");
   const [refundUser, setRefundUser] = useState(false);
 
-  const openModal = () => {
-    setReason("");
-    setRefundUser(false);
-    setIsOpen(true);
-  };
-
   const closeModal = () => {
     if (isPending) return;
     setIsOpen(false);
@@ -41,7 +35,10 @@ export default function RejectPaymentButton({
 
     setIsPending(true);
     try {
-      const res = await rejectPaymentAction(paymentId, trimmedReason, refundUser);
+      const res = await adminPost(`/api/admin/payments/${paymentId}/reject`, {
+        rejectionReason: trimmedReason,
+        refundUser,
+      });
       if (res.success) {
         toast.success("Pembayaran Ditolak", "Pembayaran telah ditolak.");
         setIsOpen(false);
@@ -49,8 +46,8 @@ export default function RejectPaymentButton({
       } else {
         toast.error("Gagal Menolak Pembayaran", res.error || "Terjadi kesalahan.");
       }
-    } catch (err: any) {
-      toast.error("Error Sistem", err.message || "Gagal menghubungi server.");
+    } catch (err) {
+      toast.error("Error Sistem", err instanceof Error ? err.message : "Gagal menghubungi server.");
     } finally {
       setIsPending(false);
     }
@@ -59,25 +56,27 @@ export default function RejectPaymentButton({
   return (
     <>
       <button
-        onClick={openModal}
+        type="button"
+        onClick={() => { setReason(""); setRefundUser(false); setIsOpen(true); }}
         disabled={isPending || disabled}
-        className="flex-1 flex items-center justify-center rounded-xl py-3.5 px-6 gap-2 border-2 border-red-500 text-red-500 hover:bg-red-50 transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none font-semibold text-sm"
+        className="flex-1 flex items-center justify-center rounded-xl py-3.5 px-6 gap-2 border-2 border-red-500 text-red-500 hover:bg-red-50 transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none font-semibold text-sm motion-reduce:transition-none"
       >
         <X size={18} />
         <span>Tolak</span>
       </button>
 
-      {/* Modal */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-brand-navy/40 backdrop-blur-sm animate-[fadeIn_0.2s_ease-out]"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-brand-navy/40 backdrop-blur-sm animate-[fadeIn_0.2s_ease-out] motion-reduce:animate-none"
           onClick={closeModal}
         >
           <div
             className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tolak Pembayaran"
           >
-            {/* Header */}
             <div className="flex items-start gap-4 p-6 border-b border-slate-100">
               <div className="flex items-center justify-center w-12 h-12 rounded-full bg-red-50 shrink-0">
                 <AlertTriangle size={22} className="text-red-500" />
@@ -89,21 +88,23 @@ export default function RejectPaymentButton({
                 </p>
               </div>
               <button
+                type="button"
                 onClick={closeModal}
                 disabled={isPending}
+                aria-label="Tutup"
                 className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50"
               >
                 <X size={20} />
               </button>
             </div>
 
-            {/* Body */}
             <div className="p-6 flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider">
+                <label htmlFor="reject-reason" className="text-xs font-bold text-gray-500 uppercase tracking-wider">
                   Alasan Penolakan
                 </label>
                 <textarea
+                  id="reject-reason"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   rows={4}
@@ -121,16 +122,16 @@ export default function RejectPaymentButton({
                   onChange={(e) => setRefundUser(e.target.checked)}
                   className="w-4 h-4 accent-red-500"
                 />
-                <div className="flex flex-col">
+                <span className="flex flex-col">
                   <span className="text-sm font-medium text-brand-navy">Tandai untuk pengembalian dana</span>
                   <span className="text-[11px] text-gray-400">Aktifkan bila pemesan sudah terlanjur mentransfer.</span>
-                </div>
+                </span>
               </label>
             </div>
 
-            {/* Footer */}
             <div className="flex gap-3 p-6 pt-0">
               <button
+                type="button"
                 onClick={closeModal}
                 disabled={isPending}
                 className="flex-1 rounded-xl py-3 px-4 font-semibold text-sm text-gray-600 border border-slate-300 hover:bg-slate-50 transition-colors disabled:opacity-50"
@@ -138,11 +139,12 @@ export default function RejectPaymentButton({
                 Batal
               </button>
               <button
+                type="button"
                 onClick={handleSubmit}
                 disabled={isPending}
                 className="flex-1 flex items-center justify-center gap-2 rounded-xl py-3 px-4 font-semibold text-sm text-white bg-red-500 hover:bg-red-600 transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
               >
-                {isPending ? <Loader2 size={16} className="animate-spin" /> : <X size={16} />}
+                {isPending ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none" /> : <X size={16} />}
                 Tolak Pembayaran
               </button>
             </div>

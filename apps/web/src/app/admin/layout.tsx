@@ -4,7 +4,7 @@ import { ReactNode, useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { getAdminSidebarStatsAction } from "@/app/admin/pesanan/actions";
+import { adminFetch } from "@/utils/admin/api";
 import { 
   LayoutDashboard, 
   FileText, 
@@ -66,8 +66,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         setAdminUser({ name, email, initials, avatarUrl });
       }
 
-      // Fetch sidebar badge counts via Server Action to bypass client-side RLS
-      const res = await getAdminSidebarStatsAction();
+      // Fetch sidebar badge counts via API (bukan Server Action, aman dari version skew)
+      const res = await adminFetch<{ pendingOrders: number; pendingPayments: number; pendingMitra: number }>('/api/admin/orders/stats');
       if (res.success && res.data) {
         setStats({
           pendingOrders: res.data.pendingOrders,

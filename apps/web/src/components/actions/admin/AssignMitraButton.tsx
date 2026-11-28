@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, UserPlus } from "lucide-react";
-import { assignMitraAction } from "@/app/admin/pesanan/actions";
+import { adminPost } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
 
 export interface AssignMitraButtonProps {
@@ -33,7 +33,7 @@ export default function AssignMitraButton({
 
     setIsPending(true);
     try {
-      const res = await assignMitraAction(orderId, selectedMitraId);
+      const res = await adminPost(`/api/admin/orders/${orderId}/mitra`, { mitraId: selectedMitraId });
       if (res.success) {
         toast.success("Mitra Ditetapkan", "Mitra berhasil ditugaskan untuk mendampingi pasien.");
         setSelectedMitraId("");

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bell, CreditCard, FileText, Users, CheckCircle2 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
-import { getAdminSidebarStatsAction } from "@/app/admin/pesanan/actions";
+import { adminFetch } from "@/utils/admin/api";
 
 interface NotifStats {
   pendingOrders: number;
@@ -22,7 +22,7 @@ export default function AdminNotificationBell() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const fetchStats = async () => {
-    const res = await getAdminSidebarStatsAction();
+    const res = await adminFetch<NotifStats>('/api/admin/orders/stats');
     if (res.success && res.data) {
       setStats({
         pendingOrders: res.data.pendingOrders,

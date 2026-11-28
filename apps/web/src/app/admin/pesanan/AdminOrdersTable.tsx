@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { adminPost } from "@/utils/admin/api";
 import { 
   Search, 
   Eye, 
@@ -18,9 +19,6 @@ import {
   ArrowUpRight
 } from "lucide-react";
 import AdminOrderActionButtons from "./AdminOrderActionButtons";
-import { toast } from "@/utils/toast";
-import { verifyPaymentAction, rejectPaymentAction } from "@/app/admin/verifikasi/actions";
-import { markOrderAsViewedAction } from "./actions";
 
 interface AdminOrdersTableProps {
   initialOrders: any[];
@@ -34,7 +32,6 @@ export default function AdminOrdersTable({
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
-  const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
 
   // Status badge utility
   const getStatusBadge = (status: string, paymentsData?: any) => {
@@ -341,7 +338,7 @@ export default function AdminOrdersTable({
                           <button
                             onClick={async () => {
                               setSelectedOrder(order);
-                              await markOrderAsViewedAction(order.id);
+                              void adminPost(`/api/admin/orders/${order.id}/view`);
                             }}
                             className="p-2 text-slate-400 hover:text-brand-navy hover:bg-slate-50 rounded-xl transition-all border border-slate-200/50 bg-white shadow-sm cursor-pointer"
                             title="Lihat Detail Lengkap"
@@ -531,65 +528,6 @@ export default function AdminOrdersTable({
                               Verifikasi Pembayaran
                             </a>
                           </div>
-
-                          {payment.status === 'pending' && (
-                            <div className="flex items-center gap-2 mt-2">
-                              <button
-                                disabled={isVerifyingPayment}
-                                onClick={async () => {
-                                  if (confirm("Setujui bukti pembayaran ini? Pesanan akan otomatis diproses untuk mencari Mitra Pendamping.")) {
-                                    try {
-                                      setIsVerifyingPayment(true);
-                                      const res = await verifyPaymentAction(payment.id);
-                                      if (res.success) {
-                                        toast.success("Pembayaran Disetujui", "Pesanan telah diproses ke status 'Butuh Mitra'.");
-                                        window.location.reload();
-                                      } else {
-                                        toast.error("Gagal Verifikasi", res.error || "Gagal memproses persetujuan.");
-                                      }
-                                    } catch (err: any) {
-                                      toast.error("Error", err.message);
-                                    } finally {
-                                      setIsVerifyingPayment(false);
-                                    }
-                                  }
-                                }}
-                                className="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] shadow-sm transition-all disabled:opacity-50 cursor-pointer"
-                              >
-                                {isVerifyingPayment ? "Memproses..." : "Setujui & Proses"}
-                              </button>
-                              
-                              <button
-                                disabled={isVerifyingPayment}
-                                onClick={async () => {
-                                  const reason = prompt("Masukkan alasan penolakan bukti transfer (minimal 5 karakter):");
-                                  if (reason) {
-                                    if (reason.length < 5) {
-                                      alert("Alasan penolakan minimal harus 5 karakter.");
-                                      return;
-                                    }
-                                    try {
-                                      setIsVerifyingPayment(true);
-                                      const res = await rejectPaymentAction(payment.id, reason, false);
-                                      if (res.success) {
-                                        toast.success("Pembayaran Ditolak", "Pesanan dikembalikan ke status 'Menunggu Pembayaran'.");
-                                        window.location.reload();
-                                      } else {
-                                        toast.error("Gagal Penolakan", res.error || "Gagal memproses penolakan.");
-                                      }
-                                    } catch (err: any) {
-                                      toast.error("Error", err.message);
-                                    } finally {
-                                      setIsVerifyingPayment(false);
-                                    }
-                                  }
-                                }}
-                                className="px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] shadow-sm transition-all disabled:opacity-50 cursor-pointer"
-                              >
-                                Tolak Bukti
-                              </button>
-                            </div>
-                          )}
                         </div>
                       ) : (
                         <span className="text-[10px] text-slate-400 italic font-medium">Bukti transfer belum diunggah</span>

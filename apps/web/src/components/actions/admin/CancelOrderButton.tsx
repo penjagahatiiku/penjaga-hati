@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { updateOrderStatusAction } from "@/app/admin/pesanan/actions";
+import { adminPost } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
 
 export interface CancelOrderButtonProps {
@@ -23,7 +23,7 @@ export default function CancelOrderButton({
     if (!isConfirmed) return;
     setIsPending(true);
     try {
-      const res = await updateOrderStatusAction(orderId, "cancelled");
+      const res = await adminPost(`/api/admin/orders/${orderId}/status`, { status: "cancelled" });
       if (res.success) {
         toast.success("Pesanan Dibatalkan", "Status pesanan berhasil diubah menjadi dibatalkan.");
         await onSuccess();

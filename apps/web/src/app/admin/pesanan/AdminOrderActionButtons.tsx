@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { assignMitraAction, updateOrderStatusAction } from "./actions";
+import { adminPost } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
 import { Loader2, UserPlus, CheckCircle, XCircle, ChevronDown } from "lucide-react";
 
@@ -34,7 +34,7 @@ export default function AdminOrderActionButtons({
 
     setLoading(true);
     try {
-      const res = await updateOrderStatusAction(orderId, newStatus);
+      const res = await adminPost(`/api/admin/orders/${orderId}/status`, { status: newStatus });
       if (res.success) {
         toast.success(
           "Status Diperbarui",
@@ -58,7 +58,7 @@ export default function AdminOrderActionButtons({
 
     setLoading(true);
     try {
-      const res = await assignMitraAction(orderId, selectedMitraId);
+      const res = await adminPost(`/api/admin/orders/${orderId}/mitra`, { mitraId: selectedMitraId });
       if (res.success) {
         toast.success(
           "Mitra Ditugaskan",

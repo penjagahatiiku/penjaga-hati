@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { updateOrderStatusAction } from "@/app/admin/pesanan/actions";
+import { adminPost } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
 
 export interface CompleteOrderButtonProps {
@@ -21,7 +21,7 @@ export default function CompleteOrderButton({
   const handleAction = async () => {
     setIsPending(true);
     try {
-      const res = await updateOrderStatusAction(orderId, "completed");
+      const res = await adminPost(`/api/admin/orders/${orderId}/status`, { status: "completed" });
       if (res.success) {
         toast.success("Pesanan Selesai", "Status pesanan berhasil diubah menjadi selesai.");
         await onSuccess();

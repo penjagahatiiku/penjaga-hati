@@ -18,12 +18,12 @@ import {
   CreditCard
 } from "lucide-react";
 import Link from "next/link";
+import { adminFetch, adminPost } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
 import { createClient } from "@/utils/supabase/client";
 import AssignMitraButton from "@/components/actions/admin/AssignMitraButton";
 import CompleteOrderButton from "@/components/actions/admin/CompleteOrderButton";
 import CancelOrderButton from "@/components/actions/admin/CancelOrderButton";
-import { fetchAdminOrderDetailAction, fetchAvailableMitrasAction, markOrderAsViewedAction } from "../actions";
 
 export default function OrderDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = use(paramsPromise);
@@ -38,16 +38,15 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
     setLoading(true);
     try {
       // 1. Fetch Order Data
-      const orderRes = await fetchAdminOrderDetailAction(orderId);
+      const orderRes = await adminFetch<any>(`/api/admin/orders/${orderId}`);
       if (!orderRes.success || !orderRes.data) {
         throw new Error(orderRes.error || "Pesanan tidak ditemukan");
       }
       setOrder(orderRes.data);
-      await markOrderAsViewedAction(orderId);
+      void adminPost(`/api/admin/orders/${orderId}/view`);
       setIsReassigning(false);
 
-      // 2. Fetch Available Mitras (Verified ones)
-      const mitrasRes = await fetchAvailableMitrasAction();
+      const mitrasRes = await adminFetch<any[]>(`/api/admin/orders/${orderId}/mitra`);
       if (mitrasRes.success && mitrasRes.data) {
         setAvailableMitras(mitrasRes.data);
       }
@@ -132,7 +131,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
   const payment = paymentData ? (Array.isArray(paymentData) ? paymentData[0] : paymentData) : null;
 
   return (
-    <div className="flex flex-col flex-1 p-8 gap-8 bg-gray-50/50">
+    <div className="flex flex-col flex-1 p-4 sm:p-8 gap-6 sm:gap-8 bg-gray-50/50">
       {/* Top Navigation */}
       <div className="flex items-center justify-between">
         <Link href="/admin/pesanan" className="flex items-center gap-2 text-gray-500 hover:text-brand-navy transition-colors font-medium">
@@ -147,9 +146,9 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
         </div>
       </div>
 
-      <div className="grid grid-cols-12 gap-8">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 sm:gap-8">
         {/* Left Column: Order & Patient Details */}
-        <div className="col-span-8 flex flex-col gap-8">
+        <div className="xl:col-span-8 flex flex-col gap-6 sm:gap-8">
           {/* Main Info Card */}
           <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
             <div className="p-8 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white">
@@ -165,7 +164,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
               </div>
             </div>
 
-            <div className="p-8 grid grid-cols-2 gap-12">
+            <div className="p-5 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-12">
               {/* Patient Info */}
               <div className="flex flex-col gap-6">
                 <div className="flex items-center gap-3">
@@ -229,7 +228,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
             <div className="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center text-brand-navy border border-gray-100">
                <User size={32} />
             </div>
-            <div className="flex-1 grid grid-cols-3 gap-4">
+            <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
                <div className="flex flex-col gap-1">
                  <span className="text-[10px] font-bold text-gray-400 uppercase">Pemesan</span>
                  <p className="font-bold text-brand-navy">{order.users?.full_name}</p>
@@ -247,7 +246,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
         </div>
 
         {/* Right Column: Actions & Status */}
-        <div className="col-span-4 flex flex-col gap-8">
+        <div className="xl:col-span-4 flex flex-col gap-6 sm:gap-8">
           {/* Payment Card */}
           <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between">
