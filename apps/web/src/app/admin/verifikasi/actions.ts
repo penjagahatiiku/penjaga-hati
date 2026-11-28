@@ -24,15 +24,17 @@ export async function fetchPaymentsAction() {
         amount,
         method,
         status,
-        proof_image_url,
+        proof_of_transfer_url,
         created_at,
         orders (
+          id,
           order_number,
           patient_name,
-          users:user_id (full_name)
+          users:user_id (full_name),
+          service_packages:package_id (name)
         )
       `)
-      .in('status', ['pending', 'submitted'])
+      .in('status', ['pending', 'submitted', 'verified', 'completed', 'rejected', 'failed'])
       .order('created_at', { ascending: true });
 
     if (error) throw error;
@@ -96,16 +98,17 @@ export async function verifyPaymentAction(paymentId: string) {
     if (updateOrderError) throw updateOrderError;
 
     // 4. Log audit trail
-    await adminClient.from('admin_activity_log').insert({
+    const { error: auditError } = await adminClient.from('admin_activity_log').insert({
       admin_id: user.id,
       action: 'verify_payment',
       resource_type: 'payment',
       resource_id: payment.id,
       changes: { status: 'verified', verified_by: user.id },
     });
+    if (auditError) throw new Error(`Audit pembayaran gagal: ${auditError.message}`);
 
     // 5. Log order timeline
-    await adminClient.from('order_timeline').insert({
+    const { error: timelineError } = await adminClient.from('order_timeline').insert({
       order_id: payment.order_id,
       event_type: 'payment_verified',
       status_before: 'pending_payment',
@@ -113,6 +116,7 @@ export async function verifyPaymentAction(paymentId: string) {
       triggered_by: 'admin',
       created_by: user.id,
     });
+    if (timelineError) throw new Error(`Timeline pembayaran gagal: ${timelineError.message}`);
 
     // 🔐 Send WhatsApp Notifications (Client & Mitra)
     try {

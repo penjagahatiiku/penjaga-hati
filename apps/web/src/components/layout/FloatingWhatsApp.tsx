@@ -19,13 +19,12 @@ export default function FloatingWhatsApp() {
 
   const csList = [
     {
-      initials: "RE",
+      initials: "CS",
       badge: "CS",
-      name: "Riski Eka",
+      name: "CS Penjaga Hati",
       role: "Customer Service",
       desc: "Layanan, Pemesanan & Info Paket",
-      phone: "0813-2684-2285",
-      url: "https://wa.me/628112889959?text=Halo%20Penjaga%20Hati,%20saya%20butuh%20informasi%20mengenai%20layanan%20pendampingan.",
+      url: "https://wa.me/628112889959?text=Halo%20CS%20Penjaga%20Hati,%20saya%20butuh%20informasi%20mengenai%20layanan%20pendampingan.",
     },
   ];
 
@@ -86,7 +85,6 @@ export default function FloatingWhatsApp() {
                 <p className="font-bold text-[14px] text-brand-navy truncate mt-1">{cs.name}</p>
                 <p className="text-[11.5px] text-gray-500 font-medium">{cs.role}</p>
                 <p className="text-[11px] text-gray-400 truncate">{cs.desc}</p>
-                <p className="text-[12px] text-brand-evergreen font-bold mt-0.5">{cs.phone}</p>
               </div>
               <svg className="w-5 h-5 text-emerald-500 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity fill-current" viewBox="0 0 24 24">
                 <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946C.06 5.348 5.397.01 12.008.01c3.202.001 6.212 1.246 8.477 3.514 2.266 2.268 3.507 5.28 3.505 8.484-.004 6.657-5.34 11.997-11.953 11.997-2.005-.001-3.973-.502-5.724-1.455L0 24zm6.59-4.846c1.6.95 3.188 1.449 4.825 1.451 5.436 0 9.86-4.37 9.864-9.799.002-2.63-1.023-5.101-2.885-6.967C16.579 2.022 14.103.999 11.487 1c-5.438 0-9.864 4.372-9.868 9.802-.001 1.764.485 3.487 1.409 5.014L2.016 20.8l5.086-1.326z"/>
@@ -97,7 +95,7 @@ export default function FloatingWhatsApp() {
 
         {/* Footer */}
         <div className="p-3 text-center bg-white border-t border-gray-100">
-          <p className="text-[11px] text-gray-400 font-medium">Aktif 24 Jam â€¢ Respon cepat & ramah</p>
+          <p className="text-[11px] text-gray-400 font-medium">Aktif 24 Jam • Respon cepat & ramah</p>
         </div>
       </div>
 
@@ -111,7 +109,7 @@ export default function FloatingWhatsApp() {
               ? "bg-brand-navy text-white hover:bg-brand-navy/90 rotate-90"
               : "bg-gradient-to-br from-emerald-500 to-teal-500 text-white hover:from-emerald-600 hover:to-teal-600 hover:-translate-y-1 hover:shadow-2xl shadow-emerald-500/30"
           }`}
-          aria-label="Hubungi WhatsApp CS"
+          aria-label="Hubungi CS Penjaga Hati"
         >
           {isOpen ? (
             <X size={26} />

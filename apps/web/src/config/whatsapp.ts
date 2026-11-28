@@ -15,5 +15,5 @@ export const WHATSAPP_CONTACTS = {
   OWNER_NUMBER: "628112889959",
   
   // CS display contact (used for user support links in dashboard)
-  CS_DEFAULT_DISPLAY: "+62 811-2889-959"
+  CS_DEFAULT_DISPLAY: "CS Penjaga Hati"
 };

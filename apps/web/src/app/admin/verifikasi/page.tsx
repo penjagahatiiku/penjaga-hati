@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Search, Image as ImageIcon, Loader2, FileCheck } from "lucide-react";
 import { fetchPaymentsAction } from "./actions";
 import { toast } from "@/utils/toast";
@@ -12,6 +12,12 @@ export default function AdminVerifikasiPage() {
   const [loading, setLoading] = useState(true);
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [proofLoading, setProofLoading] = useState(false);
+  const [proofError, setProofError] = useState(false);
+  const proofCache = useRef(new Map<string, string>());
+
+  const isPending = (p: any) => p.status === 'pending' || p.status === 'submitted';
+  const isApproved = (p: any) => p.status === 'verified' || p.status === 'completed';
 
   const fetchPayments = async () => {
     setLoading(true);
@@ -19,13 +25,15 @@ export default function AdminVerifikasiPage() {
     
     if (result.success && result.data) {
       setPayments(result.data);
-      if (result.data.length > 0 && !selectedPaymentId) {
-        const pending = result.data.find((p: any) => p.status === 'pending');
-        if (pending) {
-          setSelectedPaymentId(pending.id);
-        } else {
-          setSelectedPaymentId(result.data[0].id);
-        }
+      const preselected = new URLSearchParams(window.location.search).get('payment');
+      const preferred = result.data.find((p: any) => p.id === preselected);
+      if (preferred) {
+        setSelectedPaymentId(preferred.id);
+      } else if (selectedPaymentId && !result.data.some((p: any) => p.id === selectedPaymentId)) {
+        setSelectedPaymentId(null);
+      } else if (!selectedPaymentId && result.data.length > 0) {
+        const pending = result.data.find((p: any) => isPending(p));
+        setSelectedPaymentId((pending || result.data[0]).id);
       }
     }
     setLoading(false);
@@ -33,16 +41,26 @@ export default function AdminVerifikasiPage() {
 
   useEffect(() => {
     fetchPayments();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const selectPayment = (payment: any) => {
+    setSelectedPaymentId(payment.id);
+    setProofError(false);
+    setProofLoading(Boolean(payment.proof_of_transfer_url && !proofCache.current.has(payment.id)));
+  };
 
-
-  const filteredPayments = payments.filter(p => 
+  const sortedPayments = [...payments].sort((a, b) =>
+    Number(isPending(b)) - Number(isPending(a)) ||
+    new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+  const filteredPayments = sortedPayments.filter(p =>
     p.orders?.id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
     p.orders?.users?.full_name?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const pendingCount = payments.filter(p => p.status === 'pending').length;
+  const pendingCount = payments.filter(isPending).length;
+  const historyCount = payments.length - pendingCount;
   const selectedPayment = payments.find(p => p.id === selectedPaymentId);
 
   return (
@@ -55,7 +73,7 @@ export default function AdminVerifikasiPage() {
           </div>
           {pendingCount > 0 && (
             <div className="flex items-center rounded py-1.5 px-3 gap-2 bg-amber-50 border border-amber-200">
-              <span className="font-medium text-amber-700 text-sm">{pendingCount} menunggu verifikasi</span>
+              <span className="font-medium text-amber-700 text-sm">{pendingCount} menunggu · {historyCount} riwayat</span>
             </div>
           )}
         </div>
@@ -89,11 +107,12 @@ export default function AdminVerifikasiPage() {
               ) : (
                 filteredPayments.map(payment => {
                   const isSelected = selectedPaymentId === payment.id;
-                  const isPending = payment.status === 'pending';
+                  const rowPending = isPending(payment);
+                  const rowApproved = isApproved(payment);
                   return (
                     <button 
                       key={payment.id}
-                      onClick={() => setSelectedPaymentId(payment.id)}
+                      onClick={() => selectPayment(payment)}
                       className={`w-full flex items-center p-4 gap-3.5 text-left border-l-4 transition-colors ${isSelected ? "bg-slate-50 border-brand-navy" : "bg-white border-transparent hover:bg-slate-50 border-b border-b-slate-100"}`}
                     >
                       <div className="flex flex-col flex-1 gap-1">
@@ -101,11 +120,11 @@ export default function AdminVerifikasiPage() {
                           <span className={`font-mono font-bold text-sm ${isSelected ? 'text-brand-navy' : 'text-gray-700'}`}>
                             #{payment.orders?.id?.slice(0,8).toUpperCase()}
                           </span>
-                          {isPending ? (
+                          {rowPending ? (
                             <div className="rounded-sm py-0.5 px-2 bg-amber-50 border border-amber-200">
                               <span className="font-medium text-amber-700 text-[10px]">Pending</span>
                             </div>
-                          ) : payment.status === 'verified' ? (
+                          ) : rowApproved ? (
                             <div className="rounded-sm py-0.5 px-2 bg-green-50 border border-green-200">
                               <span className="font-medium text-green-700 text-[10px]">Verified</span>
                             </div>
@@ -176,11 +195,11 @@ export default function AdminVerifikasiPage() {
                       <div className="flex justify-between">
                         <span className="text-gray-500 text-sm">Status</span>
                         <span className={`font-semibold text-sm ${
-                          selectedPayment.status === 'pending' ? 'text-amber-600' :
-                          selectedPayment.status === 'verified' ? 'text-green-600' : 'text-red-600'
+                          selectedPayment.status === 'pending' || selectedPayment.status === 'submitted' ? 'text-amber-600' :
+                          isApproved(selectedPayment) ? 'text-green-600' : 'text-red-600'
                         }`}>
-                          {selectedPayment.status === 'pending' ? 'Menunggu Verifikasi' :
-                           selectedPayment.status === 'verified' ? 'Terverifikasi' : 'Ditolak'}
+                          {isPending(selectedPayment) ? 'Menunggu Verifikasi' :
+                           isApproved(selectedPayment) ? 'Terverifikasi' : 'Ditolak'}
                         </span>
                       </div>
                     </div>
@@ -191,12 +210,28 @@ export default function AdminVerifikasiPage() {
                 <div className="flex flex-col gap-4 py-6">
                   <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider">Bukti Transfer</h3>
                   {selectedPayment.proof_of_transfer_url ? (
-                    <div className="w-full flex justify-center rounded bg-slate-50 border border-slate-200 overflow-hidden">
-                      <img 
-                        src={selectedPayment.proof_of_transfer_url} 
-                        alt="Bukti Transfer" 
+                    <div className="relative w-full min-h-48 flex justify-center rounded bg-slate-50 border border-slate-200 overflow-hidden">
+                      {proofLoading && <Loader2 className="absolute top-3 right-3 animate-spin text-brand-evergreen" size={18} />}
+                      {proofError ? (
+                        <div className="w-full h-48 flex flex-col items-center justify-center gap-2 rounded bg-slate-50 border border-slate-200 text-gray-400 text-sm">
+                          <ImageIcon size={28} className="opacity-50" />
+                          <span>Bukti tidak dapat dimuat. Status pembayaran tetap dapat diverifikasi.</span>
+                        </div>
+                      ) : (
+                      <img
+                        key={selectedPayment.id}
+                        src={proofCache.current.get(selectedPayment.id) || `/api/payments/${selectedPayment.id}/proof`}
+                        alt="Bukti Transfer"
+                        loading="eager"
+                        decoding="async"
+                        onLoad={() => {
+                          proofCache.current.set(selectedPayment.id, `/api/payments/${selectedPayment.id}/proof`);
+                          setProofLoading(false);
+                        }}
+                        onError={() => { setProofLoading(false); setProofError(true); }}
                         className="max-h-[400px] object-contain p-2"
                       />
+                      )}
                     </div>
                   ) : (
                     <div className="w-full h-48 flex items-center justify-center rounded bg-slate-50 border border-slate-200 text-gray-400 text-sm">
@@ -206,7 +241,7 @@ export default function AdminVerifikasiPage() {
                 </div>
 
                 {/* Action Buttons */}
-                {selectedPayment.status === 'pending' && (
+                {isPending(selectedPayment) && (
                   <div className="flex gap-4 mt-auto pt-4 border-t border-gray-100">
                     <RejectPaymentButton
                       paymentId={selectedPayment.id}

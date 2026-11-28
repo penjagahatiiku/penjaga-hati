@@ -522,13 +522,13 @@ export default function AdminOrdersTable({
                           <div className="flex flex-col items-start gap-1">
                             <span className="text-[10px] font-bold text-slate-400 uppercase">Lampiran Bukti</span>
                             <a
-                              href={payment.proof_of_transfer_url}
+                              href={`/admin/verifikasi?payment=${payment.id}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-brand-evergreen hover:bg-emerald-600 text-white font-bold text-[10px] shadow-sm hover:shadow transition-all"
                             >
                               <Eye size={12} />
-                              Lihat Bukti Transfer
+                              Verifikasi Pembayaran
                             </a>
                           </div>
 

@@ -22,7 +22,7 @@ export default function Footer() {
             <h3 className="font-semibold mb-6">Perusahaan</h3>
             <ul className="space-y-4">
               <li><Link href="/#tentang" className="text-gray-300 hover:text-white text-sm transition-colors">Tentang Kami</Link></li>
-              <li><a href="https://wa.me/628112889959?text=Halo%20Penjaga%20Hati,%20saya%20tertarik%20untuk%20bergabung%20sebagai%20mitra%20pendamping." target="_blank" rel="noopener noreferrer" className="text-gray-300 hover:text-white text-sm transition-colors">Karir Mitra</a></li>
+              <li><a href="https://wa.me/628112889959?text=Halo%20CS%20Penjaga%20Hati,%20saya%20tertarik%20untuk%20bergabung%20sebagai%20mitra%20pendamping." target="_blank" rel="noopener noreferrer" className="text-gray-300 hover:text-white text-sm transition-colors">Karir Mitra</a></li>
               <li><Link href="/#kontak" className="text-gray-300 hover:text-white text-sm transition-colors">Hubungi Kami</Link></li>
             </ul>
           </div>

@@ -295,8 +295,8 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
               </div>
             )}
             
-            {payment?.status === 'pending' && (
-              <Link href="/admin/verifikasi" className="w-full py-3 bg-brand-alpine hover:bg-orange-600 text-white rounded-xl text-center text-sm font-bold transition-colors">
+            {(payment?.status === 'pending' || payment?.status === 'submitted') && (
+              <Link href={`/admin/verifikasi?payment=${payment.id}`} className="w-full py-3 bg-brand-alpine hover:bg-orange-600 text-white rounded-xl text-center text-sm font-bold transition-colors">
                 Periksa Bukti Transfer
               </Link>
             )}
