@@ -28,6 +28,11 @@ const nextConfig: NextConfig = {
         },
       }),
   images: {
+    // OpenNext/Workers: /_next/image gagal fetch ke host sendiri
+    // (global_fetch_strictly_public -> "upstream response is invalid"),
+    // jadi loader dimatikan. ponytail: kalau butuh resize/WebP, ganti ke
+    // loader Cloudflare Images, bukan hidupkan optimizer Next.
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",
