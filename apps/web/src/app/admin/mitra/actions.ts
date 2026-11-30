@@ -132,7 +132,7 @@ export async function getMitrasAction() {
         average_rating,
         is_verified,
         is_available,
-        users:user_id (id, full_name, phone, created_at)
+        users!mitras_user_id_fkey (id, full_name, phone, created_at)
       `)
       .order('id', { ascending: false })
 

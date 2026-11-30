@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { Loader2, Check } from "lucide-react";
@@ -20,6 +20,7 @@ export default function VerifyPaymentButton({
   const [isPending, setIsPending] = useState(false);
 
   const handleVerify = async () => {
+    if (disabled) return;
     const isConfirmed = await toast.confirm("Konfirmasi Pembayaran", "Setujui pembayaran ini?");
     if (!isConfirmed) return;
 
@@ -44,7 +45,7 @@ export default function VerifyPaymentButton({
       type="button"
       onClick={handleVerify}
       disabled={isPending || disabled}
-      className="flex-[2] flex items-center justify-center rounded-xl py-3.5 px-6 gap-2 bg-brand-evergreen hover:bg-emerald-700 text-white transition-colors shadow-lg hover:shadow-emerald-900/35 active:scale-95 disabled:opacity-50 disabled:pointer-events-none font-semibold text-sm motion-reduce:transition-none"
+      className={`flex-[2] flex items-center justify-center rounded-xl py-3.5 px-6 gap-2 ${disabled ? 'bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed' : 'bg-brand-evergreen hover:bg-emerald-700 text-white shadow-lg hover:shadow-emerald-900/35 active:scale-95 disabled:opacity-50 disabled:pointer-events-none'} font-semibold text-sm transition-colors disabled:opacity-50 disabled:pointer-events-none motion-reduce:transition-none`}
     >
       {isPending ? (
         <Loader2 size={18} className="animate-spin motion-reduce:animate-none" />

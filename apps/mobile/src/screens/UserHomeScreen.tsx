@@ -8,6 +8,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, tone } from '../theme/colors';
@@ -22,6 +23,10 @@ interface UserHomeScreenProps {
   onNavigateToDirectory: () => void;
   onNavigateToProfile?: () => void;
 }
+
+
+
+
 
 const SERVICES = [
   { icon: 'bed-outline', title: 'Rawat Inap', desc: 'Pendamping siaga di kamar rawat inap.', tint: tone.tintMint, ink: colors.primaryDark },
@@ -98,7 +103,26 @@ export default function UserHomeScreen({
   onNavigateToProfile,
 }: UserHomeScreenProps) {
   const [testimoni, setTestimoni] = useState<any[]>([]);
+  const [profile, setProfile] = useState<{ full_name: string | null; avatar_url: string | null; email: string | null } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  const loadProfile = useCallback(async () => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user?.id;
+    if (!userId) return;
+    const { data } = await supabase
+      .from('users')
+      .select('full_name, email, avatar_url')
+      .eq('id', userId)
+      .single();
+    if (data) {
+      setProfile({ full_name: data.full_name, email: data.email, avatar_url: data.avatar_url });
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
 
   const loadTestimoni = useCallback(async () => {
     const { data } = await supabase
@@ -124,11 +148,12 @@ export default function UserHomeScreen({
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadTestimoni();
+    await Promise.all([loadProfile(), loadTestimoni()]);
     setRefreshing(false);
   };
 
-  const firstName = (userName || '').trim().split(' ')[0];
+  const firstName = ((profile?.full_name || userName || '') as string).trim().split(' ')[0];
+  const displayName = firstName || 'Keluarga PINA';
   const statusMeta = activeOrder ? STATUS_LABEL[activeOrder.status] : null;
   const progress = statusMeta ? Math.round((statusMeta.step / TOTAL_STEPS) * 100) : 0;
 
@@ -143,19 +168,22 @@ export default function UserHomeScreen({
         <View style={{ flex: 1 }}>
           <Text style={styles.greetSmall}>{greeting()},</Text>
           <Text style={styles.greetName} numberOfLines={1}>
-            {firstName || 'Keluarga PINA'}
+            {displayName}
           </Text>
         </View>
         {onNavigateToProfile && (
           <TouchableOpacity
             style={styles.greetAvatar}
             onPress={onNavigateToProfile}
+            activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Buka profil saya"
           >
-            <Text style={styles.greetAvatarText}>
-              {(firstName || 'P').charAt(0).toUpperCase()}
-            </Text>
+            {profile?.avatar_url ? (
+              <Image source={{ uri: profile.avatar_url }} style={styles.greetAvatarImage} resizeMode="cover" />
+            ) : (
+              <Text style={styles.greetAvatarText}>{displayName.charAt(0).toUpperCase()}</Text>
+            )}
           </TouchableOpacity>
         )}
       </View>
@@ -408,6 +436,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   greetAvatarText: { fontSize: 17, fontWeight: '900', color: colors.primaryDark },
+  greetAvatarImage: { width: '100%', height: '100%', borderRadius: 14, overflow: 'hidden' },
 
   // Kartu pesanan aktif
   liveCard: {

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -29,6 +29,7 @@ export default function AdminOrdersTable({
   initialOrders,
   availableMitras,
 }: AdminOrdersTableProps) {
+  const [orders, setOrders] = useState(initialOrders);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
@@ -165,7 +166,7 @@ export default function AdminOrdersTable({
   );
 
   // Filters application
-  const filteredOrders = initialOrders.filter((o) => {
+  const filteredOrders = orders.filter((o) => {
     const matchesSearch =
       o.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
       o.users?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -351,6 +352,11 @@ export default function AdminOrdersTable({
                             status={order.status}
                             currentMitraId={order.mitra_id}
                             availableMitras={availableMitras}
+                            onStatusUpdate={(newStatus) => {
+                              setOrders((prev) =>
+                                prev.map((o) => (o.id === order.id ? { ...o, status: newStatus } : o))
+                              );
+                            }}
                           />
                         </div>
                       </td>

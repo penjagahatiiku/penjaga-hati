@@ -27,6 +27,8 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.RECORD_AUDIO",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECORD_AUDIO",
         "android.permission.POST_NOTIFICATIONS"
       ]
     },
@@ -56,6 +58,12 @@
         "projectId": "9b038f73-1350-4695-b604-6b2c483a0580"
       }
     },
-    "owner": "penjagahati"
+    "owner": "penjagahati",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9b038f73-1350-4695-b604-6b2c483a0580"
+    }
   }
 }

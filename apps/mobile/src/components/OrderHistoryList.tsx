@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image, TextInput, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { fetchOrderHistory, fetchOrderPhotos } from '../utils/orders';
@@ -66,6 +66,38 @@ export default function OrderHistoryList({
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<any>(null);
   const [photos, setPhotos] = useState<any[]>([]);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'active' | 'completed' | 'cancelled'>('all');
+
+  const ACTIVE_STATUSES = ['pending_payment', 'waiting_mitra', 'accepted', 'in_transit', 'transit', 'arrived', 'in_progress', 'service_done'];
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (filter === 'active' && !ACTIVE_STATUSES.includes(o.status)) return false;
+      if (filter === 'completed' && o.status !== 'completed') return false;
+      if (filter === 'cancelled' && o.status !== 'cancelled') return false;
+      if (!q) return true;
+      const haystack = [
+        o.order_number,
+        o.hospitals?.name,
+        o.patient_name,
+        o.service_packages?.name,
+        o.mitras?.users?.full_name,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [orders, filter, query]);
+
+  const countByFilter = (f: typeof filter) => {
+    if (f === 'all') return orders.length;
+    if (f === 'completed') return orders.filter((o) => o.status === 'completed').length;
+    if (f === 'cancelled') return orders.filter((o) => o.status === 'cancelled').length;
+    return orders.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
+  };
 
   useEffect(() => {
     let active = true;
@@ -108,15 +140,72 @@ export default function OrderHistoryList({
     <>
       <Text style={styles.sectionTitle}>Riwayat Pesanan</Text>
 
+      <View style={styles.searchWrap}>
+        <View style={styles.searchBox}>
+          <Ionicons name="search" size={16} color={colors.textLight} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Cari no. pesanan, RS, pasien..."
+            placeholderTextColor={colors.gray300}
+            style={styles.searchInput}
+            returnKeyType="search"
+          />
+          {query.length > 0 && (
+            <TouchableOpacity onPress={() => setQuery('')} accessibilityLabel="Hapus pencarian">
+              <Ionicons name="close-circle" size={16} color={colors.gray300} />
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterScroll}
+        contentContainerStyle={styles.filterRow}
+      >
+        {([
+          { key: 'all', label: 'Semua' },
+          { key: 'active', label: 'Berlangsung' },
+          { key: 'completed', label: 'Selesai' },
+          { key: 'cancelled', label: 'Dibatalkan' },
+        ] as const).map((f) => {
+          const active = filter === f.key;
+          const count = countByFilter(f.key);
+          return (
+            <TouchableOpacity
+              key={f.key}
+              style={[styles.chip, active && styles.chipActive]}
+              onPress={() => setFilter(f.key)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                {f.label}
+              </Text>
+              <View style={[styles.chipCount, active && styles.chipCountActive]}>
+                <Text style={[styles.chipCountText, active && styles.chipCountTextActive]}>{count}</Text>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
       {loading ? (
         <ActivityIndicator color={colors.primary} style={{ marginVertical: 20 }} />
-      ) : orders.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Ionicons name="receipt-outline" size={26} color={colors.gray300} />
-          <Text style={styles.emptyText}>Belum ada riwayat pesanan.</Text>
+          <Ionicons
+            name={query ? 'search-outline' : filter === 'cancelled' ? 'close-circle-outline' : filter === 'completed' ? 'checkmark-circle-outline' : 'receipt-outline'}
+            size={30}
+            color={colors.gray300}
+          />
+          <Text style={styles.emptyText}>
+            {query ? 'Tidak ada pesanan yang cocok.' : filter === 'active' ? 'Tidak ada pesanan berlangsung.' : filter === 'completed' ? 'Belum ada pesanan selesai.' : filter === 'cancelled' ? 'Belum ada pesanan dibatalkan.' : 'Belum ada riwayat pesanan.'}
+          </Text>
         </View>
       ) : (
-        orders.map((order) => {
+        filtered.map((order) => {
           const meta = STATUS_META[order.status] || {
             label: order.status,
             color: colors.textLight,
@@ -261,7 +350,48 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  emptyText: { fontSize: 13, color: colors.textLight },
+  emptyText: { fontSize: 13, color: colors.textLight, marginTop: 6 },
+  searchWrap: { marginTop: 8, marginBottom: 10 },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    height: 44,
+  },
+  searchInput: { flex: 1, fontSize: 13, color: colors.textDark, paddingVertical: 0 },
+  filterScroll: { flexGrow: 0, marginBottom: 10 },
+  filterRow: { gap: 8, paddingBottom: 2 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  chipActive: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
+  chipText: { fontSize: 12, fontWeight: '700', color: colors.textLight },
+  chipTextActive: { color: '#FFF' },
+  chipCount: {
+    minWidth: 20,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.gray100,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+  },
+  chipCountActive: { backgroundColor: 'rgba(255,255,255,0.22)' },
+  chipCountText: { fontSize: 10, fontWeight: '800', color: colors.textLight },
+  chipCountTextActive: { color: '#FFF' },
   card: {
     backgroundColor: colors.white,
     borderRadius: 18,

@@ -4,15 +4,14 @@ import {
   Animated,
   Easing,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, tone } from '../theme/colors';
@@ -146,9 +145,14 @@ export default function PinaCareAssistant() {
       <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
         <View style={styles.overlay}>
           <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={() => setOpen(false)} />
-          <KeyboardAvoidingView
+          <KeyboardAwareScrollView
             style={[styles.panel, { paddingBottom: insets.bottom }]}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            contentContainerStyle={{ flexGrow: 1 }}
+            enableOnAndroid
+            extraHeight={110}
+            keyboardShouldPersistTaps="handled"
+            keyboardOpeningTime={0}
+            showsVerticalScrollIndicator={false}
           >
             {/* Header */}
             <View style={styles.header}>
@@ -223,6 +227,8 @@ export default function PinaCareAssistant() {
                 onChangeText={setInput}
                 multiline
                 maxLength={1000}
+                blurOnSubmit={false}
+                enablesReturnKeyAutomatically
               />
               <TouchableOpacity
                 style={[styles.sendBtn, (!input.trim() || thinking) && styles.sendDisabled]}
@@ -234,7 +240,7 @@ export default function PinaCareAssistant() {
                 <Ionicons name="arrow-up" size={19} color="#FFF" />
               </TouchableOpacity>
             </View>
-          </KeyboardAvoidingView>
+          </KeyboardAwareScrollView>
         </View>
       </Modal>
     </>

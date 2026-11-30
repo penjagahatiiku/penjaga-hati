@@ -11,6 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://penjaga-hati.com"),
   title: "Penjaga Hati - Kami Siap Hadir Mendampingi Pasien Rumah Sakit",
   description: "Platform penyedia jasa pendamping pasien profesional di rumah sakit yang terpercaya.",
   icons: {

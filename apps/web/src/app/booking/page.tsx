@@ -126,8 +126,7 @@ export default function BookingPage() {
           .upload(fileName, formData.paymentProof);
 
         if (!uploadError && uploadData) {
-          const { data: publicUrlData } = supabase.storage.from('payment_proofs').getPublicUrl(fileName);
-          paymentProofUrl = publicUrlData.publicUrl;
+          paymentProofUrl = uploadData.path;
         } else {
           console.warn("Upload bukti bayar gagal, melanjutkan submit pesanan:", uploadError);
         }

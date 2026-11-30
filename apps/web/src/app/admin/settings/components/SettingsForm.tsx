@@ -90,7 +90,7 @@ export default function SettingsForm() {
       if (result.success) {
         setSettings(result.data)
       } else {
-        toast.error('Gagal memuat pengaturan sistem')
+        toast.error(`Gagal memuat pengaturan sistem: ${result.error || 'Kesalahan database'}`)
       }
       setLoading(false)
     }

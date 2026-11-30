@@ -16,6 +16,7 @@ interface AdminOrderActionButtonsProps {
   status: string;
   currentMitraId: string | null;
   availableMitras: MitraOption[];
+  onStatusUpdate?: (newStatus: string) => void;
 }
 
 export default function AdminOrderActionButtons({
@@ -23,6 +24,7 @@ export default function AdminOrderActionButtons({
   status,
   currentMitraId,
   availableMitras,
+  onStatusUpdate,
 }: AdminOrderActionButtonsProps) {
   const [loading, setLoading] = useState(false);
   const [showAssignDropdown, setShowAssignDropdown] = useState(false);
@@ -40,6 +42,7 @@ export default function AdminOrderActionButtons({
           "Status Diperbarui",
           `Status pesanan berhasil diubah menjadi: ${newStatus.replace("_", " ")}`
         );
+        onStatusUpdate?.(newStatus);
       } else {
         toast.error("Gagal Memperbarui", res.error || "Terjadi kesalahan.");
       }

@@ -12,8 +12,9 @@ export default function AdminPenggunaPage() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const data = await getPenggunaAction();
-      setUsers(data);
+      const result = await getPenggunaAction();
+      if (!result.success) throw new Error(result.error);
+      setUsers(result.data);
     } catch (error) {
       console.error("Gagal mengambil data pengguna:", error);
     }

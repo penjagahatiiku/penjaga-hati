@@ -60,8 +60,8 @@ export default function AdminReviewsPage() {
           admin_response,
           admin_response_at,
           created_at,
-          users:user_id (full_name),
-          mitras:mitra_id (users (full_name))
+          users:users!reviews_user_id_fkey (full_name),
+          mitras:mitras!reviews_mitra_id_fkey (users:users!mitras_user_id_fkey (full_name))
         `)
         .order('created_at', { ascending: false });
 

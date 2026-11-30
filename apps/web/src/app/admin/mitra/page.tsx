@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
-import { registerMitraAction, getMitrasAction } from "./actions";
+import { registerMitraAction, getMitrasAction, approveMitraAction, suspendMitraAction } from "./actions";
 
 export default function AdminMitraPage() {
   const supabase = createClient();
@@ -46,12 +46,8 @@ export default function AdminMitraPage() {
     const isConfirmed = await toast.confirm("Konfirmasi Verifikasi", "Apakah Anda yakin ingin memverifikasi mitra ini?");
     if (!isConfirmed) return;
     try {
-      const { error } = await supabase
-        .from('mitras')
-        .update({ is_verified: true })
-        .eq('id', mitraId);
-
-      if (error) throw error;
+      const result = await approveMitraAction(mitraId);
+      if (!result.success) throw new Error(result.error);
       fetchMitras();
     } catch (err: any) {
       alert("Gagal memverifikasi: " + err.message);
@@ -62,12 +58,8 @@ export default function AdminMitraPage() {
     const isConfirmed = await toast.confirm("Konfirmasi Suspend", "Apakah Anda yakin ingin menangguhkan (suspend) mitra ini?");
     if (!isConfirmed) return;
     try {
-      const { error } = await supabase
-        .from('mitras')
-        .update({ is_verified: false })
-        .eq('id', mitraId);
-
-      if (error) throw error;
+      const result = await suspendMitraAction(mitraId, 'Ditangguhkan oleh admin');
+      if (!result.success) throw new Error(result.error);
       toast.success("Mitra berhasil ditangguhkan");
       fetchMitras();
     } catch (err: any) {

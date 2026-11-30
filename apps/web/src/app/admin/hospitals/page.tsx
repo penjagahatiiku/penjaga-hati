@@ -4,7 +4,7 @@ import { Search, Plus, MapPin, Edit, Trash2, Hospital, Loader2, X, CheckCircle2 
 import { useState, useEffect } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
-import { addHospitalAction, updateHospitalAction, deleteHospitalAction } from "./actions";
+import { addHospitalAction, updateHospitalAction, deleteHospitalAction, getHospitalsAction } from "./actions";
 
 export default function AdminHospitalsPage() {
   const supabase = createClient();
@@ -26,14 +26,9 @@ export default function AdminHospitalsPage() {
   // Load Data
   const fetchHospitals = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('hospitals')
-      .select('*')
-      .order('name', { ascending: true });
-      
-    if (data && !error) {
-      setHospitals(data);
-    }
+    const result = await getHospitalsAction();
+    if (result.success) setHospitals(result.data);
+    else toast.error('Gagal mengambil data rumah sakit', result.error);
     setLoading(false);
   };
 

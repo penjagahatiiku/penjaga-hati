@@ -11,53 +11,24 @@ export async function getPenggunaAction() {
   try {
     const supabase = await createClient()
     const { data: { user }, error: authError } = await supabase.auth.getUser()
-
-    if (authError || !user) {
-      return []
-    }
+    if (authError || !user) return { success: false, data: [], error: 'Silakan login kembali.' }
 
     const adminClient = createAdminClient()
-
-    // Verify admin role
-    const { data: adminUser } = await adminClient
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-
-    if (adminUser?.role !== 'admin' && adminUser?.role !== 'owner') {
-      return []
-    }
+    const { data: adminUser, error: roleError } = await adminClient.from('users').select('role').eq('id', user.id).single()
+    if (roleError) throw roleError
+    if (adminUser?.role !== 'admin' && adminUser?.role !== 'owner') return { success: false, data: [], error: 'Unauthorized' }
 
     const { data, error } = await adminClient
       .from('users')
-      .select(`
-        id,
-        full_name,
-        phone,
-        email,
-        created_at,
-        is_active,
-        deleted_at,
-        orders (id)
-      `)
+      .select(`id, full_name, phone, email, created_at, is_active, deleted_at, orders!orders_user_id_fkey(id)`)
       .eq('role', 'user')
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
-
-    if (error) {
-      console.error("Error fetching pengguna:", error)
-      return []
-    }
-    
-    // Transform data to include total_orders count
-    return (data || []).map(user => ({
-      ...user,
-      total_orders: user.orders ? user.orders.length : 0
-    }))
-  } catch (err) {
-    console.error("Server Action getPengguna Error:", err)
-    return []
+    if (error) throw error
+    return { success: true, data: (data ?? []).map((item: any) => ({ ...item, total_orders: item.orders?.length ?? 0 })) }
+  } catch (err: any) {
+    console.error('Server Action getPengguna Error:', err)
+    return { success: false, data: [], error: err.message || 'Gagal mengambil data pengguna.' }
   }
 }
 
