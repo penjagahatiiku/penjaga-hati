@@ -194,28 +194,35 @@ export async function cancelOrderAction(orderId: string, reason: string) {
       refundAmount = (Number(payment.amount) * refundPercentage) / 100
     }
 
-    // Create cancellation record
-    const { error: cancelError } = await adminClient
-      .from('order_cancellations')
-      .insert({
-        order_id: orderId,
-        cancelled_by: 'user',
-        reason: reason.trim(),
-        refund_status: refundAmount > 0 ? 'pending' : 'processed',
-        refund_amount: refundAmount
-      })
-
-    if (cancelError) throw cancelError
-
-    // Update order status
-    const { error: updateError } = await adminClient
+    // CAS dulu: hanya status yang masih bisa dibatalkan yang boleh berubah.
+    // Tanpa ini, cancel konkuren dengan completion bisa membalikkan order
+    // selesai menjadi cancelled + cancellation yatim.
+    const { data: cancelledRows, error: updateError } = await adminClient
       .from('orders')
       .update({
         status: 'cancelled'
       })
       .eq('id', orderId)
+      .in('status', cancellableStatuses)
+      .select('id')
 
     if (updateError) throw updateError
+    if (!cancelledRows?.length) {
+      return { success: false, error: 'Status pesanan sudah berubah, tidak dapat dibatalkan.' }
+    }
+
+    // Catat pembatalan (upsert: cancel ganda tidak membuat baris ganda).
+    const { error: cancelError } = await adminClient
+      .from('order_cancellations')
+      .upsert({
+        order_id: orderId,
+        cancelled_by: 'user',
+        reason: reason.trim(),
+        refund_status: refundAmount > 0 ? 'pending' : 'processed',
+        refund_amount: refundAmount
+      }, { onConflict: 'order_id' })
+
+    if (cancelError) throw cancelError
 
     // Add timeline entry
     await adminClient.from('order_timeline').insert({

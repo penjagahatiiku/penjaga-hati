@@ -89,9 +89,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true, status: mapped.paymentStatus })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Internal error'
     console.error('Midtrans Notification Error:', err)
     Sentry.captureException(err, { tags: { route: 'midtrans-notification' } })
-    return NextResponse.json({ error: message }, { status: 500 })
+    // Webhook Midtrans hanya butuh status 5xx untuk retry; jangan bocorkan detail.
+    return NextResponse.json({ error: 'Internal error' }, { status: 500 })
   }
 }

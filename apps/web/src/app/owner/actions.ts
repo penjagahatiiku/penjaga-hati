@@ -33,15 +33,17 @@ export async function approveMitra(mitraId: string, ownerId: string) {
     ownerId = auth.ownerId
 
     const adminClient = createAdminClient()
-    const { error } = await adminClient
+    const { data: updatedRows, error } = await adminClient
       .from('mitras')
-      .update({ 
+      .update({
         is_verified: true,
         updated_at: new Date().toISOString()
       })
       .eq('id', mitraId)
+      .select('id')
 
     if (error) throw error
+    if (!updatedRows?.length) return { success: false, error: 'Mitra tidak ditemukan.' }
 
     // Log in admin activity log if possible (optional but good practice)
     try {
@@ -73,14 +75,16 @@ export async function suspendUser(userId: string, ownerId: string, resourceType:
     if (userId === ownerId) return { success: false, error: 'Tidak dapat menonaktifkan akun sendiri.' }
 
     const adminClient = createAdminClient()
-    const { error } = await adminClient
+    const { data: updatedRows, error } = await adminClient
       .from('users')
-      .update({ 
+      .update({
         is_active: false
       })
       .eq('id', userId)
+      .select('id')
 
     if (error) throw error
+    if (!updatedRows?.length) return { success: false, error: 'Pengguna tidak ditemukan.' }
 
     try {
       await adminClient.from('admin_activity_log').insert({
@@ -111,14 +115,16 @@ export async function unsuspendUser(userId: string, ownerId: string, resourceTyp
     ownerId = auth.ownerId
 
     const adminClient = createAdminClient()
-    const { error } = await adminClient
+    const { data: updatedRows, error } = await adminClient
       .from('users')
-      .update({ 
+      .update({
         is_active: true
       })
       .eq('id', userId)
+      .select('id')
 
     if (error) throw error
+    if (!updatedRows?.length) return { success: false, error: 'Pengguna tidak ditemukan.' }
 
     try {
       await adminClient.from('admin_activity_log').insert({
@@ -167,9 +173,10 @@ export async function approveWithdrawal(withdrawalId: string, ownerId: string) {
       .maybeSingle()
     if (curErr) throw curErr
     if (!cur || cur.status !== 'pending') return { success: false, error: 'Penarikan sudah diproses.' }
-    const { error } = await adminClient
+    // CAS + cek baris sebelum refund: tolak 0-baris (sudah diproses pihak lain).
+    const { data: approvedRows, error } = await adminClient
       .from('mitra_withdrawals')
-      .update({ 
+      .update({
         status: 'completed',
         approved_by: ownerId,
         approved_at: now,
@@ -178,8 +185,10 @@ export async function approveWithdrawal(withdrawalId: string, ownerId: string) {
       })
       .eq('id', withdrawalId)
       .eq('status', 'pending')
+      .select('id')
 
     if (error) throw error
+    if (!approvedRows?.length) return { success: false, error: 'Penarikan sudah diproses.' }
 
     revalidatePath('/owner/keuangan')
     revalidatePath('/owner/dashboard')
@@ -205,9 +214,10 @@ export async function rejectWithdrawal(withdrawalId: string, rejectionReason: st
       .maybeSingle()
     if (curErr) throw curErr
     if (!cur || cur.status !== 'pending') return { success: false, error: 'Penarikan sudah diproses.' }
-    const { error } = await adminClient
+    // CAS + cek baris SEBELUM refund (double-refund guard, sama seperti admin).
+    const { data: rejectedRows, error } = await adminClient
       .from('mitra_withdrawals')
-      .update({ 
+      .update({
         status: 'rejected',
         rejection_reason: rejectionReason,
         approved_by: ownerId,
@@ -216,14 +226,15 @@ export async function rejectWithdrawal(withdrawalId: string, rejectionReason: st
       })
       .eq('id', withdrawalId)
       .eq('status', 'pending')
+      .select('id')
 
     if (error) throw error
-    // Dana kembali ke saldo mitra (saldo dipotong saat request).
+    if (!rejectedRows?.length) return { success: false, error: 'Penarikan sudah diproses.' }
+    // Dana kembali ke saldo mitra. RPC wajib; fallback kredit manual dihapus.
     const { error: rpcErr } = await adminClient.rpc('reject_withdrawal_refund', { p_withdrawal_id: withdrawalId, p_mitra_id: cur.mitra_id, p_amount: cur.amount })
     if (rpcErr) {
-      const { data: m } = await adminClient.from('mitras').select('balance').eq('id', cur.mitra_id).maybeSingle()
-      const { error: balErr } = await adminClient.from('mitras').update({ balance: Number(m?.balance ?? 0) + Number(cur.amount) }).eq('id', cur.mitra_id)
-      if (balErr) console.error('Refund fallback gagal:', balErr)
+      console.error('Refund penarikan owner gagal:', rpcErr)
+      return { success: false, error: 'Penarikan ditolak, tetapi pengembalian saldo gagal. Hubungi dukungan.' }
     }
 
     revalidatePath('/owner/keuangan')
@@ -244,23 +255,38 @@ export async function ownerAssignMitra(orderId: string, mitraId: string, ownerId
 
     const adminClient = createAdminClient()
 
-    // Get old order data for audit
+    // Get old order data for audit + guard: jangan hidupkan order terminal,
+    // jangan assign mitra tak terverifikasi/tidak ada (samakan guard admin).
     const { data: oldOrder } = await adminClient
       .from('orders')
       .select('mitra_id, status')
       .eq('id', orderId)
       .single()
 
-    // Update order: assign mitra and set status to 'waiting_mitra'
-    const { error } = await adminClient
+    if (!oldOrder) return { success: false, error: 'Pesanan tidak ditemukan.' }
+    if (['completed', 'cancelled', 'service_done'].includes(oldOrder.status)) {
+      return { success: false, error: 'Pesanan sudah selesai/dibatalkan, tidak dapat di-assign.' }
+    }
+    const { data: mitraCheck } = await adminClient
+      .from('mitras')
+      .select('id')
+      .eq('id', mitraId)
+      .maybeSingle()
+    if (!mitraCheck) return { success: false, error: 'Mitra tidak ditemukan.' }
+
+    // Update order: assign mitra dan set status ke 'waiting_mitra' (CAS status lama).
+    const { data: assignedRows, error } = await adminClient
       .from('orders')
-      .update({ 
-        mitra_id: mitraId, 
+      .update({
+        mitra_id: mitraId,
         status: 'waiting_mitra'
       })
       .eq('id', orderId)
+      .eq('status', oldOrder.status)
+      .select('id')
 
     if (error) throw error
+    if (!assignedRows?.length) return { success: false, error: 'Status pesanan berubah, coba lagi.' }
 
     // Log to activity log
     try {

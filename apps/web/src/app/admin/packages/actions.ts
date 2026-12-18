@@ -101,10 +101,13 @@ export async function deletePackageAction(id: string) {
       return { success: false, error: `Paket masih dipakai ${count} pesanan. Nonaktifkan lewat edit harga/nama bila perlu, jangan hapus.` }
     }
 
-    // Akhirnya, hapus paket yang tidak terpakai
-    const { error } = await adminClient.from('service_packages').delete().eq('id', id)
-    
+    // Akhirnya, hapus paket yang tidak terpakai (cek baris: id tak ada != sukses)
+    const { data: deletedRows, error } = await adminClient.from('service_packages').delete().eq('id', id).select('id')
+
     if (error) throw error
+    if (!deletedRows?.length) {
+      return { success: false, error: 'Paket layanan tidak ditemukan.' }
+    }
     
     revalidatePath('/admin/packages')
     revalidatePath('/booking')

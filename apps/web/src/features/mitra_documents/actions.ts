@@ -178,13 +178,17 @@ export async function deleteMitraDocumentAction(mitraId: string, documentId: str
             }
         }
 
-        const { error } = await adminClient
+        const { data: deletedRows, error } = await adminClient
             .from('mitra_documents')
             .delete()
             .eq('id', documentId)
-            .eq('mitra_id', mitraId);
+            .eq('mitra_id', mitraId)
+            .select('id');
 
         if (error) throw error;
+        if (!deletedRows?.length) {
+            return { success: false, error: 'Dokumen tidak ditemukan.' };
+        }
 
         revalidatePath('/mitra/profil');
         return { success: true };

@@ -10,7 +10,9 @@ const errMsg = (e: unknown) => {
     const msg = e.message;
     if (/Payment not found/i.test(msg)) return "Pembayaran tidak ditemukan. Muat ulang halaman.";
     if (/violates check constraint/i.test(msg) || /23514/.test(msg)) return "Data pesanan tidak konsisten (constraint DB). Hubungi tim teknis.";
-    return msg.includes("Terjadi kesalahan tak terduga") ? msg : msg;
+    // Pesan DB mentah (skema/constraint) tidak boleh sampai ke klien.
+    console.error('Payment verification error:', e);
+    return "Terjadi kesalahan tak terduga. Coba lagi atau hubungi dukungan.";
   }
   return "Terjadi kesalahan tak terduga.";
 };

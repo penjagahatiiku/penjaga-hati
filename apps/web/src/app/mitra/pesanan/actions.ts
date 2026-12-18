@@ -141,15 +141,20 @@ export async function acceptOrderAction(orderId: string, mitraId: string) {
       return { success: false, error: 'Pesanan tidak dapat diterima pada status ini.' }
     }
 
-    // Update order status to 'accepted'
-    const { error: updateError } = await adminClient
+    // Update order status to 'accepted' (CAS dari status yang sudah dicek di atas)
+    const { data: acceptedRows, error: updateError } = await adminClient
       .from('orders')
       .update({
         status: 'accepted'
       })
       .eq('id', orderId)
+      .eq('status', order.status)
+      .select('id')
 
     if (updateError) throw updateError
+    if (!acceptedRows?.length) {
+      return { success: false, error: 'Status pesanan sudah berubah, coba lagi.' }
+    }
 
     revalidatePath('/mitra/pesanan')
     revalidatePath('/mitra/dashboard')
@@ -197,8 +202,8 @@ export async function rejectOrderAction(
       return { success: false, error: 'Pesanan tidak dapat ditolak pada status ini.' }
     }
 
-    // Update order: reset mitra_id to null and set status back to waiting_mitra
-    const { error: updateError } = await adminClient
+    // Update order: reset mitra_id to null and set status back to waiting_mitra (CAS)
+    const { data: rejectedRows, error: updateError } = await adminClient
       .from('orders')
       .update({
         mitra_id: null,
@@ -206,8 +211,13 @@ export async function rejectOrderAction(
         rejection_reason: reason || null
       })
       .eq('id', orderId)
+      .eq('status', order.status)
+      .select('id')
 
     if (updateError) throw updateError
+    if (!rejectedRows?.length) {
+      return { success: false, error: 'Status pesanan sudah berubah, coba lagi.' }
+    }
 
     revalidatePath('/mitra/pesanan')
     revalidatePath('/mitra/dashboard')

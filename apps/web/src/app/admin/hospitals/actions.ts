@@ -62,8 +62,9 @@ export async function deleteHospitalAction(id: string) {
   try {
     const auth = await requireAdmin()
     if ('error' in auth) return { success: false, error: auth.error }
-    const { error } = await createAdminClient().from('hospitals').delete().eq('id', id)
+    const { data: deletedRows, error } = await createAdminClient().from('hospitals').delete().eq('id', id).select('id')
     if (error) throw error
+    if (!deletedRows?.length) return { success: false, error: 'Rumah sakit tidak ditemukan.' }
     revalidatePath('/admin/hospitals'); revalidatePath('/booking')
     return { success: true }
   } catch (err) { console.error('Delete Hospital Error:', err); return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menghapus rumah sakit.' } }

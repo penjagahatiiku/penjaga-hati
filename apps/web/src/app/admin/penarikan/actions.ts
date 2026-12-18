@@ -44,13 +44,16 @@ export async function approveWithdrawalAction(withdrawalId: string) {
 
   const now = new Date().toISOString()
   // Saldo sudah dipotong RPC saat pengajuan; di sini hanya tandai dibayar.
-  const { error } = await adminClient
+  // CAS + cek baris: update 0-baris (sudah diproses admin lain) tidak boleh sukses.
+  const { data: approvedRows, error } = await adminClient
     .from('mitra_withdrawals')
     .update({ status: 'completed', approved_by: auth.userId, approved_at: now, completed_at: now, updated_at: now })
     .eq('id', withdrawalId)
     .eq('status', 'pending')
+    .select('id')
 
-  if (error) return { success: false, error: error.message }
+  if (error) return { success: false, error: 'Gagal menyetujui penarikan.' }
+  if (!approvedRows?.length) return { success: false, error: 'Penarikan sudah diproses.' }
 
   await adminClient.from('admin_activity_log').insert({
     admin_id: auth.userId,
@@ -83,23 +86,30 @@ export async function rejectWithdrawalAction(withdrawalId: string, reason: strin
   }
 
   const now = new Date().toISOString()
-  const { error } = await adminClient
+  // CAS + cek baris SEBELUM refund: tanpa ini, dua reject konkuren sama-sama
+  // lolos (update kedua kena 0 baris, tidak error) dan saldo dikredit 2x.
+  const { data: rejectedRows, error } = await adminClient
     .from('mitra_withdrawals')
     .update({ status: 'rejected', rejection_reason: reason.trim(), approved_by: auth.userId, approved_at: now, updated_at: now })
     .eq('id', withdrawalId)
     .eq('status', 'pending')
-  if (error) return { success: false, error: error.message }
+    .select('id')
+  if (error) return { success: false, error: 'Gagal menolak penarikan.' }
+  if (!rejectedRows?.length) return { success: false, error: 'Penarikan sudah diproses.' }
 
-  // Kembalikan saldo yang dipotong saat pengajuan.
+  // Kembalikan saldo yang dipotong saat pengajuan. RPC wajib; fallback kredit
+  // manual dihapus (non-atomik, sumber double-refund saat RPC error parsial).
+  // ponytail: refund hanya via RPC `reject_withdrawal_refund`; migrasi Task 4
+  // memperkuat RPC itu (FOR UPDATE + guard status). Bila RPC gagal, error
+  // eksplisit agar admin bisa retry manual lewat ledger.
   const { error: refundErr } = await adminClient.rpc('reject_withdrawal_refund', {
     p_withdrawal_id: withdrawalId,
     p_mitra_id: current.mitra_id,
     p_amount: current.amount,
   })
   if (refundErr) {
-    // Fallback manual bila RPC tidak ada.
-    const { data: mitra } = await adminClient.from('mitras').select('balance').eq('id', current.mitra_id).single()
-    await adminClient.from('mitras').update({ balance: (mitra?.balance ?? 0) + Number(current.amount) }).eq('id', current.mitra_id)
+    console.error('Refund penarikan gagal:', refundErr)
+    return { success: false, error: 'Penarikan ditolak, tetapi pengembalian saldo gagal. Hubungi dukungan.' }
   }
 
   revalidatePath('/admin/penarikan')

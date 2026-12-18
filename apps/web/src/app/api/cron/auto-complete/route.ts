@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { timingSafeEqual } from 'crypto';
 import { createAdminClient } from '@/utils/supabase/admin';
-import { checkAndAutoCompleteOrders } from '@/app/admin/pesanan/actions';
+import { checkAndAutoCompleteOrders } from '@/utils/server/auto-complete';
 
 export async function GET(request: Request) {
   try {
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error('Cron auto-complete error:', error);
     Sentry.captureException(error, { tags: { route: 'cron-auto-complete' } });
-    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : "Terjadi kesalahan.") }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Cron auto-complete gagal.' }, { status: 500 });
   }
 }
 

@@ -136,6 +136,17 @@ export async function updateUserPreferencesAction(data: {
 
     const adminClient = createAdminClient()
 
+    // Whitelist field: jangan pernah `.update(data)` / spread `data` mentah.
+    // Tipe TS tidak ditegakkan runtime — klien bisa kirim `user_id` lain atau
+    // field tak dikenal yang menang atas nilai sesi.
+    const clean: Record<string, unknown> = {}
+    if (data.language !== undefined) clean.language = data.language
+    if (data.notifications_email !== undefined) clean.notifications_email = data.notifications_email
+    if (data.notifications_whatsapp !== undefined) clean.notifications_whatsapp = data.notifications_whatsapp
+    if (data.notifications_order_update !== undefined) clean.notifications_order_update = data.notifications_order_update
+    if (data.notifications_review !== undefined) clean.notifications_review = data.notifications_review
+    if (data.theme_preference !== undefined) clean.theme_preference = data.theme_preference
+
     // Check if preferences exist
     const { data: existing } = await adminClient
       .from('user_preferences')
@@ -145,10 +156,10 @@ export async function updateUserPreferencesAction(data: {
 
     let error
     if (existing) {
-      // Update existing
+      // Update existing (user_id selalu dari sesi)
       const result = await adminClient
         .from('user_preferences')
-        .update(data)
+        .update(clean)
         .eq('user_id', user.id)
       error = result.error
     } else {
@@ -156,8 +167,8 @@ export async function updateUserPreferencesAction(data: {
       const result = await adminClient
         .from('user_preferences')
         .insert({
+          ...clean,
           user_id: user.id,
-          ...data
         })
       error = result.error
     }
@@ -187,6 +198,10 @@ export async function getUserFavoritesAction(limit: number = 10, offset: number 
 
     const adminClient = createAdminClient()
 
+    // Batasi pagination: limit/offset ekstrem dari klien tidak boleh jadi query raksasa.
+    const safeLimit = Math.min(Math.max(1, Math.floor(limit) || 1), 100)
+    const safeOffset = Math.max(0, Math.floor(offset) || 0)
+
     const { data: favorites, error, count } = await adminClient
       .from('user_favorites')
       .select(
@@ -205,7 +220,7 @@ export async function getUserFavoritesAction(limit: number = 10, offset: number 
       )
       .eq('user_id', user.id)
       .order('added_at', { ascending: false })
-      .range(offset, offset + limit - 1)
+      .range(safeOffset, safeOffset + safeLimit - 1)
 
     if (error) throw error
 
@@ -214,8 +229,8 @@ export async function getUserFavoritesAction(limit: number = 10, offset: number 
       data: {
         favorites: favorites || [],
         total: count || 0,
-        limit,
-        offset
+        limit: safeLimit,
+        offset: safeOffset
       }
     }
   } catch (err) {

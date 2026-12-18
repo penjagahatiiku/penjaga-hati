@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { syncAuthMetadata } from '@/utils/auth/sync-metadata'
 import crypto from 'crypto'
 
 /**
@@ -27,29 +28,6 @@ async function clientIp(): Promise<string | null> {
   return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip') || null
 }
 
-/**
- * Sinkronkan role + status akun ke app_metadata (hanya service_role yang bisa
- * menulisnya). Dipakai oleh login() dan auth/callback agar middleware bisa
- * membaca role dari JWT tanpa query DB.
- */
-export async function syncAuthMetadata(
-  adminClient: ReturnType<typeof createAdminClient>,
-  userId: string,
-  profile: { role?: string | null; is_active?: boolean | null }
-) {
-  try {
-    await adminClient.auth.admin.updateUserById(userId, {
-      app_metadata: {
-        role: profile.role ?? 'user',
-        is_active: profile.is_active !== false,
-      },
-    })
-  } catch (err) {
-    // Non-fatal: middleware masih punya fallback query DB.
-    console.warn('Gagal sinkron app_metadata:', err)
-  }
-}
-
 export async function verifyAndGetUserRole() {
   const supabase = await createClient()
   const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -60,10 +38,11 @@ export async function verifyAndGetUserRole() {
 
   const adminClient = createAdminClient()
 
-  // Cari profile lewat admin client (bypass RLS).
+  // Cari profile lewat admin client (bypass RLS). Kolom dipersempit:
+  // select('*') ikut mengirim security_token ke payload client (RoleGuard).
   const { data: found, error: dbError } = await adminClient
     .from('users')
-    .select('*')
+    .select('id, role, is_active')
     .eq('id', user.id)
     .single()
   let profile = found
@@ -87,7 +66,7 @@ export async function verifyAndGetUserRole() {
         security_token: securityToken,
         is_active: true,
       })
-      .select()
+      .select('id, role, is_active')
       .single()
 
     if (insertError) {
@@ -113,8 +92,8 @@ export async function verifyAndGetUserRole() {
 export async function login(formData: FormData) {
   const supabase = await createClient()
 
-  const email = (formData.get('email') as string).replace(/"/g, '').trim().toLowerCase()
-  const password = formData.get('password') as string
+  const email = String(formData.get('email') ?? '').replace(/"/g, '').trim().toLowerCase()
+  const password = String(formData.get('password') ?? '')
 
   const adminClient = createAdminClient()
 
@@ -222,10 +201,10 @@ export async function login(formData: FormData) {
 export async function signup(formData: FormData) {
   const supabase = await createClient()
 
-  const email = (formData.get('email') as string).replace(/"/g, '').trim().toLowerCase()
-  const password = formData.get('password') as string
-  const fullName = (formData.get('fullName') as string || '').trim()
-  const phone = (formData.get('phone') as string || '').trim()
+  const email = String(formData.get('email') ?? '').replace(/"/g, '').trim().toLowerCase()
+  const password = String(formData.get('password') ?? '')
+  const fullName = String(formData.get('fullName') ?? '').trim()
+  const phone = String(formData.get('phone') ?? '').trim()
 
   // SECURITY CHECK: Block public registration for internal domains
   if (email.endsWith('@penjagahati.com')) {
@@ -253,7 +232,8 @@ export async function signup(formData: FormData) {
     } else if (authError.message.includes('Password should be at least')) {
       errorMessage = 'Password terlalu pendek. Minimal 6 karakter.'
     } else {
-      errorMessage = authError.message // fallback
+      // Jangan bocorkan pesan mentah provider ke user.
+      errorMessage = 'Terjadi kesalahan saat mendaftar. Coba lagi.'
     }
     redirect('/auth/register?error=' + encodeURIComponent(errorMessage))
   }

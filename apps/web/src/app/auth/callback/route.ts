@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
-import { verifyAndGetUserRole, syncAuthMetadata } from '@/app/auth/actions'
+import { verifyAndGetUserRole } from '@/app/auth/actions'
+import { syncAuthMetadata } from '@/utils/auth/sync-metadata'
 import { createAdminClient } from '@/utils/supabase/admin'
 import crypto from 'crypto'
 

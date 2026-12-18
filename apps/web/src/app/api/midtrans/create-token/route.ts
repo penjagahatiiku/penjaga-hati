@@ -134,18 +134,44 @@ export async function POST(req: NextRequest) {
 
     const transaction = await snap.createTransaction(parameter)
 
-    // Save snap_token & midtrans_order_id to payments table
-    await adminClient
-      .from('payments')
-      .upsert({
-        order_id: orderId,
-        amount: grossAmount,
-        status: 'pending',
-        midtrans_order_id: midtransOrderId,
-        snap_token: transaction.token,
-        payment_url: transaction.redirect_url,
-        created_at: new Date().toISOString(),
-      }, { onConflict: 'order_id' })
+    // Simpan snap_token TANPA menimpa payment `verified`: update kondisional
+    // (race check-then-upsert lama bisa me-reset status lunas menjadi pending).
+    // Baris belum ada (percobaan pertama) -> insert; baris ada -> update bila
+    // belum verified; 0 baris ter-update berarti baru saja terverifikasi -> 409.
+    if (existingPayment) {
+      const { data: updatedRows, error: updErr } = await adminClient
+        .from('payments')
+        .update({
+          amount: grossAmount,
+          status: 'pending',
+          midtrans_order_id: midtransOrderId,
+          snap_token: transaction.token,
+          payment_url: transaction.redirect_url,
+        })
+        .eq('order_id', orderId)
+        .neq('status', 'verified')
+        .select('id')
+      if (updErr) throw updErr
+      if (!updatedRows?.length) {
+        return NextResponse.json(
+          { error: 'Pembayaran untuk pesanan ini sudah diverifikasi.' },
+          { status: 409 }
+        )
+      }
+    } else {
+      const { error: insErr } = await adminClient
+        .from('payments')
+        .insert({
+          order_id: orderId,
+          amount: grossAmount,
+          status: 'pending',
+          midtrans_order_id: midtransOrderId,
+          snap_token: transaction.token,
+          payment_url: transaction.redirect_url,
+          created_at: new Date().toISOString(),
+        })
+      if (insErr) throw insErr
+    }
 
     return NextResponse.json({
       success: true,
@@ -154,10 +180,10 @@ export async function POST(req: NextRequest) {
       midtrans_order_id: midtransOrderId,
     })
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Gagal membuat transaksi'
     console.error('Midtrans Create Token Error:', err)
     Sentry.captureException(err, { tags: { route: 'midtrans-create-token' } })
-    return NextResponse.json({ error: message }, { status: 500 })
+    // Error generik ke klien; detail hanya di log server.
+    return NextResponse.json({ error: 'Gagal membuat transaksi pembayaran. Coba lagi.' }, { status: 500 })
   }
 }
 
