@@ -17,9 +17,12 @@ jobs:
             echo "Secret CRON_SECRET belum diatur di repo."
             exit 1
           fi
-          CRON_SECRET=$(printf '%s' "$CRON_SECRET" | tr -d '\r\n')
-          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CRON_SECRET" https://penjaga-hati.com/api/cron/auto-complete)
+          CRON_SECRET=$(printf '%s' "$CRON_SECRET" | tr -d ' \r\n\t')
+          echo "Secret length: ${#CRON_SECRET}"
+          resp=$(mktemp)
+          code=$(curl -sS -o "$resp" -D - -w '%{http_code}' -H "Authorization: Bearer $CRON_SECRET" https://penjaga-hati.com/api/cron/auto-complete)
           echo "HTTP $code"
+          head -c 500 "$resp"; echo
           if [ "$code" != "200" ]; then
             echo "Endpoint harus balas 200 dengan secret valid."
             exit 1
