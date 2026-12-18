@@ -7,7 +7,9 @@ import {
   CreditCard, HelpCircle, RefreshCw, Download
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
-import { motion, AnimatePresence } from "framer-motion";
+import dynamic from "next/dynamic";
+const MotionDiv = dynamic(() => import("@/components/motion").then((m) => m.MotionDiv), { ssr: false });
+const MotionPresence = dynamic(() => import("@/components/motion").then((m) => m.MotionPresence), { ssr: false });
 import { toast } from "@/utils/toast";
 import { getBalanceSummaryAction, getMitraEarningsDetailAction, getMitraExportDataAction, getMitraLedgerAction, requestWithdrawalAction, getWithdrawalHistoryAction } from "./actions";
 
@@ -171,7 +173,7 @@ export default function MitraPendapatanPage() {
       </div>
 
       {/* Main Balance Card */}
-      <motion.div
+      <MotionDiv
         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
         className="bg-[#1A2332] rounded-[2rem] p-8 md:p-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-8 relative overflow-hidden shadow-2xl shadow-brand-navy/30"
       >
@@ -203,7 +205,7 @@ export default function MitraPendapatanPage() {
           <ArrowDownToLine size={20} className="group-hover:translate-y-1 transition-transform" />
           Tarik Dana
         </button>
-      </motion.div>
+      </MotionDiv>
 
       {/* Stats Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -212,14 +214,14 @@ export default function MitraPendapatanPage() {
           { label: "Saldo Dapat Ditarik", value: summary.available_balance, color: "text-blue-600" },
           { label: "Dalam Proses", value: summary.pending_balance, color: "text-brand-alpine" },
         ].map((stat, i) => (
-          <motion.div
+          <MotionDiv
             key={i}
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}
             className="bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_4px_20px_rgb(0,0,0,0.03)] flex flex-col gap-2"
           >
             <span className="text-gray-400 text-xs font-black uppercase tracking-widest">{stat.label}</span>
             <span className={`text-2xl font-black ${stat.color}`}>{formatRp(stat.value)}</span>
-          </motion.div>
+          </MotionDiv>
         ))}
       </div>
 
@@ -252,9 +254,9 @@ export default function MitraPendapatanPage() {
       </div>
 
       {/* Tab Content */}
-      <AnimatePresence mode="wait">
+      <MotionPresence mode="wait">
         {activeTab === "pendapatan" && (
-          <motion.div key="pendapatan" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-3">
+          <MotionDiv key="pendapatan" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-3">
             {orders.length === 0 ? (
               <div className="flex flex-col items-center py-16 text-gray-400">
                 <Wallet size={40} className="mb-3 opacity-30" />
@@ -313,11 +315,11 @@ export default function MitraPendapatanPage() {
                 </div>
               </div>
             )}
-          </motion.div>
+          </MotionDiv>
         )}
 
         {activeTab === "penarikan" && (
-          <motion.div key="penarikan" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-3">
+          <MotionDiv key="penarikan" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-3">
             {withdrawals.length === 0 ? (
               <div className="flex flex-col items-center py-16 text-gray-400">
                 <ArrowDownToLine size={40} className="mb-3 opacity-30" />
@@ -362,11 +364,11 @@ export default function MitraPendapatanPage() {
                 })}
               </div>
             )}
-          </motion.div>
+          </MotionDiv>
         )}
 
         {activeTab === "alur" && (
-          <motion.div key="alur" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-6">
+          <MotionDiv key="alur" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-6">
             {/* Payment Flow â€” User */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col gap-5">
               <h3 className="font-black text-brand-navy text-lg flex items-center gap-2">
@@ -429,20 +431,20 @@ export default function MitraPendapatanPage() {
                 </p>
               </div>
             </div>
-          </motion.div>
+          </MotionDiv>
         )}
-      </AnimatePresence>
+      </MotionPresence>
 
       {/* Withdraw Modal */}
-      <AnimatePresence>
+      <MotionPresence>
         {showWithdrawModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div
+            <MotionDiv
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="absolute inset-0 bg-black/60 backdrop-blur-sm"
               onClick={() => !isWithdrawing && setShowWithdrawModal(false)}
             />
-            <motion.div
+            <MotionDiv
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -524,10 +526,10 @@ export default function MitraPendapatanPage() {
                   )}
                 </button>
               </div>
-            </motion.div>
+            </MotionDiv>
           </div>
         )}
-      </AnimatePresence>
+      </MotionPresence>
     </div>
   );
 }

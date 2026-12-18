@@ -6,7 +6,9 @@ import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 import { getMitraOrdersAction, acceptOrderAction, rejectOrderAction } from "./actions";
 import { toast } from "@/utils/toast";
-import { motion, AnimatePresence } from "framer-motion";
+import dynamic from "next/dynamic";
+const MotionDiv = dynamic(() => import("@/components/motion").then((m) => m.MotionDiv), { ssr: false });
+const MotionPresence = dynamic(() => import("@/components/motion").then((m) => m.MotionPresence), { ssr: false });
 
 type MitraTab = 'baru' | 'mendatang' | 'batal' | 'selesai';
 
@@ -194,9 +196,9 @@ export default function MitraPesananPage() {
             <p className="text-gray-500 font-medium">Tidak ada pesanan di kategori ini.</p>
           </div>
         ) : (
-          <AnimatePresence>
+          <MotionPresence>
             {filteredOrders.map(order => (
-              <motion.div 
+              <MotionDiv 
                 key={order.id}
                 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }}
                 className="bg-white rounded-2xl border border-gray-200 shadow-[0_2px_10px_rgb(0,0,0,0.02)] overflow-hidden hover:border-brand-evergreen/30 hover:shadow-md transition-all group"
@@ -276,9 +278,9 @@ export default function MitraPesananPage() {
                      )}
                   </div>
                 </div>
-              </motion.div>
+              </MotionDiv>
             ))}
-          </AnimatePresence>
+          </MotionPresence>
         )}
       </div>
     </div>

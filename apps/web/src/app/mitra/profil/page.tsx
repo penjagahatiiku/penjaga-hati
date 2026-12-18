@@ -1,9 +1,11 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Camera, Clock, Edit3, FileText, ShieldCheck, Mail, MapPin, Phone, Building2, CreditCard, Lock, Loader2, X, CheckCircle } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import dynamic from "next/dynamic";
+const MotionDiv = dynamic(() => import("@/components/motion").then((m) => m.MotionDiv), { ssr: false });
+const MotionPresence = dynamic(() => import("@/components/motion").then((m) => m.MotionPresence), { ssr: false });
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
 import {
@@ -244,7 +246,7 @@ export default function MitraProfilPage() {
   return (
     <div className="flex flex-col flex-1 gap-8 p-4 md:p-8 max-w-5xl mx-auto w-full font-sans antialiased">
       {/* Header Profile Area */}
-      <motion.div
+      <MotionDiv
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="bg-white/75 backdrop-blur-md rounded-[2rem] p-6 md:p-10 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col md:flex-row items-center md:items-start gap-8 relative overflow-hidden"
@@ -317,12 +319,12 @@ export default function MitraProfilPage() {
         >
           <Edit3 size={20} className="group-hover:scale-110 transition-transform" />
         </button>
-      </motion.div>
+      </MotionDiv>
 
       {/* Content Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Keahlian & Kualifikasi */}
-        <motion.div
+        <MotionDiv
           initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}
           className="bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-6 relative overflow-hidden group"
         >
@@ -349,10 +351,10 @@ export default function MitraProfilPage() {
               </div>
             </div>
           </div>
-        </motion.div>
+        </MotionDiv>
 
         {/* Informasi Keuangan */}
-        <motion.div
+        <MotionDiv
           initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}
           className="bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-6 relative overflow-hidden"
         >
@@ -386,10 +388,10 @@ export default function MitraProfilPage() {
               </div>
             </div>
           </div>
-        </motion.div>
+        </MotionDiv>
 
         {/* Status Aktivasi Mitra */}
-        <motion.div
+        <MotionDiv
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
           className="md:col-span-2 bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-6"
         >
@@ -465,10 +467,10 @@ export default function MitraProfilPage() {
               <CreditCard size={16} /> Lengkapi Rekening Sekarang
             </button>
           )}
-        </motion.div>
+        </MotionDiv>
 
         {/* Jadwal & Dokumen */}
-        <motion.div
+        <MotionDiv
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.28 }}
           className="md:col-span-2 bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-5"
         >
@@ -489,9 +491,9 @@ export default function MitraProfilPage() {
             <span className="font-semibold text-gray-600">Dokumen terunggah:</span>
             <span className="font-bold text-brand-navy">{documents.length} berkas</span>
           </div>
-        </motion.div>
+        </MotionDiv>
         {/* Keamanan */}
-        <motion.div
+        <MotionDiv
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
           className="md:col-span-2 bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-6"
         >
@@ -513,19 +515,19 @@ export default function MitraProfilPage() {
               </p>
             </div>
           </div>
-        </motion.div>
+        </MotionDiv>
       </div>
 
       {/* Modal Definitions */}
-      <AnimatePresence>
+      <MotionPresence>
         {activeModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div
+            <MotionDiv
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="absolute inset-0 bg-black/60 backdrop-blur-sm"
               onClick={() => !isSubmitting && setActiveModal(null)}
             />
-            <motion.div
+            <MotionDiv
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -580,10 +582,10 @@ export default function MitraProfilPage() {
                   />
                 )}
               </div>
-            </motion.div>
+            </MotionDiv>
           </div>
         )}
-      </AnimatePresence>
+      </MotionPresence>
     </div>
   );
 }
