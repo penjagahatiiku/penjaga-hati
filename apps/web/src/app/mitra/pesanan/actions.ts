@@ -147,6 +147,22 @@ export async function acceptOrderAction(orderId: string, mitraId: string) {
       return { success: false, error: 'Pesanan tidak dapat diterima pada status ini.' }
     }
 
+    // Kuota order aktif mitra dari setting (sebelumnya pajangan): tegakkan di accept.
+    const { data: quotaSetting } = await adminClient
+      .from('system_settings')
+      .select('setting_value')
+      .eq('setting_key', 'mitra_active_orders_limit')
+      .maybeSingle();
+    const activeLimit = Math.max(1, parseInt(quotaSetting?.setting_value ?? '5', 10) || 5);
+    const { count: activeCount } = await adminClient
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('mitra_id', mitraId)
+      .in('status', ['accepted', 'in_transit', 'arrived', 'in_progress']);
+    if ((activeCount ?? 0) >= activeLimit) {
+      return { success: false, error: `Anda sudah mencapai batas ${activeLimit} pesanan aktif. Selesaikan satu pesanan terlebih dahulu.` }
+    }
+
     // Update order status to 'accepted' (CAS dari status yang sudah dicek di atas)
     const { data: acceptedRows, error: updateError } = await adminClient
       .from('orders')

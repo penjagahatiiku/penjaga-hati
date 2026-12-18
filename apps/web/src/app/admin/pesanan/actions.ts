@@ -168,6 +168,8 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
     // total_orders_completed di-increment atomik di dalam RPC complete_order_transaction.
 
     // Catat pembatalan + refund pending (proses manual via Midtrans).
+    // Rumus final: belum jalan -> persen setting (live 100); sedang jalan
+    // (in_progress/service_done) -> prorata jam tersisa dari expected completion.
     if (status === 'cancelled') {
       const { data: setting } = await adminClient
         .from('system_settings')
@@ -175,7 +177,22 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
         .eq('setting_key', 'cancellation_refund_percentage')
         .maybeSingle();
       const pct = Math.min(100, Math.max(0, Number(setting?.setting_value ?? 100) || 0));
-      const refundAmount = Math.round(Number(oldOrder.total_amount ?? 0) * (pct / 100) * 100) / 100;
+      const totalAmount = Number(oldOrder.total_amount ?? 0);
+      let refundAmount = Math.round(totalAmount * (pct / 100) * 100) / 100;
+      if (['in_progress', 'service_done'].includes(oldOrder.status)) {
+        const { data: fullOrder } = await adminClient
+          .from('orders')
+          .select('created_at, expected_completion_time')
+          .eq('id', orderId)
+          .single();
+        const startMs = fullOrder?.created_at ? new Date(fullOrder.created_at).getTime() : NaN;
+        const endMs = fullOrder?.expected_completion_time ? new Date(fullOrder.expected_completion_time).getTime() : NaN;
+        if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs) {
+          const remainingRatio = Math.min(1, Math.max(0, (endMs - Date.now()) / (endMs - startMs)));
+          const prorata = Math.round(totalAmount * remainingRatio * 100) / 100;
+          refundAmount = Math.min(refundAmount, prorata);
+        }
+      }
       await adminClient.from('order_cancellations').upsert({
         order_id: orderId,
         cancelled_by: 'admin',

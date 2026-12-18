@@ -273,13 +273,13 @@ export async function getWithdrawalHistoryAction(
 }
 
 // Input keuangan masuk dari client — divalidasi ketat di trust boundary.
+// Batas nominal TIDAK di schema: dibaca dari setting (min/max_withdrawal_amount)
+// di requestWithdrawalAction agar satu sumber kebenaran dengan Pengaturan.
 const withdrawalSchema = z.object({
   amount: z
     .number()
     .int('Jumlah penarikan harus bilangan bulat.')
-    .positive('Jumlah penarikan tidak valid.')
-    .min(50_000, 'Minimum penarikan Rp 50.000.')
-    .max(50_000_000, 'Jumlah penarikan melebihi batas maksimal.'),
+    .positive('Jumlah penarikan tidak valid.'),
   bank_name: z.string().trim().min(2, 'Data rekening bank tidak lengkap.'),
   bank_account_number: z
     .string()
@@ -336,6 +336,21 @@ export async function requestWithdrawalAction(
       .single()
 
     const availableBalance = mitraData?.balance || 0
+
+    // Batas penarikan dari setting (satu sumber kebenaran).
+    const { data: wSettings } = await adminClient
+      .from('system_settings')
+      .select('setting_key, setting_value')
+      .in('setting_key', ['min_withdrawal_amount', 'max_withdrawal_amount']);
+    const wMap = new Map((wSettings ?? []).map((s) => [s.setting_key, s.setting_value]));
+    const minWithdrawal = Number(wMap.get('min_withdrawal_amount') ?? 50_000) || 50_000;
+    const maxWithdrawal = Number(wMap.get('max_withdrawal_amount') ?? 50_000_000) || 50_000_000;
+    if (input.amount < minWithdrawal) {
+      return { success: false, error: `Minimum penarikan Rp ${minWithdrawal.toLocaleString('id-ID')}.` }
+    }
+    if (input.amount > maxWithdrawal) {
+      return { success: false, error: `Maksimum penarikan Rp ${maxWithdrawal.toLocaleString('id-ID')}.` }
+    }
 
     if (input.amount > availableBalance) {
       return {

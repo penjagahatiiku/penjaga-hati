@@ -16,6 +16,11 @@ type AdminClient = ReturnType<typeof createAdminClient>
  */
 export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
   try {
+    // SLA penerimaan (Fase B): pg_cron tidak terpasang di DB live, jadi
+    // pelepasan assignment kedaluwarsa juga dipicu dari cron route ini.
+    const { error: slaErr } = await adminClient.rpc('release_expired_assignments')
+    if (slaErr) console.error('release_expired_assignments error:', slaErr)
+
     const limitTime = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString()
 
     // Find service_done orders completed more than 5 hours ago

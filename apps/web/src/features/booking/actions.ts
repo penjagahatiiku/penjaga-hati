@@ -102,6 +102,24 @@ export async function submitBookingAction(
     if (totalAmount <= 0) {
       return { success: false, error: 'Harga paket tidak valid. Silakan pilih paket lain.' }
     }
+
+    // Rumus final: komisi flat dari setting (snapshot per order), batas order
+    // dari setting ditegakkan di sini (sebelumnya pajangan UI saja).
+    const { data: settingRows } = await adminClient
+      .from('system_settings')
+      .select('setting_key, setting_value')
+      .in('setting_key', ['commission_percentage', 'min_order_amount', 'max_order_amount']);
+    const settings = new Map((settingRows ?? []).map((s) => [s.setting_key, s.setting_value]));
+    const commissionRate = Math.min(100, Math.max(0, Number(settings.get('commission_percentage') ?? 15) || 0));
+    const minOrder = Number(settings.get('min_order_amount') ?? 0) || 0;
+    const maxOrder = Number(settings.get('max_order_amount') ?? 0) || 0;
+    if (minOrder > 0 && totalAmount < minOrder) {
+      return { success: false, error: `Total pesanan di bawah minimum Rp ${minOrder.toLocaleString('id-ID')}.` }
+    }
+    if (maxOrder > 0 && totalAmount > maxOrder) {
+      return { success: false, error: `Total pesanan melebihi maksimum Rp ${maxOrder.toLocaleString('id-ID')}.` }
+    }
+    const mitraEarnings = Math.round(totalAmount * (1 - commissionRate / 100) * 100) / 100;
     const orderNumber = `PGH-${new Date().getFullYear()}${crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
 
     // Gabungkan diagnosa + info tambahan sebagai kondisi pasien
@@ -136,7 +154,8 @@ export async function submitBookingAction(
         patient_condition: patientCondition,
         status: 'pending_payment',
         total_amount: totalAmount,
-        mitra_earnings: totalAmount * 0.85,
+        mitra_earnings: mitraEarnings,
+        commission_rate: commissionRate,
         start_datetime: startDatetime,
         order_notes: orderNotes
       })

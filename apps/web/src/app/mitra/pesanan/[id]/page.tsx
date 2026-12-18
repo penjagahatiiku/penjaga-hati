@@ -147,7 +147,8 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
   const hosp = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
   const durationHours = pkg?.duration_hours || 0;
   const basePrice = pkg?.base_price || 0;
-  const adminCommission = basePrice * 0.15;
+  const commissionRate = Number((order as { commission_rate?: number | null }).commission_rate ?? 15);
+  const adminCommission = basePrice * (commissionRate / 100);
   const netEarnings = basePrice - adminCommission;
 
   return (
@@ -370,7 +371,7 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
                    <span className="font-bold text-brand-navy text-sm">{formatPrice(basePrice)}</span>
                  </div>
                  <div className="flex justify-between items-center text-xs text-gray-400">
-                   <span>Potongan platform (15%)</span>
+                   <span>Potongan platform ({commissionRate}%)</span>
                    <span>- {formatPrice(adminCommission)}</span>
                  </div>
                  <div className="w-full h-px bg-gray-100 my-1" />
