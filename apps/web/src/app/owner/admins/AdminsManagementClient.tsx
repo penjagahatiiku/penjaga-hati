@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -6,11 +6,8 @@ import {
   User, 
   Phone, 
   Shield, 
-  ShieldAlert, 
-  CheckCircle2, 
   Activity, 
-  Clock, 
-  Lock,
+  Clock,
   Save,
   Loader2,
   ListFilter
@@ -148,7 +145,7 @@ export default function AdminsManagementClient({
     <div className="flex flex-col gap-8">
       {/* Overview Cards comparing Admin 1 and Admin 2 */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {admins.map((admin, idx) => {
+        {admins.map((admin) => {
           const totalActivity = getAdminStats(admin.id);
           const isAdmin1 = admin.email === "admin@penjagahati.com";
           const adminTitle = isAdmin1 ? "Admin 1 (Ops & CS)" : "Admin 2 (Keuangan & Administrasi)";
@@ -406,3 +403,4 @@ export default function AdminsManagementClient({
     </div>
   );
 }
+

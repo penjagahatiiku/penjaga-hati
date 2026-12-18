@@ -16,6 +16,23 @@ import PatientDetailsStep from "./components/PatientDetailsStep";
 import SchedulePackageStep from "./components/SchedulePackageStep";
 import PaymentConfirmationStep from "./components/PaymentConfirmationStep";
 import BookingSummary from "./components/BookingSummary";
+import type { BookingHospital, BookingMitra, BookingPackage } from "./components/booking-props";
+
+type BookingFormData = {
+  patientName: string;
+  patientAge: string;
+  hospitalId: string;
+  roomNumber: string;
+  diagnosis: string;
+  specialNotes: string;
+  mitraGender: string;
+  mitraId: string;
+  packageId: string;
+  durationHours: string;
+  startDate: string;
+  startTime: string;
+  paymentProof: File | null;
+};
 
 export default function BookingPage() {
   const router = useRouter();
@@ -25,11 +42,11 @@ export default function BookingPage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [hospitals, setHospitals] = useState<any[]>([]);
-  const [mitras, setMitras] = useState<any[]>([]);
-  const [packages, setPackages] = useState<any[]>([]);
+  const [hospitals, setHospitals] = useState<BookingHospital[]>([]);
+  const [mitras, setMitras] = useState<BookingMitra[]>([]);
+  const [packages, setPackages] = useState<BookingPackage[]>([]);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<BookingFormData>({
     patientName: "",
     patientAge: "",
     hospitalId: "",
@@ -94,7 +111,7 @@ export default function BookingPage() {
         durationHours: duration
       }));
     } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
+      setFormData(prev => ({ ...prev, [name]: value } as BookingFormData));
     }
   };
 
@@ -128,7 +145,7 @@ export default function BookingPage() {
         if (!uploadError && uploadData) {
           paymentProofUrl = uploadData.path;
         } else {
-          console.warn("Upload bukti bayar gagal, melanjutkan submit pesanan:", uploadError);
+          throw new Error("Gagal mengunggah bukti pembayaran. Periksa koneksi lalu coba lagi.");
         }
       }
 
@@ -155,8 +172,8 @@ export default function BookingPage() {
         throw new Error(result.error);
       }
 
-    } catch (error: any) {
-      toast.error("Terjadi Kesalahan", error.message || "Gagal mengirim pesanan.");
+    } catch (error) {
+      toast.error("Terjadi Kesalahan", (error instanceof Error ? error.message : "Terjadi kesalahan.") || "Gagal mengirim pesanan.");
     } finally {
       setIsSubmitting(false);
     }
@@ -192,6 +209,7 @@ export default function BookingPage() {
                   handleChange={handleChange}
                   filteredMitras={filteredMitras}
                   packages={packages}
+                  onMitraChange={(mitraId) => setFormData(prev => ({ ...prev, mitraId }))}
                   handlePrev={handlePrev}
                   handleNext={handleNext}
                 />
@@ -199,7 +217,7 @@ export default function BookingPage() {
 
               {step === 3 && (
                 <PaymentConfirmationStep 
-                  formData={formData as any}
+                  formData={formData}
                   hospitals={hospitals}
                   mitras={mitras}
                   packages={packages}
@@ -226,3 +244,4 @@ export default function BookingPage() {
     </>
   );
 }
+

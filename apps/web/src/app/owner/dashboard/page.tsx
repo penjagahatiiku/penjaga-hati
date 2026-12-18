@@ -1,4 +1,6 @@
-import { createAdminClient } from "@/utils/supabase/admin";
+﻿import { createAdminClient } from "@/utils/supabase/admin";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/utils/auth/admin";
 import Link from "next/link";
 import { 
   TrendingUp, 
@@ -18,6 +20,9 @@ import DashboardChartsClient from "./DashboardChartsClient";
 export const revalidate = 0; // Disable caching to fetch real-time dashboard data
 
 export default async function OwnerDashboardPage() {
+  const auth = await requireOwner();
+  if ("error" in auth) redirect(auth.error === "Unauthorized" ? "/user/dashboard" : "/auth/login");
+
   const adminClient = createAdminClient();
 
   // 1. Fetch System Settings (Commission Percentage)
@@ -258,7 +263,7 @@ export default async function OwnerDashboardPage() {
               <span className="text-[10px] text-slate-500 font-medium truncate">{item.sub}</span>
               {item.link && (
                 <Link href={item.link} className="text-[10px] font-bold text-brand-evergreen hover:underline flex items-center gap-0.5">
-                  Detail →
+                  Detail â†’
                 </Link>
               )}
             </div>
@@ -346,7 +351,7 @@ export default async function OwnerDashboardPage() {
               <p className="text-slate-500 text-xs mt-0.5">Transaksi masuk terbaru dari pelanggan.</p>
             </div>
             <Link href="/owner/keuangan" className="text-xs font-bold text-brand-evergreen hover:underline">
-              Semua →
+              Semua â†’
             </Link>
           </div>
 
@@ -366,7 +371,7 @@ export default async function OwnerDashboardPage() {
                     </div>
                     <div className="flex flex-col min-w-0">
                       <span className="font-bold text-xs text-brand-navy truncate">
-                        {(p.users as any)?.full_name || 'Pelanggan'}
+                        {(p.users as { full_name?: string } | null)?.full_name || 'Pelanggan'}
                       </span>
                       <span className="text-[10px] text-slate-400 font-medium">
                         {new Date(p.created_at).toLocaleDateString("id-ID", { day: 'numeric', month: 'short' })}
@@ -397,3 +402,4 @@ export default async function OwnerDashboardPage() {
     </div>
   );
 }
+

@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { BarChart2, Download, Filter, FileText, Loader2 } from "lucide-react";
+import { BarChart2, Download, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { getLaporanStatsAction } from "./actions";
 import {
@@ -14,6 +14,12 @@ import {
   ResponsiveContainer
 } from "recharts";
 
+type ChartPoint = {
+  date: string;
+  pesanan: number;
+  pendapatan: number;
+};
+
 export default function AdminLaporanPage() {
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState<'7days' | 'this_month' | 'last_month'>('last_month');
@@ -23,7 +29,7 @@ export default function AdminLaporanPage() {
     completedOrders: 0,
     cancelledOrders: 0,
   });
-  const [chartData, setChartData] = useState<any[]>([]);
+  const [chartData, setChartData] = useState<ChartPoint[]>([]);
 
   useEffect(() => {
     const fetchReport = async () => {
@@ -41,6 +47,24 @@ export default function AdminLaporanPage() {
 
   const handleExportPDF = () => {
     window.print();
+  };
+
+  const handleExportCSV = () => {
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [
+      ["Tanggal", "Jumlah Pesanan", "Pendapatan (Rp)"],
+      ...chartData.map((d) => [d.date, d.pesanan, d.pendapatan]),
+      ["TOTAL", stats.totalOrders, stats.totalRevenue],
+      ["Selesai", stats.completedOrders, ""],
+      ["Dibatalkan", stats.cancelledOrders, ""],
+    ];
+    const csv = "ï»¿" + rows.map((r) => r.map(esc).join(";")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `laporan-${period}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const getPeriodLabel = () => {
@@ -62,18 +86,25 @@ export default function AdminLaporanPage() {
           <select
             className="rounded py-2 px-3 bg-white border border-slate-300 text-brand-navy font-medium text-sm hover:bg-slate-50 transition-colors shadow-sm outline-none cursor-pointer focus:border-brand-navy focus:ring-1 focus:ring-brand-navy"
             value={period}
-            onChange={(e) => setPeriod(e.target.value as any)}
+            onChange={(e) => setPeriod(e.target.value as '7days' | 'this_month' | 'last_month')}
           >
             <option value="7days">7 Hari Terakhir</option>
             <option value="this_month">Bulan Ini</option>
             <option value="last_month">Bulan Lalu</option>
           </select>
           <button
+            onClick={handleExportCSV}
+            className="flex items-center gap-2 rounded py-2 px-4 bg-white border border-slate-300 text-brand-navy font-medium text-sm hover:bg-slate-50 transition-colors shadow-sm cursor-pointer"
+          >
+            <Download size={16} />
+            <span>Export CSV</span>
+          </button>
+          <button
             onClick={handleExportPDF}
             className="flex items-center gap-2 rounded py-2 px-4 bg-brand-navy text-white font-medium text-sm hover:bg-blue-900 transition-colors shadow-sm cursor-pointer"
           >
             <Download size={16} />
-            <span>Export PDF</span>
+            <span>Cetak Laporan</span>
           </button>
         </div>
       </div>
@@ -149,7 +180,7 @@ export default function AdminLaporanPage() {
                 <Tooltip
                   cursor={{ fill: '#f8fafc' }}
                   contentStyle={{ borderRadius: '4px', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgb(0 0 0 / 0.05)' }}
-                  formatter={(value: any, name: any) => {
+                  formatter={(value, name) => {
                     if (name === 'Pendapatan') return [`Rp ${Number(value).toLocaleString('id-ID')}`, name];
                     return [value, name];
                   }}
@@ -165,3 +196,5 @@ export default function AdminLaporanPage() {
     </div>
   );
 }
+
+

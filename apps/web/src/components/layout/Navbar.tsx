@@ -4,10 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
 import { createClient } from "@/utils/supabase/client";
+import type { User } from "@supabase/supabase-js";
+import { useRouter } from "next/navigation";
 import { LogOut, ChevronDown, LayoutDashboard, Menu, X, Settings } from "lucide-react";
 
 export default function Navbar() {
-  const [user, setUser] = useState<any>(null);
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -95,7 +98,7 @@ export default function Navbar() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    window.location.href = '/';
+    router.push('/'); router.refresh();
   };
 
   const userInitials = userName ? userName.charAt(0).toUpperCase() : 'U';
@@ -157,7 +160,7 @@ export default function Navbar() {
                 >
                   {avatarUrl ? (
                     <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0 border border-gray-100">
-                      <img src={avatarUrl} alt={userName} className="w-full h-full object-cover rounded-full" />
+                      <Image src={avatarUrl} alt={userName} fill sizes="40px" className="object-cover rounded-full" />
                     </div>
                   ) : (
                     <div className="flex items-center justify-center w-8 h-8 rounded-full bg-brand-evergreen text-white font-bold text-sm shrink-0">
@@ -262,7 +265,7 @@ export default function Navbar() {
                 <div className="px-3 flex items-center gap-3 mb-3">
                   {avatarUrl ? (
                     <div className="relative w-10 h-10 rounded-full overflow-hidden shrink-0 border border-gray-100">
-                      <img src={avatarUrl} alt={userName} className="w-full h-full object-cover rounded-full" />
+                      <Image src={avatarUrl} alt={userName} fill sizes="40px" className="object-cover rounded-full" />
                     </div>
                   ) : (
                     <div className="flex items-center justify-center w-10 h-10 rounded-full bg-brand-evergreen text-white font-bold text-lg shrink-0">
@@ -305,3 +308,7 @@ export default function Navbar() {
     </nav>
   );
 }
+
+
+
+

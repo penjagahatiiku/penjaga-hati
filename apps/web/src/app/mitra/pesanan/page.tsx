@@ -1,18 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ClipboardList, Search, Filter, Clock, MapPin, UserCircle, Check, X, Loader2 } from "lucide-react";
+import { ClipboardList, Search, Clock, MapPin, UserCircle, Check, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 import { getMitraOrdersAction, acceptOrderAction, rejectOrderAction } from "./actions";
 import { toast } from "@/utils/toast";
 import { motion, AnimatePresence } from "framer-motion";
 
+type MitraTab = 'baru' | 'mendatang' | 'batal' | 'selesai';
+
+type MitraOrder = {
+  id: string;
+  patient_name: string | null;
+  patient_age: number | null;
+  patient_condition: string | null;
+  status: string;
+  created_at: string;
+  hospitals: { id: string; name: string; address: string | null }[] | null;
+  service_packages: { id: string; name: string; duration_hours: number | null; base_price: number | null }[] | null;
+};
+
 export default function MitraPesananPage() {
   const [loading, setLoading] = useState(true);
-  const [mitra, setMitra] = useState<any>(null);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<'baru' | 'mendatang' | 'batal' | 'selesai'>('baru');
+  const [mitra, setMitra] = useState<{ id: string } | null>(null);
+  const [orders, setOrders] = useState<MitraOrder[]>([]);
+  const [activeTab, setActiveTab] = useState<MitraTab>('baru');
   const [searchQuery, setSearchQuery] = useState('');
   const [processingId, setProcessingId] = useState<string | null>(null);
 
@@ -32,7 +45,7 @@ export default function MitraPesananPage() {
       if (res.success) {
         setOrders(res.data);
       }
-    } catch (err: any) {
+    } catch {
       toast.error("Gagal memuat pesanan.");
     } finally {
       setLoading(false);
@@ -40,20 +53,21 @@ export default function MitraPesananPage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
     fetchOrders();
   }, []);
 
   const handleAccept = async (orderId: string) => {
     setProcessingId(orderId);
     try {
-      const res = await acceptOrderAction(orderId, mitra.id);
+      const res = await acceptOrderAction(orderId, mitra!.id);
       if (res.success) {
         toast.success("Pesanan berhasil diterima!");
         fetchOrders();
       } else {
-        toast.error(res.error);
+        toast.error(res.error ?? "Terjadi kesalahan.");
       }
-    } catch (err) {
+    } catch {
       toast.error("Gagal menerima pesanan");
     } finally {
       setProcessingId(null);
@@ -66,14 +80,14 @@ export default function MitraPesananPage() {
 
     setProcessingId(orderId);
     try {
-      const res = await rejectOrderAction(orderId, mitra.id, reason);
+      const res = await rejectOrderAction(orderId, mitra!.id, reason);
       if (res.success) {
         toast.success("Pesanan berhasil ditolak.");
         fetchOrders();
       } else {
-        toast.error(res.error);
+        toast.error(res.error ?? "Terjadi kesalahan.");
       }
-    } catch (err) {
+    } catch {
       toast.error("Gagal menolak pesanan");
     } finally {
       setProcessingId(null);
@@ -149,7 +163,7 @@ export default function MitraPesananPage() {
         ].map(tab => (
           <button 
             key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
+            onClick={() => setActiveTab(tab.id as MitraTab)}
             className={`flex items-center gap-2 py-3 px-6 font-bold text-sm whitespace-nowrap transition-all border-b-2 ${
               activeTab === tab.id 
                 ? 'border-brand-evergreen text-brand-evergreen' 
@@ -214,14 +228,14 @@ export default function MitraPesananPage() {
                          <div className="flex items-center gap-3 text-gray-600 text-sm bg-gray-50 p-3 rounded-xl border border-gray-100">
                             <Clock size={18} className="text-brand-evergreen shrink-0" />
                             <div className="flex flex-col">
-                               <span className="font-bold text-brand-navy">Layanan: {order.service_packages?.name}</span>
-                               <span className="text-xs text-gray-500">Durasi: {order.service_packages?.duration_hours} Jam</span>
+                               <span className="font-bold text-brand-navy">Layanan: {order.service_packages?.[0]?.name}</span>
+                               <span className="text-xs text-gray-500">Durasi: {order.service_packages?.[0]?.duration_hours} Jam</span>
                             </div>
                          </div>
                          <div className="flex items-center gap-3 text-gray-600 text-sm bg-gray-50 p-3 rounded-xl border border-gray-100">
                             <MapPin size={18} className="text-brand-alpine shrink-0" />
                             <div className="flex flex-col">
-                               <span className="font-bold text-brand-navy truncate max-w-[200px]">{order.hospitals?.name || '-'}</span>
+                               <span className="font-bold text-brand-navy truncate max-w-[200px]">{order.hospitals?.[0]?.name || '-'}</span>
                                <span className="text-xs text-gray-500 truncate max-w-[200px]">{order.patient_condition || 'Rawat Umum'}</span>
                             </div>
                          </div>
@@ -234,7 +248,7 @@ export default function MitraPesananPage() {
                      <div className="flex flex-col items-center text-center gap-1 mb-2">
                         <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">Estimasi Pendapatan</span>
                         <span className="text-xl font-black text-brand-evergreen">
-                          {formatPrice(order.service_packages?.base_price || 0)}
+                          {formatPrice(order.service_packages?.[0]?.base_price || 0)}
                         </span>
                      </div>
                      
@@ -270,3 +284,16 @@ export default function MitraPesananPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+

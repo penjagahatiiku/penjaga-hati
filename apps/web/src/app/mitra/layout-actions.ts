@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -26,7 +26,7 @@ export async function getMitraLayoutAuthAction() {
 
     const { data: mitraData } = await adminClient
       .from('mitras')
-      .select('id, is_verified')
+      .select('id, is_verified, is_available')
       .eq('user_id', user.id)
       .single()
 
@@ -47,12 +47,15 @@ export async function getMitraLayoutAuthAction() {
         id: mitraData.id,
         full_name: profile.full_name || 'Mitra',
         is_verified: mitraData.is_verified,
+        is_available: Boolean(mitraData.is_available),
         avatar_url: profile.avatar_url || null,
       },
       pendingCount: count || 0
     }
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Error server' }
+  } catch (err) {
+    return { success: false, error: (err instanceof Error ? err.message : 'Error server') }
   }
 }
+
+
 

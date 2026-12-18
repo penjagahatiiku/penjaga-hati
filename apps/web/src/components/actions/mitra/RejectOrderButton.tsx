@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { Loader2, X } from "lucide-react";
@@ -36,8 +36,8 @@ export default function RejectOrderButton({
       } else {
         toast.error("Gagal Menolak Pesanan", res.error || "Terjadi kesalahan.");
       }
-    } catch (err: any) {
-      toast.error("Error Sistem", err.message || "Gagal menghubungi server.");
+    } catch (err) {
+      toast.error("Error Sistem", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
     } finally {
       setIsPending(false);
     }
@@ -58,3 +58,4 @@ export default function RejectOrderButton({
     </button>
   );
 }
+

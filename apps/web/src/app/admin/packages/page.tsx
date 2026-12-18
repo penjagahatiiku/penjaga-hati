@@ -1,20 +1,22 @@
-"use client";
+﻿"use client";
 
 import { Plus, Edit, Trash2, Package, Loader2, X, CheckCircle2, Clock, Award } from "lucide-react";
 import { useState, useEffect } from "react";
-import { createClient } from "@/utils/supabase/client";
 import { addPackageAction, updatePackageAction, deletePackageAction, getPackagesAction } from "./actions";
 import { toast } from "@/utils/toast";
 
+const formatDuration = (hours: number) => `${hours || 0} Jam`;
+
 const TIER_CONFIG: Record<string, { label: string; badge: string; color: string; bg: string; border: string; icon: string }> = {
-  bronze: { label: "Bronze", badge: "BRONZE", color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", icon: "🥉" },
-  silver: { label: "Silver", badge: "SILVER", color: "text-gray-600", bg: "bg-gray-100", border: "border-gray-300", icon: "🥈" },
-  gold: { label: "Gold", badge: "GOLD", color: "text-yellow-600", bg: "bg-yellow-50", border: "border-yellow-300", icon: "🥇" },
+  bronze: { label: "Bronze", badge: "BRONZE", color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", icon: "ðŸ¥‰" },
+  silver: { label: "Silver", badge: "SILVER", color: "text-gray-600", bg: "bg-gray-100", border: "border-gray-300", icon: "ðŸ¥ˆ" },
+  gold: { label: "Gold", badge: "GOLD", color: "text-yellow-600", bg: "bg-yellow-50", border: "border-yellow-300", icon: "ðŸ¥‡" },
 };
 
+type PackageRow = { id?: string; price_per_hour?: number | null; name?: string | null; tier?: string | null; base_price?: number | null; price_per_unit?: number | null; duration_hours?: number | null; description?: string | null; [key: string]: unknown };
+
 export default function AdminPackagesPage() {
-  const supabase = createClient();
-  const [packages, setPackages] = useState<any[]>([]);
+  const [packages, setPackages] = useState<PackageRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -36,12 +38,13 @@ export default function AdminPackagesPage() {
     if (result.success && result.data) {
       setPackages(result.data);
     } else if (!result.success) {
-      toast.error(result.error);
+      toast.error(result.error ?? "Terjadi kesalahan.");
     }
     setLoading(false);
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
     fetchPackages();
   }, []);
 
@@ -66,23 +69,23 @@ export default function AdminPackagesPage() {
     setIsModalOpen(true);
   };
 
-  const handleAddFromTemplate = (template: any) => {
+  const handleAddFromTemplate = (template: PackageRow) => {
     setEditingId(null);
     setFormData({
-      name: template.name,
-      description: template.description,
-      duration_hours: template.duration_hours,
-      price_per_hour: template.price_per_hour,
-      base_price: template.base_price,
+      name: template.name ?? "",
+      description: template.description ?? "",
+      duration_hours: template.duration_hours ?? 1,
+      price_per_hour: template.price_per_hour ?? 0,
+      base_price: template.base_price ?? 0,
       tier: template.tier || "bronze",
     });
     setIsModalOpen(true);
   };
 
-  const handleOpenEdit = (pkg: any) => {
-    setEditingId(pkg.id);
+  const handleOpenEdit = (pkg: PackageRow) => {
+    setEditingId(pkg.id ?? null);
     setFormData({
-      name: pkg.name,
+      name: pkg.name ?? "",
       description: pkg.description || "",
       duration_hours: pkg.duration_hours || 1,
       price_per_hour: pkg.price_per_hour || 0,
@@ -100,7 +103,7 @@ export default function AdminPackagesPage() {
       toast.success("Paket layanan berhasil dihapus");
       fetchPackages();
     } else {
-      toast.error(result.error);
+      toast.error(result.error ?? "Terjadi kesalahan.");
     }
   };
 
@@ -129,7 +132,7 @@ export default function AdminPackagesPage() {
       setIsModalOpen(false);
       fetchPackages();
     } else {
-      toast.error(result.error);
+      toast.error(result.error ?? "Terjadi kesalahan.");
     }
 
     setIsSubmitting(false);
@@ -200,7 +203,7 @@ export default function AdminPackagesPage() {
                     </span>
                     <div className="flex items-center gap-2 text-sm text-gray-500">
                       <Clock size={14} />
-                      <span className="font-medium">{pkg.duration_hours} {pkg.duration_hours > 1 && pkg.duration_hours < 7 ? "Hari" : pkg.duration_hours >= 7 ? "Minggu" : "Jam"}</span>
+                      <span className="font-medium">{formatDuration(pkg.duration_hours ?? 0)}</span>
                     </div>
                   </div>
 
@@ -218,8 +221,8 @@ export default function AdminPackagesPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pb-8">
-            {packages.map((pkg, idx) => {
-              const tierStyle = getTierStyle(pkg.tier);
+            {packages.map((pkg) => {
+              const tierStyle = getTierStyle(pkg.tier ?? "bronze");
               return (
                 <div
                   key={pkg.id}
@@ -234,7 +237,7 @@ export default function AdminPackagesPage() {
                     <div className="w-10 h-10 rounded flex items-center justify-center bg-slate-50 border border-slate-200 text-brand-navy">
                       <Package size={20} />
                     </div>
-                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                       <button
                         onClick={() => handleOpenEdit(pkg)}
                         className="p-1.5 rounded text-gray-400 hover:text-brand-navy hover:bg-slate-50 transition-colors cursor-pointer border border-transparent hover:border-slate-200"
@@ -242,7 +245,7 @@ export default function AdminPackagesPage() {
                         <Edit size={16} />
                       </button>
                       <button
-                        onClick={() => handleDelete(pkg.id)}
+                        onClick={() => handleDelete(pkg.id ?? "")}
                         className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer border border-transparent hover:border-red-200"
                       >
                         <Trash2 size={16} />
@@ -260,7 +263,7 @@ export default function AdminPackagesPage() {
                   <div className="flex items-center gap-2 py-1.5 px-3 rounded bg-slate-50 border border-slate-200 w-fit">
                     <Clock size={14} className="text-gray-500" />
                     <span className="text-xs font-medium text-gray-700">
-                      {pkg.duration_hours} {pkg.duration_hours > 1 && pkg.duration_hours < 7 ? "Hari" : pkg.duration_hours >= 7 ? "Minggu" : "Jam"}
+                      {formatDuration(pkg.duration_hours ?? 0)}
                     </span>
                   </div>
 
@@ -302,9 +305,9 @@ export default function AdminPackagesPage() {
                   required name="tier" value={formData.tier} onChange={handleChange}
                   className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm"
                 >
-                  <option value="bronze">🥉 Bronze (12-24 Jam)</option>
-                  <option value="silver">🥈 Silver (1-7 Hari)</option>
-                  <option value="gold">🥇 Gold (1-4 Minggu)</option>
+                  <option value="bronze">ðŸ¥‰ Bronze (12-24 Jam)</option>
+                  <option value="silver">ðŸ¥ˆ Silver (1-7 Hari)</option>
+                  <option value="gold">ðŸ¥‡ Gold (1-4 Minggu)</option>
                 </select>
               </div>
 
@@ -360,3 +363,20 @@ export default function AdminPackagesPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

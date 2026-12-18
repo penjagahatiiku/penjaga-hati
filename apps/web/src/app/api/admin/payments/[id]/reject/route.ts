@@ -19,7 +19,8 @@ export async function POST(
     body.refundUser === true
   );
   if (!result.success) {
-    return NextResponse.json(result, { status: 400 });
+    const status = result.error === 'Unauthorized' ? 403 : result.error === 'Silakan login kembali.' ? 401 : 400;
+    return NextResponse.json(result, { status });
   }
   return NextResponse.json(result);
 }

@@ -20,22 +20,43 @@ import {
 } from "lucide-react";
 import AdminOrderActionButtons from "./AdminOrderActionButtons";
 
+export type AdminOrderPayment = { id?: string; status?: string | null; amount?: number | null; proof_of_transfer_url?: string | null; method?: string | null; created_at?: string | null };
+export type AdminOrderRow = {
+  id: string;
+  status: string;
+  mitra_id?: string | null;
+  patient_name?: string | null;
+  patient_age?: number | null;
+  patient_condition?: string | null;
+  created_at?: string | null;
+  total_amount?: number | null;
+  users?: { full_name?: string | null; email?: string | null; phone?: string | null } | null;
+  mitras?: { id?: string; users?: { full_name?: string | null; phone?: string | null } | null } | null;
+  hospitals?: { name?: string | null; address?: string | null } | null;
+  service_packages?: { name?: string | null; base_price?: number | null } | null;
+  payments?: AdminOrderPayment | AdminOrderPayment[] | null;
+};
+export type DispatchMitra = { id: string; dispatch?: { availableToday?: boolean | null; startTime?: string | null; endTime?: string | null; activeLoad?: number } | null; [key: string]: unknown };
+
 interface AdminOrdersTableProps {
-  initialOrders: any[];
-  availableMitras: any[];
+  initialOrders: AdminOrderRow[];
+  availableMitras: DispatchMitra[];
+  slaMinutes?: number;
 }
 
 export default function AdminOrdersTable({
   initialOrders,
   availableMitras,
+  slaMinutes = 30,
 }: AdminOrdersTableProps) {
   const [orders, setOrders] = useState(initialOrders);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<AdminOrderRow | null>(null);
+  const [nowMs] = useState(() => Date.now());
 
   // Status badge utility
-  const getStatusBadge = (status: string, paymentsData?: any) => {
+  const getStatusBadge = (status: string, paymentsData?: AdminOrderPayment | AdminOrderPayment[] | null) => {
     const payment = paymentsData ? (Array.isArray(paymentsData) ? paymentsData[0] : paymentsData) : null;
     const hasUploadedProof = payment && payment.proof_of_transfer_url && payment.status === 'pending';
 
@@ -97,7 +118,7 @@ export default function AdminOrdersTable({
   };
 
   // Payment status badge utility
-  const getPaymentBadge = (paymentsData: any) => {
+  const getPaymentBadge = (paymentsData: AdminOrderPayment | AdminOrderPayment[] | null | undefined) => {
     if (!paymentsData) {
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-medium bg-gray-100 text-gray-500 border border-gray-200">
@@ -153,8 +174,39 @@ export default function AdminOrdersTable({
     }).format(val);
   };
 
-  // Stats calculation
-  const stats = initialOrders.reduce(
+  // SLA: waktu tunggu mitra sejak pesanan dibuat (menit).
+  const slaInfo = (order: AdminOrderRow) => {
+    if (!order.created_at) return null;
+    const ageMin = (nowMs - new Date(order.created_at).getTime()) / 60000;
+    if (ageMin < 0) return null;
+    const remain = Math.round(slaMinutes - ageMin);
+    return { ageMin: Math.round(ageMin), remain, overdue: remain < 0 };
+  };
+  const slaBadge = (order: AdminOrderRow) => {
+    if (order.status !== "waiting_mitra") return null;
+    const s = slaInfo(order);
+    if (!s) return null;
+    return s.overdue ? (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-semibold bg-red-600 text-white" title={`SLA ${slaMinutes} menit terlewati ${Math.abs(s.remain)} mnt`}>
+        <Clock size={12} /> Lewat SLA {Math.abs(s.remain)} mnt
+      </span>
+    ) : (
+      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[11px] font-medium ${s.remain <= Math.max(5, Math.floor(slaMinutes / 3)) ? "bg-orange-100 text-orange-800 border border-orange-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`} title={`Batas penerimaan mitra: ${slaMinutes} menit sejak pesanan dibuat`}>
+        <Clock size={12} /> Sisa SLA {s.remain} mnt
+      </span>
+    );
+  };
+
+  // Urutan dispatch: tersedia hari ini dulu, lalu beban aktif terendah.
+  const sortedMitras = [...availableMitras].sort((a, b) => {
+    const av = (m: DispatchMitra) => (m.dispatch?.availableToday === true ? 0 : m.dispatch?.availableToday === false ? 2 : 1);
+    const d = av(a) - av(b);
+    if (d !== 0) return d;
+    return (a.dispatch?.activeLoad ?? 0) - (b.dispatch?.activeLoad ?? 0);
+  });
+
+  // Stats calculation (dari state agar ikut berubah saat status diperbarui)
+  const stats = orders.reduce(
     (acc, o) => {
       if (["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(o.status)) acc.active += 1;
       else if (o.status === "completed") acc.completed += 1;
@@ -324,6 +376,7 @@ export default function AdminOrdersTable({
                       <td className="px-4 py-3">
                         <div className="flex flex-col gap-1.5 items-start">
                           {getStatusBadge(order.status, order.payments)}
+                          {slaBadge(order)}
                           {getPaymentBadge(order.payments)}
                         </div>
                       </td>
@@ -350,8 +403,18 @@ export default function AdminOrdersTable({
                           <AdminOrderActionButtons
                             orderId={order.id}
                             status={order.status}
-                            currentMitraId={order.mitra_id}
-                            availableMitras={availableMitras}
+                            currentMitraId={order.mitra_id ?? null}
+                            availableMitras={sortedMitras}
+                            onAssigned={(mitraId) => {
+                              const assigned = availableMitras.find((m) => m.id === mitraId);
+                              setOrders((prev) =>
+                                prev.map((o) =>
+                                  o.id === order.id
+                                    ? { ...o, mitra_id: mitraId, mitras: { id: mitraId, users: assigned?.users ?? null } }
+                                    : o
+                                )
+                              );
+                            }}
                             onStatusUpdate={(newStatus) => {
                               setOrders((prev) =>
                                 prev.map((o) => (o.id === order.id ? { ...o, status: newStatus } : o))
@@ -509,7 +572,7 @@ export default function AdminOrdersTable({
                         <div className="flex gap-4">
                           <span className="text-slate-400">Tanggal:</span>
                           <span className="text-slate-600">
-                            {new Date(payment.created_at).toLocaleDateString("id-ID", {
+                            {new Date(payment.created_at ?? "").toLocaleDateString("id-ID", {
                               day: "numeric",
                               month: "long",
                               year: "numeric",
@@ -548,7 +611,7 @@ export default function AdminOrdersTable({
             <div className="p-5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-gray-500">
-                  Dibuat pada: {new Date(selectedOrder.created_at).toLocaleString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' })}
+                  Dibuat pada: {new Date(selectedOrder.created_at ?? "").toLocaleString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' })}
                 </span>
                 <span className="text-slate-300">|</span>
                 <Link
@@ -571,3 +634,6 @@ export default function AdminOrdersTable({
     </div>
   );
 }
+
+
+

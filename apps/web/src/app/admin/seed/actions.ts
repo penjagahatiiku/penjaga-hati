@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createAdminClient } from '@/utils/supabase/admin'
 import { requireAdmin } from '@/utils/auth/admin'
@@ -63,7 +63,7 @@ export async function applySeedData() {
     if (customerError) {
       console.error('Customer error:', customerError);
     } else {
-      console.log('✓ Inserted 5 customers');
+      console.log('âœ“ Inserted 5 customers');
     }
 
     // 2. Insert mitra users
@@ -83,13 +83,13 @@ export async function applySeedData() {
     if (mitraUserError) {
       console.error('Mitra user error:', mitraUserError);
     } else {
-      console.log('✓ Inserted 5 mitra users');
+      console.log('âœ“ Inserted 5 mitra users');
     }
 
     // 3. Insert mitra profiles
     console.log('Inserting mitra profiles...');
     const { error: mitraProfileError } = await adminClient.from('mitras').upsert(
-      testMitra.map((m, idx) => ({
+      testMitra.map((m) => ({
         user_id: m.id,
         is_verified: true,
         bio: m.bio,
@@ -103,12 +103,12 @@ export async function applySeedData() {
     if (mitraProfileError) {
       console.error('Mitra profile error:', mitraProfileError);
     } else {
-      console.log('✓ Inserted 5 mitra profiles');
+      console.log('âœ“ Inserted 5 mitra profiles');
     }
 
     // 4. Insert hospitals
     console.log('Inserting hospitals...');
-    const { data: hospitalData, error: hospitalError } = await adminClient.from('hospitals').upsert(
+    const { error: hospitalError } = await adminClient.from('hospitals').upsert(
       hospitals.map(h => ({
         name: h.name,
         city: h.city,
@@ -121,7 +121,7 @@ export async function applySeedData() {
     if (hospitalError) {
       console.error('Hospital error:', hospitalError);
     } else {
-      console.log('✓ Inserted/verified 5 hospitals');
+      console.log('âœ“ Inserted/verified 5 hospitals');
     }
 
     // 5. Get packages for orders
@@ -162,7 +162,7 @@ export async function applySeedData() {
     if (orderError) {
       console.error('Order error:', orderError);
     } else {
-      console.log('✓ Inserted 5 orders');
+      console.log('âœ“ Inserted 5 orders');
     }
 
     // 8. Create payments for each order
@@ -180,7 +180,7 @@ export async function applySeedData() {
       if (paymentError) {
         console.error('Payment error:', paymentError);
       } else {
-        console.log('✓ Inserted 5 payments');
+        console.log('âœ“ Inserted 5 payments');
       }
     }
 
@@ -191,14 +191,17 @@ export async function applySeedData() {
     console.log('=== Test Data Applied Successfully ===');
     return {
       success: true,
-      message: '✓ Test data successfully applied: 5 customers, 5 mitra, 5 orders, 5 payments'
+      message: 'âœ“ Test data successfully applied: 5 customers, 5 mitra, 5 orders, 5 payments'
     };
-  } catch (error: any) {
+  } catch (error) {
     console.error('=== Error Applying Test Data ===', error);
     return {
       success: false,
-      error: error.message || 'Failed to apply test data'
+      error: (error instanceof Error ? error.message : "Terjadi kesalahan.") || 'Failed to apply test data'
     };
   }
 }
+
+
+
 

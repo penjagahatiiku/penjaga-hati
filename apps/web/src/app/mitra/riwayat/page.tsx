@@ -1,17 +1,30 @@
-"use client";
+﻿"use client";
 
-import { Search, Filter, CalendarCheck, MapPin, Star, UserCircle, Loader2 } from "lucide-react";
+import { Search, CalendarCheck, MapPin, Star, UserCircle, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { toast } from "@/utils/toast";
-import Link from "next/link";
+
 import { getMitraHistoryAction } from "./actions";
+
+type HistoryReview = { rating: number; comment: string | null; reviewer_role: string };
+
+type HistoryOrder = {
+  id: string;
+  patient_name: string;
+  patient_age: number | null;
+  created_at: string | null;
+  status: string | null;
+  hospitals: { name: string }[] | null;
+  service_packages: { name: string }[] | null;
+  reviews: HistoryReview | HistoryReview[] | null;
+};
 
 export default function MitraRiwayatPage() {
   const [loading, setLoading] = useState(true);
-  const [historyData, setHistoryData] = useState<any[]>([]);
+  const [historyData, setHistoryData] = useState<HistoryOrder[]>([]);
   const [stats, setStats] = useState({
     totalCompleted: 0,
-    averageRating: 5.0
+    averageRating: null as number | null
   });
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -28,9 +41,9 @@ export default function MitraRiwayatPage() {
 
       // Calculate stats
       const totalCompleted = orders.length;
-      let averageRating = 5.0;
+      let averageRating: number | null = null;
       if (reviews.length > 0) {
-        const sum = reviews.reduce((acc: number, r: any) => acc + r.rating, 0);
+        const sum = reviews.reduce((acc: number, r) => acc + r.rating, 0);
         averageRating = Number((sum / reviews.length).toFixed(1));
       }
 
@@ -39,16 +52,17 @@ export default function MitraRiwayatPage() {
         averageRating
       });
 
-      setHistoryData(orders);
-    } catch (err: any) {
+      setHistoryData(orders as HistoryOrder[]);
+    } catch (err) {
       console.error("Error fetching history data:", err);
-      toast.error("Gagal memuat riwayat pendampingan: " + err.message);
+      toast.error("Gagal memuat riwayat pendampingan: " + (err instanceof Error ? err.message : "tidak diketahui"));
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
     fetchHistory();
   }, []);
 
@@ -117,7 +131,7 @@ export default function MitraRiwayatPage() {
          ) : (
            <div className="divide-y divide-gray-100">
               {filteredHistory.map((item) => {
-                 const review = Array.isArray(item.reviews) ? item.reviews[0] : item.reviews;
+                 const review = (Array.isArray(item.reviews) ? item.reviews : item.reviews ? [item.reviews] : []).find((r) => r.reviewer_role !== "mitra");
                  return (
                    <div key={item.id} className="p-6 flex flex-col lg:flex-row gap-6 hover:bg-gray-50/50 transition-colors">
                       {/* Info Panel */}
@@ -128,7 +142,7 @@ export default function MitraRiwayatPage() {
                                Selesai
                             </span>
                             <span className="text-xs font-bold text-gray-400 ml-auto">
-                              {new Date(item.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                              {new Date(item.created_at ?? "").toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                             </span>
                          </div>
                          <div className="flex items-center gap-2 mt-1">
@@ -140,11 +154,11 @@ export default function MitraRiwayatPage() {
                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-10">
                             <div className="flex items-center gap-1.5 text-gray-500 text-[13px]">
                                <MapPin size={14} className="text-gray-400" />
-                               {item.hospitals?.name || "Rawat Rumah"}
+                               {item.hospitals?.[0]?.name || "Rawat Rumah"}
                             </div>
                             <div className="w-1.5 h-1.5 rounded-full bg-gray-300 hidden md:block" />
                             <div className="flex items-center gap-1.5 text-gray-500 text-[13px] font-medium">
-                               {item.service_packages?.name || "Paket Kustom"}
+                               {item.service_packages?.[0]?.name || "Paket Kustom"}
                             </div>
                          </div>
                       </div>
@@ -162,7 +176,7 @@ export default function MitraRiwayatPage() {
                                 ))}
                              </div>
                              <p className="text-gray-600 text-[13px] italic relative z-10 leading-relaxed">
-                                "{review.comment || 'Tanpa komentar.'}"
+                                &quot;{review.comment || 'Tanpa komentar.'}&quot;
                              </p>
                            </>
                          ) : (
@@ -180,3 +194,16 @@ export default function MitraRiwayatPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+

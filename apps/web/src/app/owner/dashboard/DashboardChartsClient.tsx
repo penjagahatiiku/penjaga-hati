@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { TrendingUp, Calendar, BarChart2 } from "lucide-react";
@@ -94,7 +94,7 @@ export default function DashboardChartsClient({
             <button
               key={tab.id}
               onClick={() => {
-                setActiveTab(tab.id as any);
+                setActiveTab(tab.id as typeof activeTab);
                 setHoveredPoint(null);
               }}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 ${
@@ -264,3 +264,4 @@ export default function DashboardChartsClient({
     </div>
   );
 }
+

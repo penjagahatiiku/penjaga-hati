@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -59,9 +59,9 @@ export async function approveMitra(mitraId: string, ownerId: string) {
     revalidatePath('/owner/mitra')
     revalidatePath('/owner/dashboard')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error approving mitra:", err)
-    return { success: false, error: err.message || "Gagal menyetujui mitra." }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menyetujui mitra." }
   }
 }
 
@@ -70,6 +70,7 @@ export async function suspendUser(userId: string, ownerId: string, resourceType:
     const auth = await requireOwner()
     if ('error' in auth) return { success: false, error: auth.error }
     ownerId = auth.ownerId
+    if (userId === ownerId) return { success: false, error: 'Tidak dapat menonaktifkan akun sendiri.' }
 
     const adminClient = createAdminClient()
     const { error } = await adminClient
@@ -97,9 +98,9 @@ export async function suspendUser(userId: string, ownerId: string, resourceType:
     revalidatePath('/owner/pengguna')
     revalidatePath('/owner/dashboard')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error suspending user:", err)
-    return { success: false, error: err.message || "Gagal menonaktifkan pengguna." }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menonaktifkan pengguna." }
   }
 }
 
@@ -135,9 +136,9 @@ export async function unsuspendUser(userId: string, ownerId: string, resourceTyp
     revalidatePath('/owner/pengguna')
     revalidatePath('/owner/dashboard')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error unsuspending user:", err)
-    return { success: false, error: err.message || "Gagal mengaktifkan kembali pengguna." }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengaktifkan kembali pengguna." }
   }
 }
 
@@ -159,6 +160,13 @@ export async function approveWithdrawal(withdrawalId: string, ownerId: string) {
 
     const adminClient = createAdminClient()
     const now = new Date().toISOString()
+    const { data: cur, error: curErr } = await adminClient
+      .from('mitra_withdrawals')
+      .select('status')
+      .eq('id', withdrawalId)
+      .maybeSingle()
+    if (curErr) throw curErr
+    if (!cur || cur.status !== 'pending') return { success: false, error: 'Penarikan sudah diproses.' }
     const { error } = await adminClient
       .from('mitra_withdrawals')
       .update({ 
@@ -169,15 +177,16 @@ export async function approveWithdrawal(withdrawalId: string, ownerId: string) {
         updated_at: now
       })
       .eq('id', withdrawalId)
+      .eq('status', 'pending')
 
     if (error) throw error
 
     revalidatePath('/owner/keuangan')
     revalidatePath('/owner/dashboard')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error approving withdrawal:", err)
-    return { success: false, error: err.message || "Gagal menyetujui penarikan." }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menyetujui penarikan." }
   }
 }
 
@@ -189,6 +198,13 @@ export async function rejectWithdrawal(withdrawalId: string, rejectionReason: st
 
     const adminClient = createAdminClient()
     const now = new Date().toISOString()
+    const { data: cur, error: curErr } = await adminClient
+      .from('mitra_withdrawals')
+      .select('status, mitra_id, amount')
+      .eq('id', withdrawalId)
+      .maybeSingle()
+    if (curErr) throw curErr
+    if (!cur || cur.status !== 'pending') return { success: false, error: 'Penarikan sudah diproses.' }
     const { error } = await adminClient
       .from('mitra_withdrawals')
       .update({ 
@@ -199,15 +215,23 @@ export async function rejectWithdrawal(withdrawalId: string, rejectionReason: st
         updated_at: now
       })
       .eq('id', withdrawalId)
+      .eq('status', 'pending')
 
     if (error) throw error
+    // Dana kembali ke saldo mitra (saldo dipotong saat request).
+    const { error: rpcErr } = await adminClient.rpc('reject_withdrawal_refund', { p_withdrawal_id: withdrawalId, p_mitra_id: cur.mitra_id, p_amount: cur.amount })
+    if (rpcErr) {
+      const { data: m } = await adminClient.from('mitras').select('balance').eq('id', cur.mitra_id).maybeSingle()
+      const { error: balErr } = await adminClient.from('mitras').update({ balance: Number(m?.balance ?? 0) + Number(cur.amount) }).eq('id', cur.mitra_id)
+      if (balErr) console.error('Refund fallback gagal:', balErr)
+    }
 
     revalidatePath('/owner/keuangan')
     revalidatePath('/owner/dashboard')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error rejecting withdrawal:", err)
-    return { success: false, error: err.message || "Gagal menolak penarikan." }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menolak penarikan." }
   }
 }
 
@@ -271,9 +295,9 @@ export async function ownerAssignMitra(orderId: string, mitraId: string, ownerId
     revalidatePath(`/owner/pesanan/${orderId}`)
     revalidatePath('/owner/dashboard')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Owner Assign Mitra Error:", err)
-    return { success: false, error: err.message || "Gagal menetapkan mitra." }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menetapkan mitra." }
   }
 }
 
@@ -283,21 +307,38 @@ export async function ownerUpdateOrderStatus(orderId: string, status: string, ow
     if ('error' in auth) return { success: false, error: auth.error }
     ownerId = auth.ownerId
 
+    const ALLOWED = ['cancelled', 'completed']
+    if (!ALLOWED.includes(status)) return { success: false, error: 'Status tidak diizinkan.' }
+
     const adminClient = createAdminClient()
 
     // Get old order data for audit
     const { data: oldOrder } = await adminClient
       .from('orders')
-      .select('status')
+      .select('status, mitra_id')
       .eq('id', orderId)
       .single()
 
-    const { error } = await adminClient
-      .from('orders')
-      .update({ status })
-      .eq('id', orderId)
+    if (!oldOrder) return { success: false, error: 'Pesanan tidak ditemukan.' }
+    if (status === 'completed' && oldOrder.status !== 'service_done') {
+      return { success: false, error: 'Pesanan hanya dapat diselesaikan dari status Konfirmasi Selesai.' }
+    }
 
-    if (error) throw error
+    if (status === 'completed') {
+      const { error: rpcError } = await adminClient.rpc('complete_order_transaction', { p_order_id: orderId })
+      if (rpcError) throw rpcError
+      if (oldOrder.mitra_id) {
+        const { data: m } = await adminClient.from('mitras').select('total_orders_completed').eq('id', oldOrder.mitra_id).single()
+        if (m) await adminClient.from('mitras').update({ total_orders_completed: (m.total_orders_completed || 0) + 1 }).eq('id', oldOrder.mitra_id)
+      }
+    } else {
+      const { error } = await adminClient
+        .from('orders')
+        .update({ status })
+        .eq('id', orderId)
+        .eq('status', oldOrder.status)
+      if (error) throw error
+    }
 
     // Log to activity log
     try {
@@ -331,9 +372,9 @@ export async function ownerUpdateOrderStatus(orderId: string, status: string, ow
     revalidatePath(`/owner/pesanan/${orderId}`)
     revalidatePath('/owner/dashboard')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Owner Update Order Status Error:", err)
-    return { success: false, error: err.message || "Gagal memperbarui status pesanan." }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memperbarui status pesanan." }
   }
 }
 
@@ -359,9 +400,9 @@ export async function getAdminAccountsAction() {
 
     if (error) throw error
     return { success: true, data: data || [] }
-  } catch (err: any) {
+  } catch (err) {
     console.error("getAdminAccountsAction Error:", err)
-    return { success: false, error: err.message || "Gagal mengambil data admin." }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil data admin." }
   }
 }
 
@@ -395,7 +436,7 @@ export async function updateAdminProfileAction(
     try {
       await adminClient.from('admin_activity_log').insert({
         admin_id: user.id,
-        action: 'system_setting_update',
+        action: 'update_admin_profile',
         resource_type: 'user',
         resource_id: adminId,
         new_values: formData
@@ -406,9 +447,9 @@ export async function updateAdminProfileAction(
 
     revalidatePath('/owner/admins')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("updateAdminProfileAction Error:", err)
-    return { success: false, error: err.message || "Gagal memperbarui profil admin." }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memperbarui profil admin." }
   }
 }
 
@@ -441,8 +482,9 @@ export async function getAdminPerformanceMetricsAction() {
     if (error) throw error
 
     return { success: true, data: logs || [] }
-  } catch (err: any) {
+  } catch (err) {
     console.error("getAdminPerformanceMetricsAction Error:", err)
-    return { success: false, error: err.message || "Gagal mengambil metrik kinerja." }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil metrik kinerja." }
   }
 }
+

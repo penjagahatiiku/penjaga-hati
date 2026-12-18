@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -15,7 +15,7 @@ export async function getLaporanStatsAction(period: '7days' | 'this_month' | 'la
     const adminClient = createAdminClient();
 
     // Verify admin role
-    const { data: adminUser, error: roleError } = await adminClient
+    const { data: adminUser } = await adminClient
       .from('users')
       .select('role')
       .eq('id', user.id)
@@ -45,7 +45,7 @@ export async function getLaporanStatsAction(period: '7days' | 'this_month' | 'la
 
     if (paymentsError) throw paymentsError;
 
-    // Generate date range based on period
+    // Generate date range based on period (tanggal lokal, bukan UTC)
     const chartData = [];
     const today = new Date();
     let startDate: Date;
@@ -53,8 +53,7 @@ export async function getLaporanStatsAction(period: '7days' | 'this_month' | 'la
 
     if (period === '7days') {
       daysToGenerate = 7;
-      startDate = new Date(today);
-      startDate.setDate(today.getDate() - 6);
+      startDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
     } else if (period === 'this_month') {
       startDate = new Date(today.getFullYear(), today.getMonth(), 1);
       daysToGenerate = today.getDate(); // Up to today
@@ -64,27 +63,30 @@ export async function getLaporanStatsAction(period: '7days' | 'this_month' | 'la
       daysToGenerate = lastDayOfLastMonth.getDate();
     } else {
       daysToGenerate = 7;
-      startDate = new Date(today);
-      startDate.setDate(today.getDate() - 6);
+      startDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
     }
-    
+
+    // Kunci hari dalam waktu lokal (WIB dsb), bukan UTC.
+    const dayKey = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const localDayKey = (iso: string | null) => (iso ? dayKey(new Date(iso)) : null);
+
     // Create chart data array
     for (let i = 0; i < daysToGenerate; i++) {
-      const d = new Date(startDate);
-      d.setDate(startDate.getDate() + i);
-      const dateStr = d.toISOString().split("T")[0]; // YYYY-MM-DD
-      
-      const dayOrders = orders.filter(o => o.created_at?.startsWith(dateStr));
-      const dayPayments = payments.filter(p => p.created_at?.startsWith(dateStr));
-      
+      const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+      const key = dayKey(d);
+
+      const dayOrders = orders.filter(o => localDayKey(o.created_at) === key);
+      const dayPayments = payments.filter(p => localDayKey(p.created_at) === key);
+
       const dayRevenue = dayPayments.reduce((sum, p) => sum + Number(p.amount), 0);
-      
+
       // Formatting date label based on period
       let label = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
       if (period === 'this_month' || period === 'last_month') {
          label = d.getDate().toString(); // Just numbers for monthly to save space
       }
-      
+
       chartData.push({
         date: label,
         pesanan: dayOrders.length,
@@ -93,9 +95,8 @@ export async function getLaporanStatsAction(period: '7days' | 'this_month' | 'la
     }
 
     // Filter overall stats by period as well
-    const endOfPeriod = new Date(startDate);
-    endOfPeriod.setDate(startDate.getDate() + daysToGenerate);
-    
+    const endOfPeriod = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + daysToGenerate);
+
     const isWithinPeriod = (dateStr: string) => {
        const d = new Date(dateStr);
        return d >= startDate && d < endOfPeriod;
@@ -121,8 +122,10 @@ export async function getLaporanStatsAction(period: '7days' | 'this_month' | 'la
         chartData
       }
     };
-  } catch (error: any) {
+  } catch (error) {
     console.error("Failed to fetch laporan stats:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: (error instanceof Error ? error.message : "Terjadi kesalahan.") };
   }
 }
+
+

@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import { useRef, useState } from "react";
-import { X, UploadCloud, Loader2, CheckCircle2, Camera } from "lucide-react";
+import Image from "next/image";
+import { X, UploadCloud, Loader2, CheckCircle2 } from "lucide-react";
 import { uploadWorkflowPhotoAction } from "@/app/mitra/pesanan/actions";
 import { toast } from "@/utils/toast";
 import { compressImage } from "@/utils/imageCompression";
@@ -88,8 +89,8 @@ export default function WorkflowPhotoModal({
       setFile(null);
       setPreview(null);
       setNotes("");
-    } catch (err: any) {
-      toast.error("Terjadi Kesalahan", err.message || "Gagal memproses.");
+    } catch (err) {
+      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memproses.");
     } finally {
       setIsUploading(false);
       setIsSubmitting(false);
@@ -127,7 +128,7 @@ export default function WorkflowPhotoModal({
               }`}
             >
               {preview ? (
-                <img src={preview} alt="Preview" className="w-full h-full object-cover" />
+                <Image src={preview} alt="Preview" width={640} height={360} className="w-full h-full object-cover" />
               ) : (
                 <div className="flex flex-col items-center justify-center text-center px-4">
                   <UploadCloud className="w-8 h-8 mb-2 text-gray-400" />
@@ -193,3 +194,7 @@ export default function WorkflowPhotoModal({
     </div>
   );
 }
+
+
+
+

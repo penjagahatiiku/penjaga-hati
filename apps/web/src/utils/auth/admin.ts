@@ -27,3 +27,23 @@ export async function requireAdmin(
   }
   return { userId: user.id, role }
 }
+
+/**
+ * SECURITY: verify current session is an owner.
+ * Gunakan di server action dan server page owner yang memakai service_role.
+ */
+export async function requireOwner(): Promise<{ userId: string } | { error: string }> {
+  const supabase = await createClient()
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) return { error: 'Silakan login kembali.' }
+
+  const adminClient = createAdminClient()
+  const { data: profile } = await adminClient
+    .from('users')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.role !== 'owner') return { error: 'Unauthorized' }
+  return { userId: user.id }
+}

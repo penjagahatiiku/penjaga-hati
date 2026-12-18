@@ -9,7 +9,8 @@
   "vars": {
     // NEXT_PUBLIC_* memang publik (dikirim ke browser).
     "NEXT_PUBLIC_SUPABASE_URL": "https://ycywlgkzxbfplnceqqxr.supabase.co",
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InljeXdsZ2t6eGJmcGxuY2VxcXhyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgzNDUxNzIsImV4cCI6MjA5MzkyMTE3Mn0.SFaV_CDyc-Lkb2Nz3V-ArXS5mA6G2LG8baE4WDNINr4"
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InljeXdsZ2t6eGJmcGxuY2VxcXhyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgzNDUxNzIsImV4cCI6MjA5MzkyMTE3Mn0.SFaV_CDyc-Lkb2Nz3V-ArXS5mA6G2LG8baE4WDNINr4",
+    "NEXT_PUBLIC_SENTRY_DSN": "https://8ceb7981f0c1cfb19dd361d1ba973c6a@o4512603867316224.ingest.de.sentry.io/4512621563674704"
   },
   "assets": {
     "directory": ".open-next/assets",

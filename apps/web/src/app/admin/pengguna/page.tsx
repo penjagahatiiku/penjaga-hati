@@ -1,29 +1,79 @@
-"use client";
+﻿"use client";
 
-import { Search, User, Calendar, ShieldCheck, Loader2 } from "lucide-react";
+import { Search, User, Calendar, ShieldCheck, Loader2, Ban, RotateCcw } from "lucide-react";
 import { useState, useEffect } from "react";
-import { getPenggunaAction } from "./actions";
+import { getPenggunaAction, suspendUserAction, reactivateUserAction, getDeletedUsersAction } from "./actions";
+import { toast } from "@/utils/toast";
+
+type UserRow = { id: string; full_name?: string | null; phone?: string | null; email?: string | null; created_at?: string | null; is_active?: boolean | null; total_orders?: number };
 
 export default function AdminPenggunaPage() {
-  const [users, setUsers] = useState<any[]>([]);
+  const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [processingId, setProcessingId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showSuspended, setShowSuspended] = useState(false);
 
   const fetchUsers = async () => {
     setLoading(true);
+    setErrorMsg(null);
     try {
       const result = await getPenggunaAction();
       if (!result.success) throw new Error(result.error);
-      setUsers(result.data);
+      setUsers(result.data as UserRow[]);
     } catch (error) {
       console.error("Gagal mengambil data pengguna:", error);
+      setErrorMsg(error instanceof Error ? (error instanceof Error ? error.message : "Terjadi kesalahan.") : "Gagal memuat data pengguna.");
+    }
+    setLoading(false);
+  };
+
+  // Akun disuspend di luar daftar aktif (getPenggunaAction memfilter
+  // deleted_at is null), jadi perlu sumber terpisah agar bisa diaktifkan.
+  const fetchSuspended = async () => {
+    setLoading(true);
+    try {
+      const result = await getDeletedUsersAction();
+      if (!result.success) throw new Error(result.error);
+      setUsers((result.data ?? []).map((u) => ({ ...u, is_active: false })));
+    } catch (error) {
+      toast.error("Gagal memuat akun disuspend", (error instanceof Error ? error.message : undefined));
     }
     setLoading(false);
   };
 
   useEffect(() => {
-    fetchUsers();
-  }, []);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
+    if (showSuspended) fetchSuspended();
+    else fetchUsers();
+  }, [showSuspended]);
+
+  const handleSuspend = async (id: string, name: string) => {
+    const ok = await toast.confirm("Suspend Akun", `Tangguhkan akun ${name}? Akun tidak bisa login sampai diaktifkan kembali.`);
+    if (!ok) return;
+    setProcessingId(id);
+    const res = await suspendUserAction(id, "Disuspend oleh admin");
+    if (res.success) {
+      toast.success("Akun disuspend");
+      await fetchUsers();
+    } else {
+      toast.error("Gagal suspend", res.error);
+    }
+    setProcessingId(null);
+  };
+
+  const handleReactivate = async (id: string) => {
+    setProcessingId(id);
+    const res = await reactivateUserAction(id);
+    if (res.success) {
+      toast.success("Akun diaktifkan kembali");
+      await fetchSuspended();
+    } else {
+      toast.error("Gagal aktivasi", res.error);
+    }
+    setProcessingId(null);
+  };
 
   const filteredUsers = users.filter(u => 
     u.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -39,8 +89,11 @@ export default function AdminPenggunaPage() {
   const getNewThisWeek = () => {
     const oneWeekAgo = new Date();
     oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
-    return users.filter(u => new Date(u.created_at) >= oneWeekAgo).length;
+    return users.filter(u => new Date(u.created_at ?? "") >= oneWeekAgo).length;
   };
+
+  const activeUsers = users.filter(u => u.is_active !== false).length;
+  const activePercent = users.length === 0 ? 0 : Math.round((activeUsers / users.length) * 100);
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden gap-6 p-8 relative">
@@ -50,7 +103,21 @@ export default function AdminPenggunaPage() {
           <h1 className="font-serif font-bold text-brand-navy text-2xl">Manajemen Pengguna</h1>
           <p className="text-gray-500 text-sm">Kelola akun pelanggan dan pantau aktivitas mereka</p>
         </div>
-        <div className="flex items-center gap-3 w-full sm:w-auto">
+        <div className="flex items-center gap-3 w-full sm:w-auto flex-wrap">
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded border border-slate-200">
+            <button
+              onClick={() => setShowSuspended(false)}
+              className={`px-3 py-1.5 rounded-sm text-xs font-medium transition-all ${!showSuspended ? "bg-white text-brand-navy shadow-sm" : "text-slate-500 hover:text-brand-navy"}`}
+            >
+              Aktif
+            </button>
+            <button
+              onClick={() => setShowSuspended(true)}
+              className={`px-3 py-1.5 rounded-sm text-xs font-medium transition-all ${showSuspended ? "bg-white text-brand-navy shadow-sm" : "text-slate-500 hover:text-brand-navy"}`}
+            >
+              Disuspend
+            </button>
+          </div>
           <div className="flex items-center rounded py-2 px-3 gap-2 bg-white border border-slate-300 focus-within:border-brand-navy focus-within:ring-1 focus-within:ring-brand-navy transition-all w-full sm:w-auto">
             <Search size={16} className="text-gray-400" />
             <input 
@@ -87,7 +154,7 @@ export default function AdminPenggunaPage() {
         <div className="bg-white p-4 rounded border border-slate-200 shadow-sm flex items-center justify-between hover:shadow transition-shadow">
           <div className="flex flex-col gap-1">
             <span className="text-gray-500 text-[11px] font-medium uppercase tracking-wider">Akun Aktif</span>
-            <span className="text-2xl font-bold text-brand-navy">100%</span>
+            <span className="text-2xl font-bold text-brand-navy">{activePercent}%</span>
           </div>
           <div className="w-10 h-10 rounded flex items-center justify-center bg-green-50 border border-green-200 text-green-600">
             <ShieldCheck size={20} />
@@ -106,19 +173,27 @@ export default function AdminPenggunaPage() {
                 <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px]">Tgl Bergabung</th>
                 <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px]">Total Pesanan</th>
                 <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px]">Status</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px] text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 overflow-y-auto">
-              {loading ? (
+              {errorMsg ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center">
+                  <td colSpan={6} className="py-12 text-center">
+                    <p className="text-sm text-red-600">{errorMsg}</p>
+                    <button type="button" onClick={fetchUsers} className="mt-2 text-sm font-bold text-brand-navy underline">Coba Lagi</button>
+                  </td>
+                </tr>
+              ) : loading ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center">
                     <Loader2 className="w-8 h-8 animate-spin text-brand-evergreen mx-auto" />
                     <p className="text-sm text-gray-500 mt-2">Memuat data pengguna...</p>
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center">
+                  <td colSpan={6} className="py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <User size={32} className="text-gray-300" />
                       <p className="text-sm font-medium text-brand-navy">Tidak ada data pengguna</p>
@@ -131,7 +206,7 @@ export default function AdminPenggunaPage() {
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-brand-navy font-bold text-xs uppercase shadow-sm">
-                          {getInitials(user.full_name)}
+                          {getInitials(user.full_name ?? "")}
                         </div>
                         <div className="flex flex-col">
                           <span className="font-medium text-brand-navy text-sm">{user.full_name || 'Tanpa Nama'}</span>
@@ -141,15 +216,28 @@ export default function AdminPenggunaPage() {
                     </td>
                     <td className="py-3 px-4 text-gray-600 text-sm font-mono">{user.email || '-'}</td>
                     <td className="py-3 px-4 text-gray-500 text-sm">
-                      {new Date(user.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
+                      {new Date(user.created_at ?? "").toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </td>
                     <td className="py-3 px-4 text-gray-600 text-sm">
                       {user.total_orders} Pesanan
                     </td>
                     <td className="py-3 px-4">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium bg-green-100 border border-green-200 text-green-800">
-                        Aktif
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium border ${user.is_active === false ? "bg-red-100 border-red-200 text-red-800" : "bg-green-100 border-green-200 text-green-800"}`}>
+                        {user.is_active === false ? "Disuspend" : "Aktif"}
                       </span>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      {processingId === user.id ? (
+                        <Loader2 size={16} className="animate-spin text-brand-evergreen inline" />
+                      ) : user.is_active === false ? (
+                        <button onClick={() => handleReactivate(user.id)} className="inline-flex items-center gap-1 rounded border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-medium text-green-700 hover:bg-green-100 transition-colors">
+                          <RotateCcw size={12} /> Aktifkan
+                        </button>
+                      ) : (
+                        <button onClick={() => handleSuspend(user.id, user.full_name || user.email || "")} className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 transition-colors">
+                          <Ban size={12} /> Suspend
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -161,3 +249,13 @@ export default function AdminPenggunaPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+

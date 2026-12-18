@@ -39,10 +39,18 @@ export async function getMitraDocumentsAction(mitraId: string) {
         throw error;
     }
 
-    return { success: true, data: documents || [] };
-  } catch (err: any) {
+    const docs = documents || [];
+    const withSignedUrls = await Promise.all(docs.map(async (doc) => {
+      const raw = String(doc.file_url ?? '');
+      const path = raw.split('/mitra_documents/').pop() ?? raw;
+      if (!path || !path.includes('/')) return doc;
+      const { data: signed } = await adminClient.storage.from('mitra_documents').createSignedUrl(path, 300);
+      return { ...doc, file_url: signed?.signedUrl ?? doc.file_url, storage_path: path };
+    }));
+    return { success: true, data: withSignedUrls };
+  } catch (err) {
     console.error('Get Mitra Documents Error:', err);
-    return { success: false, data: null, error: err.message };
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") };
   }
 }
 
@@ -67,8 +75,14 @@ export async function saveMitraDocumentAction(input: UploadDocumentInput) {
       .single();
 
     if (!mitra || mitra.user_id !== user.id) {
-      return { success: false, error: 'Anda tidak berhak memodifikasi profil ini.' };
+      return { success: false, data: null, error: 'Unauthorized access' };
     }
+
+    const savedPath = validatedData.fileUrl.split('/mitra_documents/').pop() ?? validatedData.fileUrl;
+    if (!savedPath.startsWith(`${user.id}/`)) {
+      return { success: false, error: 'File dokumen bukan milik Anda.' };
+    }
+    validatedData.fileUrl = savedPath;
 
     // Upsert document
     // First try to check if it exists
@@ -85,7 +99,7 @@ export async function saveMitraDocumentAction(input: UploadDocumentInput) {
             .from('mitra_documents')
             .update({
                 file_url: validatedData.fileUrl,
-                status: 'pending',
+                verification_status: 'pending',
                 uploaded_at: new Date().toISOString(),
                 rejection_reason: null
             })
@@ -100,7 +114,7 @@ export async function saveMitraDocumentAction(input: UploadDocumentInput) {
                 mitra_id: validatedData.mitraId,
                 document_type: validatedData.documentType,
                 file_url: validatedData.fileUrl,
-                status: 'pending'
+                verification_status: 'pending'
             });
             
         if (insertError) throw insertError;
@@ -108,9 +122,9 @@ export async function saveMitraDocumentAction(input: UploadDocumentInput) {
 
     revalidatePath('/mitra/profil');
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     console.error('Save Mitra Document Error:', err);
-    return { success: false, error: err.message || 'Gagal menyimpan dokumen.' };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menyimpan dokumen.' };
   }
 }
 
@@ -139,10 +153,14 @@ export async function deleteMitraDocumentAction(mitraId: string, documentId: str
         // Delete from table
         const { data: doc } = await adminClient
             .from('mitra_documents')
-            .select('file_url')
+            .select('file_url, verification_status')
             .eq('id', documentId)
             .eq('mitra_id', mitraId)
             .single();
+
+        if (doc?.verification_status === 'approved') {
+            return { success: false, error: 'Dokumen yang sudah diverifikasi admin tidak dapat dihapus.' };
+        }
             
         if (doc && doc.file_url) {
             // Delete from storage if it's in our supabase bucket
@@ -170,8 +188,10 @@ export async function deleteMitraDocumentAction(mitraId: string, documentId: str
 
         revalidatePath('/mitra/profil');
         return { success: true };
-    } catch(err: any) {
+    } catch (err) {
         console.error('Delete Mitra Document Error:', err);
-        return { success: false, error: err.message };
+        return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") };
     }
 }
+
+

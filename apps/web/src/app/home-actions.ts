@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createAdminClient } from '@/utils/supabase/admin'
 
@@ -12,8 +12,9 @@ export async function getHomePackagesAction() {
 
     if (error) throw error;
     return { success: true, packages: pkgData || [] };
-  } catch (err: any) {
+  } catch (err) {
     console.error('getHomePackagesAction Error:', err);
-    return { success: false, error: err.message, packages: [] };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan."), packages: [] };
   }
 }
+

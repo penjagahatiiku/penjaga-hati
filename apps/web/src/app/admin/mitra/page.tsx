@@ -1,16 +1,18 @@
-"use client";
+﻿"use client";
 
-import { Search, Star, ShieldAlert, Loader2, CheckCircle, XCircle, Users, Plus, X } from "lucide-react";
+import { Search, Star, Loader2, CheckCircle, Users, Plus, X } from "lucide-react";
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { createClient } from "@/utils/supabase/client";
+
 import { toast } from "@/utils/toast";
-import { registerMitraAction, getMitrasAction, approveMitraAction, suspendMitraAction } from "./actions";
+import { registerMitraAction, getMitrasAction } from "./actions";
+
+type MitraRow = { id: string; specializations?: string[] | null; average_rating?: number | null; is_verified?: boolean | null; is_available?: boolean | null; users?: { id?: string; full_name?: string | null; phone?: string | null; created_at?: string | null } | { id?: string; full_name?: string | null; phone?: string | null; created_at?: string | null }[] | null };
 
 export default function AdminMitraPage() {
-  const supabase = createClient();
-  const [mitras, setMitras] = useState<any[]>([]);
+  const [mitras, setMitras] = useState<MitraRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   // Modal State
@@ -29,43 +31,23 @@ export default function AdminMitraPage() {
 
   const fetchMitras = async () => {
     setLoading(true);
+    setErrorMsg(null);
     try {
       const data = await getMitrasAction();
-      setMitras(data);
+      setMitras(data as MitraRow[]);
     } catch (error) {
       console.error("Failed to fetch mitras:", error);
+      setErrorMsg(error instanceof Error ? error.message : "Gagal memuat data mitra.");
     }
     setLoading(false);
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
     fetchMitras();
   }, []);
 
-  const handleVerify = async (mitraId: string) => {
-    const isConfirmed = await toast.confirm("Konfirmasi Verifikasi", "Apakah Anda yakin ingin memverifikasi mitra ini?");
-    if (!isConfirmed) return;
-    try {
-      const result = await approveMitraAction(mitraId);
-      if (!result.success) throw new Error(result.error);
-      fetchMitras();
-    } catch (err: any) {
-      alert("Gagal memverifikasi: " + err.message);
-    }
-  };
 
-  const handleSuspend = async (mitraId: string) => {
-    const isConfirmed = await toast.confirm("Konfirmasi Suspend", "Apakah Anda yakin ingin menangguhkan (suspend) mitra ini?");
-    if (!isConfirmed) return;
-    try {
-      const result = await suspendMitraAction(mitraId, 'Ditangguhkan oleh admin');
-      if (!result.success) throw new Error(result.error);
-      toast.success("Mitra berhasil ditangguhkan");
-      fetchMitras();
-    } catch (err: any) {
-      toast.error("Gagal menangguhkan: " + err.message);
-    }
-  };
 
   const handleAddMitra = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -165,7 +147,14 @@ export default function AdminMitraPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 overflow-y-auto">
-              {loading ? (
+              {errorMsg ? (
+                <tr>
+                  <td colSpan={5} className="py-12 text-center">
+                    <p className="text-sm text-red-600">{errorMsg}</p>
+                    <button type="button" onClick={fetchMitras} className="mt-2 text-sm font-bold text-brand-navy underline">Coba Lagi</button>
+                  </td>
+                </tr>
+              ) : loading ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center">
                     <Loader2 className="w-8 h-8 animate-spin text-brand-evergreen mx-auto" />
@@ -189,7 +178,7 @@ export default function AdminMitraPage() {
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
                         <div className={`w-9 h-9 rounded flex items-center justify-center text-white font-bold text-xs shadow-sm ${mitra.is_verified ? 'bg-brand-navy' : 'bg-slate-400'}`}>
-                          {getInitials(user?.full_name)}
+                          {getInitials(user?.full_name ?? "")}
                         </div>
                         <div className="flex flex-col">
                           <span className="font-medium text-brand-navy text-sm">{user?.full_name || 'Tanpa Nama'}</span>
@@ -352,3 +341,10 @@ export default function AdminMitraPage() {
     </div>
   );
 }
+
+
+
+
+
+
+

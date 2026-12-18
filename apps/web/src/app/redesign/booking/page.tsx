@@ -1,31 +1,21 @@
-"use client";
+﻿"use client";
 
 export const dynamic = "force-dynamic";
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
   ShieldCheck,
   CheckCircle2,
-  Clock,
   Building2,
-  User,
-  Heart,
   CreditCard,
   QrCode,
-  AlertCircle,
   FileText,
-  Calendar,
-  Lock,
-  PhoneCall,
-  Check
 } from "lucide-react";
 
 export default function BookingRedesignPreview() {
-  const router = useRouter();
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // Form State
@@ -51,8 +41,8 @@ export default function BookingRedesignPreview() {
   const [success, setSuccess] = useState(false);
 
   const calculateTotal = () => {
-    let base = formData.shiftType === "12_hours" ? 150000 : 280000;
-    let adminFee = 5000;
+    const base = formData.shiftType === "12_hours" ? 150000 : 280000;
+    const adminFee = 5000;
     return base + adminFee;
   };
 
@@ -116,9 +106,9 @@ export default function BookingRedesignPreview() {
             {/* Minimal Numerical Indicator */}
             <div className="flex items-center gap-2">
               <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${step === 1 ? 'bg-[#0F172A] text-white' : 'bg-slate-100 text-slate-500'}`}>1</span>
-              <span className="text-slate-300">—</span>
+              <span className="text-slate-300">â€”</span>
               <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${step === 2 ? 'bg-[#0F172A] text-white' : 'bg-slate-100 text-slate-500'}`}>2</span>
-              <span className="text-slate-300">—</span>
+              <span className="text-slate-300">â€”</span>
               <span className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${step === 3 ? 'bg-[#0F172A] text-white' : 'bg-slate-100 text-slate-500'}`}>3</span>
             </div>
           </div>
@@ -557,3 +547,7 @@ export default function BookingRedesignPreview() {
     </div>
   );
 }
+
+
+
+

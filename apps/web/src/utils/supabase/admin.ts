@@ -1,5 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
-import { Database } from '@/types/database.types'
+﻿import { createClient } from '@supabase/supabase-js'
 
 // Klien ini menggunakan Service Role Key, sehingga BISA MEMBYPASS RLS.
 // PERINGATAN: Hanya gunakan ini di dalam Server Actions atau API Routes.
@@ -23,3 +22,4 @@ export function createAdminClient() {
     }
   )
 }
+

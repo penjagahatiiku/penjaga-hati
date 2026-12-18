@@ -1,16 +1,16 @@
 import { createAdminClient } from "@/utils/supabase/admin";
-import { createClient } from "@/utils/supabase/server";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/utils/auth/admin";
 import OrdersTable from "./OrdersTable";
 
 export const revalidate = 0;
 
 export default async function OwnerOrdersPage() {
-  const adminClient = createAdminClient();
-  const supabase = await createClient();
+  const auth = await requireOwner();
+  if ("error" in auth) redirect(auth.error === "Unauthorized" ? "/user/dashboard" : "/auth/login");
+  const ownerId = auth.userId;
 
-  // 1. Get logged in Owner ID
-  const { data: { user: owner } } = await supabase.auth.getUser();
-  const ownerId = owner?.id || '';
+  const adminClient = createAdminClient();
 
   // 2. Fetch Orders
   const { data: orders, error: ordersError } = await adminClient

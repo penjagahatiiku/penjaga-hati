@@ -88,6 +88,7 @@ export async function updateSession(request: NextRequest) {
     role === 'owner' ? '/owner/dashboard'
       : role === 'admin' ? '/admin/dashboard'
       : role === 'mitra' ? '/mitra/dashboard'
+      : role === 'keuangan' ? '/admin/verifikasi'
       : '/user/dashboard'
 
   if (isOwnerPath || isAdminPath || isMitraPath || isUserPath) {
@@ -110,8 +111,12 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(new URL(dashboardFor(role), request.url))
     }
 
-    if (isAdminPath && role !== 'admin') {
-      return NextResponse.redirect(new URL(dashboardFor(role), request.url))
+    if (isAdminPath) {
+      const isKeuanganPath = pathname.startsWith('/admin/verifikasi') || pathname.startsWith('/admin/laporan')
+      const allowed = role === 'admin' || role === 'owner' || (role === 'keuangan' && isKeuanganPath)
+      if (!allowed) {
+        return NextResponse.redirect(new URL(dashboardFor(role), request.url))
+      }
     }
 
     if (isMitraPath && role !== 'mitra') {

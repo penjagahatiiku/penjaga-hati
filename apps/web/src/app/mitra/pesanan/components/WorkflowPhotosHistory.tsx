@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { Loader2, Image as ImageIcon, Camera } from "lucide-react";
 import { getOrderPhotosAction } from "@/app/mitra/pesanan/actions";
 
@@ -17,15 +18,17 @@ const STEP_LABELS: Record<string, { label: string; color: string }> = {
   completed: { label: "Selesai", color: "bg-emerald-50 text-emerald-600" },
 };
 
+type WorkflowPhoto = { id: string; step: string; photo_url?: string | null; notes?: string | null; created_at?: string | null };
+
 export default function WorkflowPhotosHistory({ orderId, refreshKey }: WorkflowPhotosHistoryProps) {
-  const [photos, setPhotos] = useState<any[]>([]);
+  const [photos, setPhotos] = useState<WorkflowPhoto[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
       setLoading(true);
       const res = await getOrderPhotosAction(orderId);
-      if (res.success) setPhotos(res.data);
+      if (res.success) setPhotos(res.data as WorkflowPhoto[]);
       setLoading(false);
     })();
   }, [orderId, refreshKey]);
@@ -55,7 +58,7 @@ export default function WorkflowPhotosHistory({ orderId, refreshKey }: WorkflowP
               return (
                 <div key={p.id} className="flex flex-col rounded-xl border border-gray-100 overflow-hidden">
                   {p.photo_url ? (
-                    <img src={p.photo_url} alt={meta.label} className="w-full h-40 object-cover" />
+                    <Image src={p.photo_url} alt={meta.label} width={640} height={320} className="w-full h-40 object-cover" />
                   ) : (
                     <div className="w-full h-40 bg-gray-50 flex items-center justify-center">
                       <ImageIcon size={28} className="text-gray-300" />
@@ -67,7 +70,7 @@ export default function WorkflowPhotosHistory({ orderId, refreshKey }: WorkflowP
                         {meta.label}
                       </span>
                       <span className="text-[10px] text-gray-400">
-                        {new Date(p.created_at).toLocaleString("id-ID", {
+                        {new Date(p.created_at ?? "").toLocaleString("id-ID", {
                           day: "numeric",
                           month: "short",
                           hour: "2-digit",
@@ -86,3 +89,9 @@ export default function WorkflowPhotosHistory({ orderId, refreshKey }: WorkflowP
     </div>
   );
 }
+
+
+
+
+
+

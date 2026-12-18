@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -25,7 +25,7 @@ export default function RegisterPage() {
       if (error) {
         throw error;
       }
-    } catch (err: any) {
+    } catch (err) {
       setIsGoogleLoading(false);
       console.error("Google registration error:", err);
     }
@@ -34,7 +34,7 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen flex font-sans antialiased">
 
-      {/* ============ LEFT PANEL — HERO BRANDING ============ */}
+      {/* ============ LEFT PANEL â€” HERO BRANDING ============ */}
       <div
         className="hidden lg:flex flex-col justify-between w-5/12 max-w-[580px] h-screen overflow-hidden relative shrink-0 p-12 text-white bg-cover bg-center bg-fixed"
         style={{ backgroundImage: 'linear-gradient(rgba(10, 31, 24, 0.82), rgba(10, 31, 24, 0.92)), url("/dashboard.png")' }}
@@ -62,7 +62,7 @@ export default function RegisterPage() {
               <span className="text-emerald-400">Orang Tersayang</span> Anda
             </h1>
             <p className="text-white/70 text-[16px] leading-relaxed max-w-sm">
-              Buat akun untuk mulai memesan jasa pendamping pasien profesional di rumah sakit — cepat, aman, terpercaya.
+              Buat akun untuk mulai memesan jasa pendamping pasien profesional di rumah sakit â€” cepat, aman, terpercaya.
             </p>
           </div>
 
@@ -97,12 +97,12 @@ export default function RegisterPage() {
           </div>
           <div className="flex flex-col">
             <span className="font-bold text-white text-base">Penjaga Hati</span>
-            <span className="text-white/40 text-[10px]">© {new Date().getFullYear()} Seluruh hak dilindungi.</span>
+            <span className="text-white/40 text-[10px]">Â© {new Date().getFullYear()} Seluruh hak dilindungi.</span>
           </div>
         </Link>
       </div>
 
-      {/* ============ RIGHT PANEL — FORM ============ */}
+      {/* ============ RIGHT PANEL â€” FORM ============ */}
       <div className="flex flex-col items-center justify-center flex-1 py-12 px-6 sm:px-12 lg:px-16 relative overflow-y-auto">
         {/* Frosted glass overlay */}
         <div className="absolute inset-0 bg-[#0a1f18]/80 backdrop-blur-2xl pointer-events-none lg:bg-white/90 lg:backdrop-blur-xl" />
@@ -120,7 +120,7 @@ export default function RegisterPage() {
           href="/"
           className="absolute top-8 right-6 flex items-center gap-2 text-white/60 lg:text-gray-500 hover:text-emerald-400 transition-colors text-sm font-semibold z-10 bg-white/10 lg:bg-white/80 backdrop-blur-sm px-4 py-2 rounded-full border border-white/20 lg:border-gray-200 shadow-sm"
         >
-          ← <span className="hidden sm:inline">Kembali</span>
+          â† <span className="hidden sm:inline">Kembali</span>
         </Link>
 
         <div className="flex flex-col w-full max-w-sm gap-7 relative z-10 mt-20 lg:mt-0">
@@ -133,7 +133,7 @@ export default function RegisterPage() {
               </span>
             </div>
             <h2 className="tracking-tight font-bold text-white lg:text-brand-navy text-[26px]">
-              Daftar Sekarang 🎉
+              Daftar Sekarang ðŸŽ‰
             </h2>
             <p className="text-white/60 lg:text-[#6B7B8D] text-[14px]">
               Bergabung dan dapatkan layanan terbaik kami
@@ -145,7 +145,7 @@ export default function RegisterPage() {
           </Suspense>
 
           <form action={signup} className="flex flex-col gap-4">
-            {/* Field config — warna icon sesuai tema dashboard */}
+            {/* Field config â€” warna icon sesuai tema dashboard */}
             {[
               {
                 label: "Nama Lengkap", name: "fullName", type: "text",
@@ -243,3 +243,4 @@ export default function RegisterPage() {
     </div>
   );
 }
+

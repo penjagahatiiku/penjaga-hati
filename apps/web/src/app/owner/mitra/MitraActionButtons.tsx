@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { approveMitra, suspendUser, unsuspendUser } from "../actions";
@@ -32,8 +32,8 @@ export default function MitraActionButtons({
       } else {
         toast.error("Gagal Memverifikasi", res.error || "Gagal memproses.");
       }
-    } catch (err: any) {
-      toast.error("Terjadi Kesalahan", err.message || "Gagal memproses.");
+    } catch (err) {
+      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memproses.");
     } finally {
       setLoadingAction(null);
     }
@@ -58,8 +58,8 @@ export default function MitraActionButtons({
       } else {
         toast.error("Gagal Mengubah Status", res.error || "Gagal memproses.");
       }
-    } catch (err: any) {
-      toast.error("Terjadi Kesalahan", err.message || "Gagal memproses.");
+    } catch (err) {
+      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memproses.");
     } finally {
       setLoadingAction(null);
     }
@@ -105,3 +105,4 @@ export default function MitraActionButtons({
     </div>
   );
 }
+

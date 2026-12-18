@@ -1,9 +1,16 @@
+﻿import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createAdminClient } from "@/utils/supabase/admin";
-import AdminOrdersTable from "./AdminOrdersTable";
+import { requireAdmin } from "@/utils/auth/admin";
+import AdminOrdersTable, { type AdminOrderRow } from "./AdminOrdersTable";
 
 export const revalidate = 0; // Fetch real-time data on every request
 
-export default function AdminPesananPage() {
+export default async function AdminPesananPage() {
+  // SECURITY: halaman memakai service_role (bypass RLS), wajib cek role dulu.
+  const auth = await requireAdmin();
+  if ("error" in auth) redirect("/auth/login");
+
   const adminClient = createAdminClient();
 
   const { data: orders, error: ordersError } = await adminClient
@@ -40,6 +47,40 @@ export default function AdminPesananPage() {
 
   if (mitrasError) throw new Error(`Gagal mengambil data mitra: ${mitrasError.message}`);
 
+  // SLA penerimaan mitra (menit) dari setting.
+  const { data: slaSetting } = await adminClient
+    .from("system_settings")
+    .select("setting_value")
+    .eq("setting_key", "order_acceptance_timeout_minutes")
+    .maybeSingle();
+  const slaMinutes = Math.max(1, Number(slaSetting?.setting_value ?? 30) || 30);
+
+  // Jadwal ketersediaan hari ini (WIB) + beban mitra aktif untuk dispatch.
+  const todayDow = Number(new Date().toLocaleDateString("en-US", { timeZone: "Asia/Jakarta", weekday: "short" }) === "Sun" ? 0 : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(new Date().toLocaleDateString("en-US", { timeZone: "Asia/Jakarta", weekday: "short" })) + 1) || 0;
+  const { data: schedules } = await adminClient
+    .from("mitra_availability_schedule")
+    .select("mitra_id, is_available, start_time, end_time")
+    .eq("day_of_week", todayDow);
+  const scheduleByMitra = new Map((schedules ?? []).map((s) => [s.mitra_id, s]));
+
+  const { data: activeOrders } = await adminClient
+    .from("orders")
+    .select("mitra_id")
+    .in("status", ["accepted", "accepted_by_mitra", "in_transit", "arrived", "in_progress", "service_done"])
+    .not("mitra_id", "is", null);
+  const loadByMitra = new Map<string, number>();
+  for (const o of activeOrders ?? []) loadByMitra.set(o.mitra_id, (loadByMitra.get(o.mitra_id) ?? 0) + 1);
+
+  const mitrasWithDispatch = (mitras || []).map((m) => ({
+    ...m,
+    dispatch: {
+      availableToday: scheduleByMitra.get(m.id)?.is_available ?? null,
+      startTime: scheduleByMitra.get(m.id)?.start_time ?? null,
+      endTime: scheduleByMitra.get(m.id)?.end_time ?? null,
+      activeLoad: loadByMitra.get(m.id) ?? 0,
+    },
+  }));
+
   return (
     <div className="px-6 py-8 lg:px-8 max-w-7xl mx-auto">
       {/* Header */}
@@ -52,57 +93,26 @@ export default function AdminPesananPage() {
         </div>
 
         <div className="flex items-center gap-3 w-full lg:w-auto">
-          <button className="flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 font-medium hover:bg-slate-50 hover:border-brand-navy transition-colors shadow-sm">
+          <Link
+            href="/admin/pesanan"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 font-medium hover:bg-slate-50 hover:border-brand-navy transition-colors shadow-sm"
+          >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" className="text-slate-500"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="7" y1="15" x2="17" y2="15"/></svg>
             Segarkan
-          </button>
-          <a href="/admin/pesanan/new" className="flex items-center gap-2 px-5 py-2 rounded-lg bg-brand-navy text-white text-sm font-medium shadow-sm hover:bg-blue-900 transition-colors">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Pesanan Baru
-          </a>
+          </Link>
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        {[{
-          label: "Menunggu / Butuh Mitra",
-          value: orders.filter((o) => ["pending_payment", "waiting_mitra"].includes(o.status)).length,
-          color: "text-amber-600 bg-amber-50 border-amber-200",
-          icon: "🕒",
-        }, {
-          label: "Sedang Berlangsung",
-          value: orders.filter((o) => ["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(o.status)).length,
-          color: "text-blue-600 bg-blue-50 border-blue-200",
-          icon: "🟢",
-        }, {
-          label: "Selesai",
-          value: orders.filter((o) => o.status === "completed").length,
-          color: "text-green-600 bg-green-50 border-green-200",
-          icon: "✅",
-        }, {
-          label: "Dibatalkan",
-          value: orders.filter((o) => o.status === "cancelled").length,
-          color: "text-red-600 bg-red-50 border-red-200",
-          icon: "❌",
-        }].map((item, idx) => (
-          <div key={idx} className={`bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow group`}>
-            <div className="flex flex-col">
-              <span className="text-[10px] font-semibold uppercase text-gray-400 tracking-wider">{item.label}</span>
-              <span className="text-3xl font-black text-brand-navy mt-1">{item.value}</span>
-            </div>
-            <div className={`w-12 h-12 rounded-xl flex items-center justify-center border ${item.color} group-hover:scale-110 transition-transform`}>
-              <span className="text-xl">{item.icon}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Orders Table */}
+      {/* Orders Table (kartu statistik ada di dalam tabel agar ikut live-update) */}
       <AdminOrdersTable
-        initialOrders={orders || []}
-        availableMitras={mitras || []}
+        initialOrders={(orders || []) as unknown as AdminOrderRow[]}
+        availableMitras={mitrasWithDispatch}
+        slaMinutes={slaMinutes}
       />
     </div>
   );
 }
+
+
+
+

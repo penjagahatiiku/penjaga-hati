@@ -2,24 +2,29 @@
 
 import { useEffect, useState } from "react";
 import {
-  Wallet, ArrowDownToLine, ArrowUpRight, TrendingUp, Calendar,
+  Wallet, ArrowDownToLine, ArrowUpRight,
   CheckCircle2, Clock, Loader2, X, AlertCircle, Building2,
-  CreditCard, HelpCircle, ChevronRight, RefreshCw
+  CreditCard, HelpCircle, RefreshCw, Download
 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "@/utils/toast";
-import { getBalanceSummaryAction, getMitraEarningsDetailAction, requestWithdrawalAction, getWithdrawalHistoryAction } from "./actions";
+import { getBalanceSummaryAction, getMitraEarningsDetailAction, getMitraExportDataAction, getMitraLedgerAction, requestWithdrawalAction, getWithdrawalHistoryAction } from "./actions";
 
 const formatRp = (n: number) =>
   new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(n);
 
+type EarningOrder = { id: string; patient_name?: string | null; mitra_earnings?: number | null; created_at?: string | null; service_packages?: { name?: string | null } | { name?: string | null }[] | null; status?: string | null; payments?: { amount?: number | null; status?: string | null }[] | { amount?: number | null; status?: string | null } | null };
+type WithdrawalRow = { id: string; bank_name?: string | null; bank_account_number?: string | null; bank_account_name?: string | null; amount?: number | null; status?: string | null; rejection_reason?: string | null; requested_at?: string | null; approved_at?: string | null; completed_at?: string | null; created_at?: string | null };
+type LedgerRow = { id: string; entry_type?: string | null; amount?: number | null; balance_after?: number | null; note?: string | null; created_at?: string | null };
+type MitraLite = { id: string; bank_name?: string | null; bank_account_number?: string | null; bank_account_name?: string | null };
 export default function MitraPendapatanPage() {
   const [loading, setLoading] = useState(true);
-  const [mitra, setMitra] = useState<any>(null);
+  const [mitra, setMitra] = useState<MitraLite | null>(null);
   const [summary, setSummary] = useState({ available_balance: 0, pending_balance: 0, total_earned: 0 });
-  const [orders, setOrders] = useState<any[]>([]);
-  const [withdrawals, setWithdrawals] = useState<any[]>([]);
+  const [orders, setOrders] = useState<EarningOrder[]>([]);
+  const [withdrawals, setWithdrawals] = useState<WithdrawalRow[]>([]);
+  const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [activeTab, setActiveTab] = useState<"pendapatan" | "penarikan" | "alur">("pendapatan");
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -41,22 +46,25 @@ export default function MitraPendapatanPage() {
       if (!mitraData) return;
       setMitra(mitraData);
 
-      const [summaryRes, ordersRes, withdrawRes] = await Promise.all([
+      const [summaryRes, ordersRes, withdrawRes, ledgerRes] = await Promise.all([
         getBalanceSummaryAction(mitraData.id),
         getMitraEarningsDetailAction(mitraData.id, 20, 0),
         getWithdrawalHistoryAction(mitraData.id, 20, 0),
+        getMitraLedgerAction(mitraData.id, 20),
       ]);
 
-      if (summaryRes.success && summaryRes.data) setSummary(summaryRes.data as any);
-      if (ordersRes.success && ordersRes.data) setOrders((ordersRes.data as any).orders || []);
-      if (withdrawRes.success && withdrawRes.data) setWithdrawals((withdrawRes.data as any).withdrawals || []);
-    } catch (err) {
+      if (summaryRes.success && summaryRes.data) setSummary(summaryRes.data);
+      if (ordersRes.success && ordersRes.data) setOrders((ordersRes.data.orders as EarningOrder[]) || []);
+      if (withdrawRes.success && withdrawRes.data) setWithdrawals((withdrawRes.data.withdrawals as WithdrawalRow[]) || []);
+      if (ledgerRes.success) setLedger((ledgerRes.data as LedgerRow[]) || []);
+    } catch {
       toast.error("Gagal memuat data pendapatan.");
     } finally {
       setLoading(false);
     }
   };
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
   useEffect(() => { fetchData(); }, []);
 
   const handleWithdraw = async () => {
@@ -80,18 +88,18 @@ export default function MitraPendapatanPage() {
         amount,
         bank_name: mitra.bank_name,
         bank_account_number: mitra.bank_account_number,
-        bank_account_name: mitra.bank_account_name,
+        bank_account_name: mitra.bank_account_name ?? "",
       });
 
       if (res.success) {
-        toast.success("🎉 Permintaan tarik dana berhasil dikirim! Admin akan memproses dalam 1×24 jam.");
+        toast.success("ðŸŽ‰ Permintaan tarik dana berhasil dikirim! Admin akan memproses dalam 1Ã—24 jam.");
         setShowWithdrawModal(false);
         setWithdrawAmount("");
         fetchData();
       } else {
         toast.error(res.error || "Gagal mengajukan penarikan.");
       }
-    } catch (err) {
+    } catch {
       toast.error("Terjadi kesalahan.");
     } finally {
       setIsWithdrawing(false);
@@ -105,6 +113,39 @@ export default function MitraPendapatanPage() {
       cancelled: { label: "Dibatalkan", cls: "bg-red-50 text-red-500 border-red-100" },
     };
     return map[status] || { label: status, cls: "bg-gray-50 text-gray-500 border-gray-200" };
+  };
+
+  const downloadCsv = (filename: string, headers: string[], rows: (string | number)[][]) => {
+    const esc = (v: string | number) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [headers, ...rows].map((r) => r.map(esc).join(";")).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportCsv = async () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (!mitra?.id) { toast.error("Data mitra belum termuat"); return; }
+    const res = await getMitraExportDataAction(mitra.id);
+    if (!res.success || !res.data) { toast.error("Gagal menyiapkan ekspor", res.error || "Coba lagi"); return; }
+    if (activeTab === "penarikan") {
+      downloadCsv(`penarikan-${stamp}.csv`,
+        ["ID", "Bank", "Nomor Rekening", "Atas Nama", "Jumlah", "Status", "Alasan Tolak", "Diajukan", "Diproses"],
+        res.data.withdrawals.map((w: WithdrawalRow) => [w.id, w.bank_name ?? mitra?.bank_name ?? "-", w.bank_account_number ?? mitra?.bank_account_number ?? "-", w.bank_account_name ?? mitra?.bank_account_name ?? "-", Number(w.amount ?? 0), w.status ?? "-", w.rejection_reason ?? "-", w.requested_at ?? "-", w.approved_at ?? w.completed_at ?? "-"]));
+      toast.success("CSV penarikan diunduh");
+      return;
+    }
+    downloadCsv(`pendapatan-${stamp}.csv`,
+      ["ID Pesanan", "Paket", "Pasien", "Nominal", "Status Bayar", "Tanggal"],
+      res.data.orders.map((o: EarningOrder) => {
+        const payment = o.payments ? (Array.isArray(o.payments) ? o.payments[0] : o.payments) : null;
+        return [o.id, ((Array.isArray(o.service_packages) ? o.service_packages[0]?.name : o.service_packages?.name) ?? "-"), o.patient_name ?? "-", Number(o.mitra_earnings ?? payment?.amount ?? 0), payment?.status ?? "-", o.created_at ?? "-"];
+      }));
+    toast.success("CSV pendapatan diunduh");
   };
 
   if (loading) {
@@ -183,15 +224,16 @@ export default function MitraPendapatanPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-200">
+      <div className="flex items-center justify-between border-b border-gray-200">
+        <div className="flex">
         {[
           { id: "pendapatan", label: "Riwayat Pendapatan" },
           { id: "penarikan", label: "Riwayat Penarikan" },
-          { id: "alur", label: "💡 Cara Kerja" },
+          { id: "alur", label: "ðŸ’¡ Cara Kerja" },
         ].map(tab => (
           <button
             key={tab.id}
-            onClick={() => setActiveTab(tab.id as any)}
+            onClick={() => setActiveTab(tab.id as "pendapatan" | "penarikan" | "alur")}
             className={`py-3 px-6 font-bold text-sm whitespace-nowrap transition-all border-b-2 ${
               activeTab === tab.id
                 ? "border-brand-evergreen text-brand-evergreen"
@@ -201,6 +243,12 @@ export default function MitraPendapatanPage() {
             {tab.label}
           </button>
         ))}
+        </div>
+        {activeTab !== "alur" && (
+          <button type="button" onClick={exportCsv} className="flex items-center gap-2 px-4 py-2 mb-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-brand-navy hover:bg-slate-50">
+            <Download size={16} /> Ekspor CSV
+          </button>
+        )}
       </div>
 
       {/* Tab Content */}
@@ -226,17 +274,17 @@ export default function MitraPendapatanPage() {
                         </div>
                         <div className="flex flex-col gap-0.5">
                           <span className="font-bold text-brand-navy text-[14px]">
-                            Layanan: {order.service_packages?.name || "-"}
+                            Layanan: {(Array.isArray(order.service_packages) ? order.service_packages[0]?.name : order.service_packages?.name) || "-"}
                           </span>
                           <span className="text-xs text-gray-400 font-medium">
-                            Pasien: {order.patient_name} •{" "}
-                            {new Date(order.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
+                            Pasien: {order.patient_name} â€¢{" "}
+                            {new Date(order.created_at ?? "").toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
                           </span>
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1.5">
                         <span className="font-black text-brand-evergreen text-lg">
-                          {formatRp(Number(payment?.amount || order.service_packages?.base_price || 0))}
+                          {formatRp(Number(order.mitra_earnings ?? payment?.amount ?? 0))}
                         </span>
                         <span className={`text-[10px] font-bold uppercase tracking-widest border px-2 py-0.5 rounded ${badge.cls}`}>
                           {badge.label}
@@ -245,6 +293,24 @@ export default function MitraPendapatanPage() {
                     </div>
                   );
                 })}
+              </div>
+            )}
+            {ledger.length > 0 && (
+              <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                <h3 className="font-bold text-brand-navy text-sm mb-3">Riwayat Saldo (Ledger)</h3>
+                <div className="divide-y divide-gray-100">
+                  {ledger.map((l) => (
+                    <div key={l.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-brand-navy truncate">{l.note || l.entry_type}</p>
+                        <p className="text-[11px] text-gray-400">{new Date(l.created_at ?? "").toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} Â· Saldo {formatRp(Number(l.balance_after))}</p>
+                      </div>
+                      <span className={`font-black text-sm shrink-0 ${Number(l.amount) < 0 ? "text-orange-600" : "text-brand-evergreen"}`}>
+                        {Number(l.amount) < 0 ? "- " : "+ "}{formatRp(Math.abs(Number(l.amount)))}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </motion.div>
@@ -262,12 +328,15 @@ export default function MitraPendapatanPage() {
               </div>
             ) : (
               <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
-                {withdrawals.map((w: any) => {
-                  const badge = w.status === "approved"
-                    ? { label: "Berhasil", cls: "bg-emerald-50 text-emerald-700 border-emerald-100" }
-                    : w.status === "pending"
-                    ? { label: "Menunggu", cls: "bg-orange-50 text-orange-600 border-orange-100" }
-                    : { label: "Ditolak", cls: "bg-red-50 text-red-500 border-red-100" };
+                {withdrawals.map((w) => {
+                  const badgeMap: Record<string, { label: string; cls: string }> = {
+                    approved: { label: "Disetujui", cls: "bg-emerald-50 text-emerald-700 border-emerald-100" },
+                    completed: { label: "Selesai", cls: "bg-emerald-50 text-emerald-700 border-emerald-100" },
+                    pending: { label: "Menunggu", cls: "bg-orange-50 text-orange-600 border-orange-100" },
+                    rejected: { label: "Ditolak", cls: "bg-red-50 text-red-500 border-red-100" },
+                    failed: { label: "Gagal", cls: "bg-red-50 text-red-500 border-red-100" },
+                  };
+                  const badge = badgeMap[w.status ?? ""] ?? { label: w.status || "-", cls: "bg-gray-50 text-gray-500 border-gray-200" };
                   return (
                     <div key={w.id} className="p-5 flex items-center justify-between hover:bg-gray-50/50 transition-colors">
                       <div className="flex items-center gap-4">
@@ -277,8 +346,8 @@ export default function MitraPendapatanPage() {
                         <div className="flex flex-col gap-0.5">
                           <span className="font-bold text-brand-navy text-[14px]">Penarikan ke {w.bank_name}</span>
                           <span className="text-xs text-gray-400 font-medium">
-                            {w.bank_account_number} •{" "}
-                            {new Date(w.created_at || w.requested_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
+                            {w.bank_account_number} â€¢{" "}
+                            {new Date(w.created_at || w.requested_at || "").toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
                           </span>
                         </div>
                       </div>
@@ -298,7 +367,7 @@ export default function MitraPendapatanPage() {
 
         {activeTab === "alur" && (
           <motion.div key="alur" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-6">
-            {/* Payment Flow — User */}
+            {/* Payment Flow â€” User */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col gap-5">
               <h3 className="font-black text-brand-navy text-lg flex items-center gap-2">
                 <CreditCard className="text-brand-alpine" /> Alur Pembayaran User (via Midtrans)
@@ -324,7 +393,7 @@ export default function MitraPendapatanPage() {
               </div>
             </div>
 
-            {/* Withdrawal Flow — Mitra */}
+            {/* Withdrawal Flow â€” Mitra */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col gap-5">
               <h3 className="font-black text-brand-navy text-lg flex items-center gap-2">
                 <Wallet className="text-brand-evergreen" /> Alur Tarik Dana Mitra
@@ -335,7 +404,7 @@ export default function MitraPendapatanPage() {
                   { step: "2", label: "Klik tombol Tarik Dana", desc: "Masukkan jumlah yang ingin ditarik. Minimum penarikan Rp 50.000." },
                   { step: "3", label: "Permintaan dikirim ke Admin", desc: "Admin menerima notifikasi dan akan memverifikasi permintaan penarikan Anda." },
                   { step: "4", label: "Admin mentransfer dana", desc: "Admin mentransfer ke rekening bank yang terdaftar di profil Anda (BCA/Mandiri/BRI/BNI)." },
-                  { step: "5", label: "Dana masuk ke rekening", desc: "Proses 1×24 jam di hari kerja. Anda akan mendapat konfirmasi setelah berhasil." },
+                  { step: "5", label: "Dana masuk ke rekening", desc: "Proses 1Ã—24 jam di hari kerja. Anda akan mendapat konfirmasi setelah berhasil." },
                 ].map((item, i) => (
                   <div key={i} className="flex gap-4 items-start">
                     <div className="w-8 h-8 rounded-full bg-brand-evergreen text-white flex items-center justify-center shrink-0 font-black text-sm shadow-md">
@@ -402,7 +471,7 @@ export default function MitraPendapatanPage() {
                       <Building2 size={20} />
                     </div>
                     <div className="flex flex-col">
-                      <span className="font-black text-brand-navy">{mitra.bank_name} — {mitra.bank_account_number}</span>
+                      <span className="font-black text-brand-navy">{mitra.bank_name} â€” {mitra.bank_account_number}</span>
                       <span className="text-xs text-gray-500 font-medium uppercase tracking-wide">{mitra.bank_account_name}</span>
                     </div>
                     <CheckCircle2 size={20} className="text-brand-evergreen ml-auto shrink-0" />
@@ -440,7 +509,7 @@ export default function MitraPendapatanPage() {
                       </button>
                     ))}
                   </div>
-                  <p className="text-[11px] text-gray-400 font-medium">Minimum penarikan Rp 50.000 • Proses 1×24 jam kerja</p>
+                  <p className="text-[11px] text-gray-400 font-medium">Minimum penarikan Rp 50.000 â€¢ Proses 1Ã—24 jam kerja</p>
                 </div>
 
                 <button
@@ -462,3 +531,14 @@ export default function MitraPendapatanPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+

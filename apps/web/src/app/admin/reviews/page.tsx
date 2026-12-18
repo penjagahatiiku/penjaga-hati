@@ -1,55 +1,30 @@
 "use client";
 
-import { Star, MessageSquare, Loader2, AlertCircle, Quote, CornerDownRight } from "lucide-react";
+import { Star, MessageSquare, Loader2, AlertCircle, Quote, CornerDownRight, Eye, EyeOff } from "lucide-react";
 import { useState, useEffect, useTransition } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
 import { respondToReviewAction } from "@/app/user/orders/reviews";
+import { setReviewStatusAction } from "./actions";
 
-// Mock Data untuk Review jika tabel kosong / belum ada
-const MOCK_REVIEWS = [
-  {
-    id: '1',
-    rating: 5,
-    comment: "Sangat membantu! Pendampingnya sabar dan telaten menjaga ibu saya selama masa pemulihan.",
-    admin_response: "Terima kasih atas kepercayaannya. Kami berkomitmen memberikan layanan pendampingan terbaik untuk kesembuhan ibu Anda.",
-    admin_response_at: new Date(Date.now() - 86400000).toISOString(),
-    created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-    users: { full_name: "Budi Pratama" },
-    mitras: { users: { full_name: "Siti Aminah" } }
-  },
-  {
-    id: '2',
-    rating: 4,
-    comment: "Pelayanan sangat baik, admin responsif dan pendamping datang tepat waktu.",
-    admin_response: null,
-    admin_response_at: null,
-    created_at: new Date(Date.now() - 86400000 * 5).toISOString(),
-    users: { full_name: "Dewi Wulandari" },
-    mitras: { users: { full_name: "Budi Santoso" } }
-  },
-  {
-    id: '3',
-    rating: 5,
-    comment: "Sangat bersyukur dengan adanya Penjaga Hati. Ayah saya merasa nyaman ditemani oleh Mas Andi.",
-    admin_response: null,
-    admin_response_at: null,
-    created_at: new Date(Date.now() - 86400000 * 10).toISOString(),
-    users: { full_name: "Rina Susanti" },
-    mitras: { users: { full_name: "Andi Saputra" } }
-  }
-];
+
+type ReviewRow = { id: string; rating?: number | null; comment?: string | null; status?: string | null; admin_response?: string | null; admin_response_at?: string | null; created_at?: string | null; users?: { full_name?: string | null }[] | null; mitras?: { users?: { full_name?: string | null }[] | null }[] | null };
 
 export default function AdminReviewsPage() {
   const supabase = createClient();
-  const [reviews, setReviews] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [respondingReview, setRespondingReview] = useState<any>(null);
+  const [respondingReview, setRespondingReview] = useState<ReviewRow | null>(null);
   const [responseText, setResponseText] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | "published" | "hidden">("all");
+  const [ratingFilter, setRatingFilter] = useState<string>("all");
+  const [unansweredOnly, setUnansweredOnly] = useState(false);
 
   const fetchReviews = async () => {
     setLoading(true);
+    setErrorMsg(null);
     try {
       const { data, error } = await supabase
         .from('reviews')
@@ -57,6 +32,7 @@ export default function AdminReviewsPage() {
           id,
           rating,
           comment,
+          status,
           admin_response,
           admin_response_at,
           created_at,
@@ -65,29 +41,40 @@ export default function AdminReviewsPage() {
         `)
         .order('created_at', { ascending: false });
 
-      if (error) {
-        if (error.code === '42P01') {
-          // Jika tabel belum ada, gunakan mock data agar UI bisa di-preview
-          toast.info("Menggunakan data ulasan simulasi (Tabel belum tersedia)");
-          setReviews(MOCK_REVIEWS);
-        } else {
-          throw error;
-        }
-      } else {
-        setReviews(data || []);
-      }
-    } catch (err: any) {
-      toast.error("Gagal mengambil data: " + err.message);
+      if (error) throw error;
+      setReviews(data || []);
+    } catch (err) {
+      const msg = err instanceof Error ? "Gagal mengambil data: " + err.message : "Gagal mengambil data.";
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
     fetchReviews();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch sekali saat mount
   }, []);
 
-  const handleOpenResponseModal = (review: any) => {
+  const visibleReviews = reviews.filter((r) => {
+    if (statusFilter !== "all" && (r.status || "published") !== statusFilter) return false;
+    if (ratingFilter !== "all" && String(r.rating) !== ratingFilter) return false;
+    if (unansweredOnly && r.admin_response) return false;
+    return true;
+  });
+  const avgRating = reviews.length ? (reviews.reduce((s: number, r) => s + Number(r.rating || 0), 0) / reviews.length).toFixed(1) : "-";
+
+  const toggleStatus = (review: ReviewRow) => {
+    const next = (review.status || "published") === "hidden" ? "published" : "hidden";
+    startTransition(async () => {
+      const res = await setReviewStatusAction(review.id, next);
+      if (res.success) { toast.success("Berhasil", next === "hidden" ? "Ulasan disembunyikan." : "Ulasan ditampilkan kembali."); await fetchReviews(); }
+      else toast.error("Gagal", res.error || "Gagal mengubah status ulasan.");
+    });
+  };
+  const handleOpenResponseModal = (review: ReviewRow) => {
     setRespondingReview(review);
     setResponseText(review.admin_response || "");
   };
@@ -105,7 +92,7 @@ export default function AdminReviewsPage() {
     }
 
     startTransition(async () => {
-      const res = await respondToReviewAction(respondingReview.id, responseText.trim());
+      const res = await respondToReviewAction(respondingReview!.id, responseText.trim());
       if (res.success) {
         toast.success("Berhasil", "Tanggapan ulasan berhasil disimpan.");
         handleCloseModal();
@@ -122,15 +109,31 @@ export default function AdminReviewsPage() {
       <div className="flex items-center justify-between shrink-0 mb-2">
         <div className="flex flex-col gap-1">
           <h1 className="font-serif font-bold text-brand-navy text-2xl">Ulasan & Penilaian</h1>
-          <p className="text-gray-500 text-sm">Pantau kepuasan pelanggan terhadap layanan mitra dan berikan tanggapan resmi</p>
+          <p className="text-gray-500 text-sm">Pantau kepuasan pelanggan terhadap layanan mitra dan berikan tanggapan resmi · Rata-rata {avgRating} dari {reviews.length} ulasan</p>
         </div>
-      </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <select aria-label="Filter status ulasan" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "all" | "published" | "hidden")} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold bg-white">
+            <option value="all">Semua status</option><option value="published">Ditampilkan</option><option value="hidden">Disembunyikan</option>
+          </select>
+          <select aria-label="Filter rating" value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold bg-white">
+            <option value="all">Semua rating</option><option value="5">5 bintang</option><option value="4">4 bintang</option><option value="3">3 bintang</option><option value="2">2 bintang</option><option value="1">1 bintang</option>
+          </select>
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-3 py-2">
+            <input type="checkbox" checked={unansweredOnly} onChange={(e) => setUnansweredOnly(e.target.checked)} /> Belum dibalas
+          </label>
+        </div>      </div>
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 flex-1">
           <Loader2 className="w-8 h-8 animate-spin text-brand-evergreen" />
         </div>
-      ) : reviews.length > 0 ? (
+      ) : errorMsg ? (
+        <div className="flex flex-col items-center justify-center py-20 text-center bg-white rounded border border-slate-200 shadow-sm flex-1">
+          <AlertCircle size={42} className="text-red-400 mb-4" />
+          <p className="text-brand-navy font-bold text-lg font-serif">Gagal Memuat Ulasan</p>
+          <p className="text-gray-500 text-sm mt-1 max-w-md">{errorMsg}</p>
+          <button onClick={() => fetchReviews()} className="mt-5 text-xs font-bold py-2 px-4 rounded-xl bg-brand-evergreen text-white hover:bg-brand-evergreen/90 shadow-sm transition-all">Coba Lagi</button>
+        </div>      ) : reviews.length > 0 ? (
         <div className="flex flex-col flex-1 overflow-hidden rounded bg-white border border-slate-200 shadow-sm">
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-left border-collapse min-w-[900px]">
@@ -145,13 +148,13 @@ export default function AdminReviewsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 overflow-y-auto">
-                {reviews.map(review => (
+                {visibleReviews.map(review => (
                   <tr key={review.id} className="hover:bg-slate-50 transition-colors">
                     <td className="py-4 px-4 align-top">
-                      <span className="font-semibold text-brand-navy text-sm">{review.users?.full_name || "Pengguna Anonim"}</span>
+                      <span className="font-semibold text-brand-navy text-sm">{review.users?.[0]?.full_name || "Pengguna Anonim"}</span>
                     </td>
                     <td className="py-4 px-4 align-top">
-                      <span className="text-sm font-semibold text-gray-700">{review.mitras?.users?.full_name || "Mitra Anonim"}</span>
+                      <span className="text-sm font-semibold text-gray-700">{review.mitras?.[0]?.users?.[0]?.full_name || "Mitra Anonim"}</span>
                     </td>
                     <td className="py-4 px-4 align-top">
                       <div className="flex items-center gap-1 bg-amber-50 w-fit px-2 py-0.5 rounded border border-amber-200">
@@ -172,7 +175,7 @@ export default function AdminReviewsPage() {
                             <CornerDownRight size={14} className="text-brand-evergreen shrink-0 mt-0.5" />
                             <div className="flex flex-col gap-0.5">
                               <span className="font-bold text-brand-navy text-[11px]">Tanggapan CS/Admin:</span>
-                              <p className="italic text-[11.5px] leading-relaxed">"{review.admin_response}"</p>
+                              <p className="italic text-[11.5px] leading-relaxed">&quot;{review.admin_response}&quot;</p>
                               {review.admin_response_at && (
                                 <span className="text-[10px] text-gray-400 mt-1">
                                   Dijawab pada {new Date(review.admin_response_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -184,9 +187,11 @@ export default function AdminReviewsPage() {
                       </div>
                     </td>
                     <td className="py-4 px-4 text-xs text-gray-500 align-top">
-                      {new Date(review.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {new Date(review.created_at ?? "").toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
                     <td className="py-4 px-4 align-top text-center">
+                      <div className="flex flex-col gap-1.5 items-center">
+                      <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${(review.status || "published") === "hidden" ? "bg-red-50 text-red-600 border border-red-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`}>{(review.status || "published") === "hidden" ? "Disembunyikan" : "Ditampilkan"}</span>
                       <button
                         onClick={() => handleOpenResponseModal(review)}
                         className={`text-xs font-bold py-1.5 px-3 rounded-md transition-colors ${
@@ -197,6 +202,10 @@ export default function AdminReviewsPage() {
                       >
                         {review.admin_response ? "Edit Respon" : "Tanggapi"}
                       </button>
+                      <button onClick={() => toggleStatus(review)} disabled={isPending} className="text-xs font-bold py-1.5 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center gap-1 disabled:opacity-50">
+                        {(review.status || "published") === "hidden" ? <><Eye size={12} /> Tampilkan</> : <><EyeOff size={12} /> Sembunyikan</>}
+                      </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -218,12 +227,12 @@ export default function AdminReviewsPage() {
           <div className="bg-white rounded-2xl border border-slate-100 shadow-xl max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-200">
             <h3 className="font-serif font-bold text-brand-navy text-lg mb-2">Tanggapan Ulasan Resmi</h3>
             <p className="text-xs text-gray-500 mb-4">
-              Berikan tanggapan untuk ulasan dari pelanggan **{respondingReview.users?.full_name || "Pelanggan"}**. Tanggapan ini akan muncul secara publik di halaman pelanggan.
+              Berikan tanggapan untuk ulasan dari pelanggan **{respondingReview.users?.[0]?.full_name || "Pelanggan"}**. Tanggapan ini akan muncul secara publik di halaman pelanggan.
             </p>
             
             <div className="bg-slate-50 border border-slate-100 p-3 rounded-xl mb-4 text-xs text-gray-600">
               <span className="font-bold text-brand-navy block mb-1">Ulasan Pelanggan:</span>
-              <p className="italic">"{respondingReview.comment}"</p>
+              <p className="italic">&quot;{respondingReview.comment}&quot;</p>
             </div>
 
             <form onSubmit={handleSubmitResponse} className="flex flex-col gap-4">
@@ -272,3 +281,24 @@ export default function AdminReviewsPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -104,9 +104,9 @@ export async function getMitraOrdersAction(
     if (error) throw error
 
     return { success: true, data: data || [] }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Mitra Orders Error:', err)
-    return { success: false, data: [], error: err.message || 'Gagal mengambil daftar pesanan.' }
+    return { success: false, data: [], error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengambil daftar pesanan.' }
   }
 }
 
@@ -156,9 +156,9 @@ export async function acceptOrderAction(orderId: string, mitraId: string) {
     revalidatePath(`/admin/pesanan/${orderId}`)
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Accept Order Error:', err)
-    return { success: false, error: err.message || 'Gagal menerima pesanan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menerima pesanan.' }
   }
 }
 
@@ -214,9 +214,9 @@ export async function rejectOrderAction(
     revalidatePath(`/admin/pesanan/${orderId}`)
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Reject Order Error:', err)
-    return { success: false, error: err.message || 'Gagal menolak pesanan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menolak pesanan.' }
   }
 }
 
@@ -263,30 +263,65 @@ export async function updateOrderStatusAction(
       return { success: false, error: 'Anda tidak berhak mengakses pesanan ini.' }
     }
 
-    // Update status
+    // Peta transisi berurutan. completed hanya dari service_done lewat
+    // konfirmasi user/admin; mitra sendiri menandai service_done.
+    const NEXT: Record<string, string[]> = {
+      waiting_mitra: ['accepted'],
+      accepted: ['in_transit'],
+      in_transit: ['arrived'],
+      arrived: ['in_progress'],
+      in_progress: ['service_done'],
+      service_done: [],
+    }
+    if (!NEXT[order.status]?.includes(newStatus)) {
+      return { success: false, error: `Transisi status tidak sah: ${order.status} ke ${newStatus}.` }
+    }
+
+    // Foto bukti wajib untuk langkah lapangan dan harus dari bucket order_photos.
+    const PHOTO_REQUIRED = ['arrived', 'in_progress', 'service_done']
+    if (PHOTO_REQUIRED.includes(newStatus)) {
+      const photoUrl = proof?.photoUrl?.trim() ?? ''
+      const bucketMarker = '/order_photos/'
+      const idx = photoUrl.indexOf(bucketMarker)
+      if (!photoUrl || idx < 0) {
+        return { success: false, error: 'Foto bukti wajib diunggah dari aplikasi.' }
+      }
+      const path = photoUrl.slice(idx + bucketMarker.length)
+      if (!path.startsWith(`${auth.userId}/`)) {
+        return { success: false, error: 'Foto bukti bukan milik Anda.' }
+      }
+    }
+
+    // Update status (atomik terhadap status lama)
     if (newStatus === 'completed') {
       const { error: updateError } = await adminClient.rpc('complete_order_transaction', {
         p_order_id: orderId
       });
       if (updateError) throw updateError;
     } else {
-      const updatePayload: any = { status: newStatus };
+      const updatePayload: { status: string; actual_completion_time?: string } = { status: newStatus };
       if (newStatus === 'service_done') {
         updatePayload.actual_completion_time = new Date().toISOString();
       }
-      const { error: updateError } = await adminClient
+      const { data: updatedRows, error: updateError } = await adminClient
         .from('orders')
         .update(updatePayload)
         .eq('id', orderId)
+        .eq('status', order.status)
+        .select('id');
 
       if (updateError) throw updateError
+      if (!updatedRows || updatedRows.length === 0) {
+        return { success: false, error: 'Status pesanan berubah. Muat ulang lalu coba lagi.' }
+      }
     }
 
-    // 📸 Simpan foto bukti + catatan ke order_photos (jika ada)
+    // ðŸ“¸ Simpan foto bukti + catatan ke order_photos (jika ada)
     if (proof?.photoUrl || proof?.notes) {
       // Map status transisi ke step foto (accepted/arrived/started/completed)
       const stepMap: Record<string, string> = {
         accepted: 'accepted',
+        in_transit: 'transit',
         arrived: 'arrived',
         in_progress: 'started',
         service_done: 'completed',
@@ -321,7 +356,7 @@ export async function updateOrderStatusAction(
       }
     }
 
-    // 🔐 Send WhatsApp Notifications for Status Transitions (Mitra -> Client)
+    // ðŸ” Send WhatsApp Notifications for Status Transitions (Mitra -> Client)
     try {
       const { data: orderDetails } = await adminClient
         .from('orders')
@@ -342,7 +377,7 @@ export async function updateOrderStatusAction(
         const clientProfile = orderDetails.users ? (Array.isArray(orderDetails.users) ? orderDetails.users[0] : orderDetails.users) : null;
         const rawMitra = orderDetails.mitras ? (Array.isArray(orderDetails.mitras) ? orderDetails.mitras[0] : orderDetails.mitras) : null;
         const mitraProfile = rawMitra?.users ? (Array.isArray(rawMitra.users) ? rawMitra.users[0] : rawMitra.users) : null;
-        const rawHospital: any = orderDetails.hospitals;
+        const rawHospital = orderDetails.hospitals as { name?: string } | { name?: string }[] | null;
         const hospitalName = (Array.isArray(rawHospital) ? rawHospital[0]?.name : rawHospital?.name) || 'Rumah Sakit';
         const clientPhone = clientProfile?.phone;
 
@@ -353,19 +388,19 @@ export async function updateOrderStatusAction(
 
           switch (newStatus) {
             case 'accepted':
-              clientMessage = `🤝 *PESANAN DITERIMA MITRA* 🤝\n\nHalo *${clientProfile.full_name}*,\nKabar baik! Pesanan pendampingan Anda *#${orderDetails.order_number}* telah diterima oleh mitra *${mitraName}*.\n\nMitra kami akan segera mempersiapkan diri untuk mendampingi pasien pada jadwal yang ditentukan.`;
+              clientMessage = `ðŸ¤ *PESANAN DITERIMA MITRA* ðŸ¤\n\nHalo *${clientProfile.full_name}*,\nKabar baik! Pesanan pendampingan Anda *#${orderDetails.order_number}* telah diterima oleh mitra *${mitraName}*.\n\nMitra kami akan segera mempersiapkan diri untuk mendampingi pasien pada jadwal yang ditentukan.`;
               break;
             case 'in_transit':
-              clientMessage = `🚗 *MITRA DALAM PERJALANAN* 🚗\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping Anda, *${mitraName}*, saat ini sedang dalam perjalanan menuju *${hospitalName}* untuk bertugas.`;
+              clientMessage = `ðŸš— *MITRA DALAM PERJALANAN* ðŸš—\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping Anda, *${mitraName}*, saat ini sedang dalam perjalanan menuju *${hospitalName}* untuk bertugas.`;
               break;
             case 'arrived':
-              clientMessage = `📍 *MITRA TIBA DI LOKASI* 📍\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping Anda, *${mitraName}*, telah tiba di *${hospitalName}* dan siap mendampingi pasien *${orderDetails.patient_name}*.`;
+              clientMessage = `ðŸ“ *MITRA TIBA DI LOKASI* ðŸ“\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping Anda, *${mitraName}*, telah tiba di *${hospitalName}* dan siap mendampingi pasien *${orderDetails.patient_name}*.`;
               break;
             case 'in_progress':
-              clientMessage = `💼 *PENDAMPINGAN DIMULAI* 💼\n\nHalo *${clientProfile.full_name}*,\nPendampingan pasien *${orderDetails.patient_name}* di *${hospitalName}* oleh mitra *${mitraName}* telah resmi dimulai.`;
+              clientMessage = `ðŸ’¼ *PENDAMPINGAN DIMULAI* ðŸ’¼\n\nHalo *${clientProfile.full_name}*,\nPendampingan pasien *${orderDetails.patient_name}* di *${hospitalName}* oleh mitra *${mitraName}* telah resmi dimulai.`;
               break;
             case 'service_done':
-              clientMessage = `🎉 *PENDAMPINGAN SELESAI* 🎉\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping *${mitraName}* telah menyatakan bahwa tugas pendampingan untuk *${orderDetails.patient_name}* telah selesai dilaksanakan.\n\nMohon buka dasbor aplikasi Penjaga Hati Anda dan berikan Konfirmasi Selesai serta review Anda. Terima kasih!`;
+              clientMessage = `ðŸŽ‰ *PENDAMPINGAN SELESAI* ðŸŽ‰\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping *${mitraName}* telah menyatakan bahwa tugas pendampingan untuk *${orderDetails.patient_name}* telah selesai dilaksanakan.\n\nMohon buka dasbor aplikasi Penjaga Hati Anda dan berikan Konfirmasi Selesai serta review Anda. Terima kasih!`;
               break;
           }
 
@@ -383,9 +418,9 @@ export async function updateOrderStatusAction(
     revalidatePath(`/admin/pesanan/${orderId}`)
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update Order Status Error:', err)
-    return { success: false, error: err.message || 'Gagal memperbarui status pesanan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui status pesanan.' }
   }
 }
 
@@ -427,9 +462,9 @@ export async function getMitraOrderDetailAction(orderId: string, mitraId: string
     }
 
     return { success: true, data: order }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Mitra Order Detail Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -470,9 +505,9 @@ export async function getMitraOrderStatsAction(mitraId: string) {
     }
 
     return { success: true, data: stats }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Mitra Order Stats Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -504,8 +539,21 @@ export async function uploadWorkflowPhotoAction(formData: FormData) {
       return { success: false, error: 'File harus berupa gambar.' }
     }
 
+    const ALLOWED_STEPS = ['accepted', 'transit', 'arrived', 'started', 'completed', 'photo']
+    if (!ALLOWED_STEPS.includes(step)) {
+      return { success: false, error: 'Langkah foto tidak valid.' }
+    }
+    const extMap: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
+    const fileExt = extMap[file.type]
+    if (!fileExt) {
+      return { success: false, error: 'Format gambar tidak didukung.' }
+    }
+
     const adminClient = createAdminClient()
-    const fileExt = file.name.split('.').pop() || 'jpg'
+    const { data: mitraRow } = await adminClient.from('mitras').select('id').eq('user_id', user.id).maybeSingle()
+    if (!mitraRow) return { success: false, error: 'Bukan mitra.' }
+    const { data: ownedOrder } = await adminClient.from('orders').select('id').eq('id', orderId).eq('mitra_id', mitraRow.id).maybeSingle()
+    if (!ownedOrder) return { success: false, error: 'Pesanan bukan milik Anda.' }
     const fileName = `${user.id}/${orderId}-${step}-${Date.now()}.${fileExt}`
     const buffer = Buffer.from(await file.arrayBuffer())
 
@@ -521,9 +569,9 @@ export async function uploadWorkflowPhotoAction(formData: FormData) {
 
     const { data: publicUrlData } = adminClient.storage.from('order_photos').getPublicUrl(fileName)
     return { success: true, publicUrl: publicUrlData.publicUrl }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Upload Workflow Photo Error:', err)
-    return { success: false, error: err.message || 'Gagal mengunggah foto.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengunggah foto.' }
   }
 }
 
@@ -606,9 +654,9 @@ export async function submitAttendanceAction(
 
     revalidatePath(`/mitra/pesanan/${orderId}`)
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Submit Attendance Error:', err)
-    return { success: false, error: err.message || 'Gagal menyimpan absensi.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menyimpan absensi.' }
   }
 }
 
@@ -629,9 +677,9 @@ export async function getOrderPhotosAction(orderId: string) {
 
     if (error) throw error
     return { success: true, data: data || [] }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Order Photos Error:', err)
-    return { success: false, data: [], error: err.message }
+    return { success: false, data: [], error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -652,9 +700,12 @@ export async function getOrderAttendancesAction(orderId: string) {
 
     if (error) throw error
     return { success: true, data: data || [] }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Order Attendances Error:', err)
-    return { success: false, data: [], error: err.message }
+    return { success: false, data: [], error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
+
+
+
 

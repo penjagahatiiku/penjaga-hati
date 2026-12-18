@@ -1,5 +1,11 @@
 import { ArrowLeft, ArrowRight, UserCheck } from "lucide-react";
 import React, { useState } from "react";
+import Image from "next/image";
+import type { BookingMitra, BookingPackage } from "./booking-props";
+
+// Kolom tambahan dari query booking (is_verified mitra, duration_unit paket).
+type ScheduleMitra = BookingMitra & { is_verified?: boolean | null };
+type SchedulePackage = BookingPackage & { duration_unit?: string | null };
 
 interface SchedulePackageStepProps {
   formData: {
@@ -11,8 +17,9 @@ interface SchedulePackageStepProps {
     packageId: string;
   };
   handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
-  filteredMitras: any[];
-  packages: any[];
+  filteredMitras: ScheduleMitra[];
+  packages: SchedulePackage[];
+  onMitraChange: (mitraId: string) => void;
   handlePrev: () => void;
   handleNext: () => void;
 }
@@ -28,6 +35,7 @@ export default function SchedulePackageStep({
   handleChange,
   filteredMitras,
   packages,
+  onMitraChange,
   handlePrev,
   handleNext,
 }: SchedulePackageStepProps) {
@@ -37,7 +45,7 @@ export default function SchedulePackageStep({
   const formatRupiah = (price: number) => 
     new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(price);
 
-  const groupedPackages = packages.reduce((acc: Record<string, any[]>, pkg) => {
+  const groupedPackages = packages.reduce((acc: Record<string, SchedulePackage[]>, pkg) => {
     const tier = pkg.tier || "bronze";
     if (!acc[tier]) acc[tier] = [];
     acc[tier].push(pkg);
@@ -83,6 +91,7 @@ export default function SchedulePackageStep({
             {filteredMitras.map((m) => {
               const specs = m.specializations || ["Pendamping Pasien"];
               const isSelected = selectedMitra === m.id;
+              const mUser = Array.isArray(m.users) ? m.users[0] : m.users;
               
               return (
                 <button
@@ -90,7 +99,7 @@ export default function SchedulePackageStep({
                   type="button"
                   onClick={() => {
                     setSelectedMitra(m.id);
-                    handleChange({ target: { name: "mitraId", value: m.id } } as any);
+                    onMitraChange(m.id);
                   }}
                   className={`rounded-2xl border-2 p-4 text-left transition-all hover:shadow-md ${
                     isSelected 
@@ -100,22 +109,22 @@ export default function SchedulePackageStep({
                 >
                   {/* Avatar + Info */}
                   <div className="flex items-center gap-3 mb-3">
-                    {m.users?.avatar_url ? (
-                      <img
-                        src={m.users.avatar_url}
-                        alt={m.users?.full_name || "Mitra"}
-                        className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                    {mUser?.avatar_url ? (
+                      <Image
+                        src={mUser.avatar_url}
+                        alt={mUser?.full_name || "Mitra"}
+                        width={48} height={48} className="w-12 h-12 rounded-full object-cover border border-slate-200"
                       />
                     ) : (
                       <div className={`w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold text-white ${
                         m.gender === "Perempuan" ? "bg-pink-500" : "bg-blue-500"
                       }`}>
-                        {(m.users?.full_name || "M").charAt(0)}
+                        {(mUser?.full_name || "M").charAt(0)}
                       </div>
                     )}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1">
-                        <p className="font-bold text-indigo-950 text-sm truncate">{m.users?.full_name || "Mitra Penjaga Hati"}</p>
+                        <p className="font-bold text-indigo-950 text-sm truncate">{mUser?.full_name || "Mitra Penjaga Hati"}</p>
                         {m.is_verified && (
                           <UserCheck size={13} className="text-emerald-500 shrink-0" />
                         )}
@@ -268,3 +277,6 @@ export default function SchedulePackageStep({
     </div>
   );
 }
+
+
+

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { 
@@ -7,21 +7,49 @@ import {
   Clock, 
   CheckCircle2, 
   XCircle, 
-  ArrowUpRight, 
+
   Search, 
   X,
-  FileText,
   AlertTriangle,
-  ArrowDownCircle,
-  ArrowUpCircle,
+  Download,
   Percent
 } from "lucide-react";
 import { approveWithdrawal, rejectWithdrawal } from "../actions";
 import { toast } from "@/utils/toast";
 
+type WithdrawalUser = {
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+};
+
+export type WithdrawalRow = {
+  id: string;
+  amount: number | string | null;
+  bank_name: string | null;
+  bank_account_number: string | null;
+  bank_account_name: string | null;
+  status: string | null;
+  requested_at: string | null;
+  completed_at: string | null;
+  created_at?: string | null;
+  approved_at?: string | null;
+  rejection_reason: string | null;
+  mitras?: { users: WithdrawalUser[] | null }[] | null;
+};
+
+export type PaymentRow = {
+  id: string;
+  amount: number | string | null;
+  status: string | null;
+  method: string | null;
+  created_at: string | null;
+  users?: { full_name: string | null }[] | null;
+};
+
 interface KeuanganClientProps {
-  withdrawals: any[];
-  payments: any[];
+  withdrawals: WithdrawalRow[];
+  payments: PaymentRow[];
   commPercent: number;
   ownerId: string;
 }
@@ -65,7 +93,7 @@ export default function KeuanganClient({
 
   // 2. Filter withdrawals
   const filteredWithdrawals = withdrawals.filter((w) => {
-    const user = w.mitras?.users;
+    const user = w.mitras?.[0]?.users?.[0];
     const matchesSearch =
       user?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       w.bank_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -84,13 +112,33 @@ export default function KeuanganClient({
   // 3. Filter payments
   const filteredPayments = payments.filter((p) => {
     return (
-      p.users?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      p.users?.[0]?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.method?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.status?.toLowerCase().includes(searchTerm.toLowerCase())
     );
   });
 
   // Action handlers
+  const handleExportCSV = () => {
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = activeTab === "withdrawals"
+      ? [
+          ["ID", "Mitra", "Bank", "Nomor Rekening", "Atas Nama", "Nominal", "Status", "Alasan Tolak", "Diajukan", "Disetujui"],
+          ...filteredWithdrawals.map((w) => [w.id, w.mitras?.[0]?.users?.[0]?.full_name ?? "-", w.bank_name ?? "-", w.bank_account_number ?? "-", w.bank_account_name ?? "-", Number(w.amount ?? 0), w.status ?? "-", w.rejection_reason ?? "-", w.requested_at ?? w.created_at ?? "-", w.approved_at ?? w.completed_at ?? "-"]),
+        ]
+      : [
+          ["ID", "Pelanggan", "Metode", "Nominal", "Status", "Tanggal"],
+          ...filteredPayments.map((p) => [p.id, p.users?.[0]?.full_name ?? "-", p.method ?? "-", Number(p.amount ?? 0), p.status ?? "-", p.created_at ?? "-"]),
+        ];
+    const csv = "Ã¯Â»Â¿" + rows.map((r: unknown[]) => r.map(esc).join(";")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `keuangan-${activeTab}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const handleApprove = async (id: string) => {
     const confirmApprove = await toast.confirm("Konfirmasi Penarikan", "Apakah Anda yakin ingin menyetujui dan menandai penarikan dana ini sebagai Selesai/Terbayar?");
     if (!confirmApprove) return;
@@ -106,8 +154,8 @@ export default function KeuanganClient({
       } else {
         toast.error("Gagal Menyetujui", res.error || "Gagal memperbarui status penarikan.");
       }
-    } catch (err: any) {
-      toast.error("Terjadi Kesalahan", err.message || "Gagal menghubungi server.");
+    } catch (err) {
+      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : null) || "Gagal menghubungi server.");
     } finally {
       setLoadingActionId(null);
     }
@@ -140,8 +188,8 @@ export default function KeuanganClient({
       } else {
         toast.error("Gagal Menolak", res.error || "Gagal memperbarui status penarikan.");
       }
-    } catch (err: any) {
-      toast.error("Terjadi Kesalahan", err.message || "Gagal menghubungi server.");
+    } catch (err) {
+      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : null) || "Gagal menghubungi server.");
     } finally {
       setLoadingActionId(null);
     }
@@ -198,6 +246,12 @@ export default function KeuanganClient({
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="flex justify-end shrink-0">
+        <button onClick={handleExportCSV} className="flex items-center gap-2 rounded-xl bg-white border border-slate-200 px-4 py-2 text-sm font-bold text-brand-navy shadow-sm hover:bg-slate-50">
+          <Download size={16} /> Export CSV
+        </button>
       </div>
 
       {/* Tabs Control */}
@@ -285,7 +339,7 @@ export default function KeuanganClient({
               <tbody className="divide-y divide-slate-100 text-xs">
                 {filteredWithdrawals.length > 0 ? (
                   filteredWithdrawals.map((w) => {
-                    const user = w.mitras?.users;
+                    const user = w.mitras?.[0]?.users?.[0];
                     const isPending = w.status === "pending";
                     const isProcessing = loadingActionId === w.id;
 
@@ -327,7 +381,7 @@ export default function KeuanganClient({
 
                         {/* Date Requested */}
                         <td className="px-6 py-4 font-semibold text-slate-500">
-                          {new Date(w.requested_at).toLocaleDateString("id-ID", {
+                          {new Date(w.requested_at ?? "").toLocaleDateString("id-ID", {
                             day: "numeric",
                             month: "long",
                             year: "numeric",
@@ -356,7 +410,7 @@ export default function KeuanganClient({
                             )}
                             {w.rejection_reason && (
                               <span className="text-[9px] text-slate-400 italic block mt-1 max-w-xs truncate" title={w.rejection_reason}>
-                                Ket: "{w.rejection_reason}"
+                                Ket: &quot;{w.rejection_reason}&quot;
                               </span>
                             )}
                           </div>
@@ -424,7 +478,7 @@ export default function KeuanganClient({
                         </td>
                         <td className="px-6 py-4">
                           <span className="font-bold text-slate-800 text-[13px]">
-                            {p.users?.full_name || "Tanpa Nama"}
+                            {p.users?.[0]?.full_name || "Tanpa Nama"}
                           </span>
                         </td>
                         <td className="px-6 py-4">
@@ -433,7 +487,7 @@ export default function KeuanganClient({
                               {p.method || "Transfer Bank"}
                             </span>
                             <span className="text-[10px] text-slate-400 mt-0.5">
-                              {new Date(p.created_at).toLocaleString("id-ID")}
+                              {new Date(p.created_at ?? "").toLocaleString("id-ID")}
                             </span>
                           </div>
                         </td>
@@ -523,3 +577,23 @@ export default function KeuanganClient({
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createAdminClient } from '@/utils/supabase/admin'
 import { requireAdmin } from '@/utils/auth/admin'
@@ -6,6 +6,8 @@ import { revalidatePath } from 'next/cache'
 
 export async function getPackagesAction() {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
     const adminClient = createAdminClient()
     const { data, error } = await adminClient
       .from('service_packages')
@@ -14,45 +16,71 @@ export async function getPackagesAction() {
       
     if (error) throw error
     return { success: true, data }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Get Packages Error:", err)
-    return { success: false, error: err.message || 'Gagal mengambil paket layanan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengambil paket layanan.' }
   }
 }
 
-export async function addPackageAction(data: { name: string, description: string, duration_hours: number, price_per_hour: number, base_price: number; tier?: string }) {
+type PackageInput = { name: string, description: string, duration_hours: number, price_per_hour: number, base_price: number; tier?: string }
+
+const cleanPackage = (data: PackageInput): PackageInput & { price_per_unit: number } => ({
+  name: data.name?.trim() ?? '',
+  description: data.description?.trim() ?? '',
+  duration_hours: Number(data.duration_hours) || 0,
+  price_per_hour: Number(data.price_per_hour) || 0,
+  base_price: Number(data.base_price) || 0,
+  tier: data.tier?.trim() || undefined,
+  price_per_unit: Number(data.base_price) || 0,
+})
+
+const validatePackage = (data: PackageInput): string | null => {
+  const c = cleanPackage(data)
+  if (c.name.length < 3) return 'Nama paket wajib diisi (min 3 karakter).'
+  if (!(c.duration_hours > 0) || c.duration_hours > 720) return 'Durasi paket tidak valid.'
+  if (!(c.base_price > 0)) return 'Harga paket harus lebih dari 0.'
+  if (c.tier && !['bronze', 'silver', 'gold'].includes(c.tier.toLowerCase())) return 'Tier paket tidak dikenal.'
+  return null
+}
+
+export async function addPackageAction(data: PackageInput) {
   try {
     const auth = await requireAdmin()
     if ('error' in auth) return { success: false, error: auth.error }
+    const invalid = validatePackage(data)
+    if (invalid) return { success: false, error: invalid }
     const adminClient = createAdminClient()
-    const { error } = await adminClient.from('service_packages').insert({ ...data, price_per_unit: data.base_price })
+    const { error } = await adminClient.from('service_packages').insert(cleanPackage(data))
     
     if (error) throw error
     
     revalidatePath('/admin/packages')
     revalidatePath('/booking')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Add Package Error:", err)
-    return { success: false, error: err.message || 'Gagal menambahkan paket layanan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menambahkan paket layanan.' }
   }
 }
 
-export async function updatePackageAction(id: string, data: { name: string, description: string, duration_hours: number, price_per_hour: number, base_price: number; tier?: string }) {
+export async function updatePackageAction(id: string, data: PackageInput) {
   try {
     const auth = await requireAdmin()
     if ('error' in auth) return { success: false, error: auth.error }
+    const invalid = validatePackage(data)
+    if (invalid) return { success: false, error: invalid }
     const adminClient = createAdminClient()
-    const { error } = await adminClient.from('service_packages').update({ ...data, price_per_unit: data.base_price }).eq('id', id)
+    const { data: updatedRows, error } = await adminClient.from('service_packages').update(cleanPackage(data)).eq('id', id).select('id')
     
     if (error) throw error
+    if (!updatedRows || updatedRows.length === 0) return { success: false, error: 'Paket tidak ditemukan.' }
     
     revalidatePath('/admin/packages')
     revalidatePath('/booking')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Update Package Error:", err)
-    return { success: false, error: err.message || 'Gagal memperbarui paket layanan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui paket layanan.' }
   }
 }
 
@@ -62,41 +90,18 @@ export async function deletePackageAction(id: string) {
     if ('error' in auth) return { success: false, error: auth.error }
     const adminClient = createAdminClient()
     
-    // First, get all orders that reference this package
-    const { data: orders, error: ordersGetError } = await adminClient
+    // Tolak hapus bila paket masih dirujuk order: riwayat transaksi tidak boleh hilang.
+    const { count, error: ordersGetError } = await adminClient
       .from('orders')
-      .select('id')
+      .select('id', { count: 'exact', head: true })
       .eq('package_id', id)
-    
-    if (ordersGetError) {
-      console.warn("Warning getting related orders:", ordersGetError)
+
+    if (ordersGetError) throw ordersGetError
+    if ((count ?? 0) > 0) {
+      return { success: false, error: `Paket masih dipakai ${count} pesanan. Nonaktifkan lewat edit harga/nama bila perlu, jangan hapus.` }
     }
-    
-    // Delete payments that reference these orders
-    if (orders && orders.length > 0) {
-      const orderIds = orders.map(o => o.id)
-      
-      const { error: paymentsError } = await adminClient
-        .from('payments')
-        .delete()
-        .in('order_id', orderIds)
-      
-      if (paymentsError) {
-        console.warn("Warning deleting related payments:", paymentsError)
-      }
-      
-      // Then delete the orders
-      const { error: ordersDeleteError } = await adminClient
-        .from('orders')
-        .delete()
-        .in('id', orderIds)
-      
-      if (ordersDeleteError) {
-        console.warn("Warning deleting related orders:", ordersDeleteError)
-      }
-    }
-    
-    // Finally, delete the package
+
+    // Akhirnya, hapus paket yang tidak terpakai
     const { error } = await adminClient.from('service_packages').delete().eq('id', id)
     
     if (error) throw error
@@ -104,8 +109,9 @@ export async function deletePackageAction(id: string) {
     revalidatePath('/admin/packages')
     revalidatePath('/booking')
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Delete Package Error:", err)
-    return { success: false, error: err.message || 'Gagal menghapus paket layanan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menghapus paket layanan.' }
   }
 }
+

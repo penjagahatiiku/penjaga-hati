@@ -1,10 +1,11 @@
-"use client";
+﻿"use client";
 
 import { ReactNode, useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { adminFetch } from "@/utils/admin/api";
+import RoleGuard from "@/components/auth/RoleGuard";
 import { 
   LayoutDashboard, 
   FileText, 
@@ -17,9 +18,12 @@ import {
   LogOut,
   MessageSquare,
   Settings,
+  History,
+  Wallet,
   Package,
   Loader2,
-  ShieldAlert
+  Scale,
+  Landmark
 } from "lucide-react";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
@@ -36,7 +40,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [stats, setStats] = useState({
     pendingOrders: 0,
     pendingPayments: 0,
-    pendingMitra: 0
+    pendingMitra: 0,
+    pendingWithdrawals: 0
   });
 
   useEffect(() => {
@@ -67,12 +72,13 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       }
 
       // Fetch sidebar badge counts via API (bukan Server Action, aman dari version skew)
-      const res = await adminFetch<{ pendingOrders: number; pendingPayments: number; pendingMitra: number }>('/api/admin/orders/stats');
+      const res = await adminFetch<{ pendingOrders: number; pendingPayments: number; pendingMitra: number; pendingWithdrawals?: number }>('/api/admin/orders/stats');
       if (res.success && res.data) {
         setStats({
           pendingOrders: res.data.pendingOrders,
           pendingPayments: res.data.pendingPayments,
-          pendingMitra: res.data.pendingMitra
+          pendingMitra: res.data.pendingMitra,
+          pendingWithdrawals: res.data.pendingWithdrawals ?? 0
         });
       }
     };
@@ -87,7 +93,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       const { createClient } = await import('@/utils/supabase/client');
       const supabase = createClient();
       await supabase.auth.signOut();
-      window.location.href = '/auth/login';
+      router.push('/auth/login'); router.refresh();
     } catch (err) {
       console.error('Logout error:', err);
       setIsLoggingOut(false);
@@ -141,6 +147,10 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       title: "Sistem",
       items: [
         { name: "Pengaturan", href: "/admin/settings", icon: Settings },
+        { name: "Rekening Bank", href: "/admin/bank-accounts", icon: Landmark },
+        { name: "Penarikan Mitra", href: "/admin/penarikan", icon: Wallet, badge: stats.pendingWithdrawals, badgeColor: "bg-amber-500" },
+        { name: "Sengketa", href: "/admin/sengketa", icon: Scale },
+        { name: "Log Aktivitas", href: "/admin/audit", icon: History },
       ]
     }
   ];
@@ -213,7 +223,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                           {item.name}
                         </span>
 
-                        {/* Badge — tanpa animate-pulse */}
+                        {/* Badge â€” tanpa animate-pulse */}
                         {item.badge !== undefined && item.badge > 0 && showText && (
                           <span className={`rounded-full py-0.5 px-2 text-[10px] font-black ${
                             isActive ? "bg-white text-brand-evergreen" : `${item.badgeColor} text-white`
@@ -241,7 +251,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               <div className={`flex items-center p-3 rounded bg-white/5 gap-3 transition-all duration-300 border border-white/5 ${!isSidebarExpanded && "lg:justify-center lg:px-2"}`}>
                 {adminUser?.avatarUrl ? (
                   <div className="relative w-10 h-10 rounded-full overflow-hidden shrink-0 border-2 border-white/10 shadow-lg">
-                    <img src={adminUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover rounded-full" />
+                    <Image src={adminUser.avatarUrl} alt="Avatar" fill sizes="40px" className="object-cover rounded-full" />
                   </div>
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-brand-evergreen to-emerald-400 flex items-center justify-center text-white font-black shrink-0 border-2 border-white/10 shadow-lg text-sm">
@@ -300,9 +310,17 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
           {/* Content Wrapper */}
           <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#F9FAFB]">
-            {children}
+            <RoleGuard allowedRoles={["admin", "owner", "keuangan"]} fallbackUrl="/user/dashboard">
+              {children}
+            </RoleGuard>
           </div>
         </main>
       </div>
   );
 }
+
+
+
+
+
+

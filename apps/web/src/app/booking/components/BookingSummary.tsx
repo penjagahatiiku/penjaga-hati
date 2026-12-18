@@ -1,3 +1,5 @@
+import type { BookingHospital, BookingMitra, BookingPackage } from "./booking-props";
+
 interface BookingSummaryProps {
   formData: {
     hospitalId: string;
@@ -5,9 +7,9 @@ interface BookingSummaryProps {
     durationHours: string;
     packageId: string;
   };
-  hospitals: any[];
-  mitras: any[];
-  packages: any[];
+  hospitals: BookingHospital[];
+  mitras: BookingMitra[];
+  packages: BookingPackage[];
   getPackagePrice: () => number;
 }
 
@@ -20,6 +22,7 @@ export default function BookingSummary({
 }: BookingSummaryProps) {
   const selectedHospital = hospitals.find(h => h.id === formData.hospitalId);
   const selectedMitra = mitras.find(m => m.id === formData.mitraId);
+  const mitraUser = Array.isArray(selectedMitra?.users) ? selectedMitra.users[0] : selectedMitra?.users;
   const selectedPackage = packages.find(p => p.id === formData.packageId);
 
   return (
@@ -37,7 +40,7 @@ export default function BookingSummary({
           <div className="flex items-center justify-between gap-4">
             <span className="text-slate-400">Mitra Pendamping</span>
             <span className="font-bold text-indigo-950 text-right max-w-[140px] truncate">
-              {selectedMitra?.users?.full_name || "—"}
+              {mitraUser?.full_name || "—"}
             </span>
           </div>
           <div className="flex items-center justify-between gap-4">

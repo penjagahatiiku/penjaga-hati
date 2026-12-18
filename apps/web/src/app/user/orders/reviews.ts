@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -46,6 +46,7 @@ export async function submitReviewAction(
       .eq('id', orderId)
       .eq('user_id', user.id)
       .eq('mitra_id', mitraId)
+      .neq('status', 'hidden')
       .eq('status', 'completed')
       .single()
 
@@ -84,8 +85,9 @@ export async function submitReviewAction(
     // Get all ratings for this mitra
     const { data: reviews } = await adminClient
       .from('reviews')
-      .select('rating')
+      .select('rating, status')
       .eq('mitra_id', mitraId)
+      .neq('status', 'hidden')
 
     if (reviews) {
       const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
@@ -114,9 +116,9 @@ export async function submitReviewAction(
     revalidatePath('/admin/reviews')
 
     return { success: true, data: review }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Submit Review Error:', err)
-    return { success: false, error: err.message || 'Gagal mengirim review.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengirim review.' }
   }
 }
 
@@ -162,7 +164,7 @@ export async function updateReviewAction(
     }
 
     // Prepare update data
-    const updateData: any = {}
+    const updateData: Record<string, unknown> = {}
     if (data.rating !== undefined) updateData.rating = data.rating
     if (data.comment !== undefined) updateData.comment = data.comment.trim()
 
@@ -177,8 +179,9 @@ export async function updateReviewAction(
     // Recalculate mitra's average rating
     const { data: reviews } = await adminClient
       .from('reviews')
-      .select('rating')
+      .select('rating, status')
       .eq('mitra_id', review.mitra_id)
+      .neq('status', 'hidden')
 
     if (reviews) {
       const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
@@ -197,9 +200,9 @@ export async function updateReviewAction(
     revalidatePath('/admin/reviews')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update Review Error:', err)
-    return { success: false, error: err.message || 'Gagal memperbarui review.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui review.' }
   }
 }
 
@@ -240,8 +243,9 @@ export async function deleteReviewAction(reviewId: string) {
     // Recalculate mitra's average rating
     const { data: reviews } = await adminClient
       .from('reviews')
-      .select('rating')
+      .select('rating, status')
       .eq('mitra_id', review.mitra_id)
+      .neq('status', 'hidden')
 
     if (reviews && reviews.length > 0) {
       const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
@@ -269,9 +273,9 @@ export async function deleteReviewAction(reviewId: string) {
     revalidatePath('/admin/reviews')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Delete Review Error:', err)
-    return { success: false, error: err.message || 'Gagal menghapus review.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menghapus review.' }
   }
 }
 
@@ -326,9 +330,9 @@ export async function getUserReviewsAction(limit: number = 10, offset: number = 
         offset
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get User Reviews Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -371,9 +375,9 @@ export async function getReviewDetailAction(reviewId: string) {
     }
 
     return { success: true, data: review }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Review Detail Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -425,8 +429,11 @@ export async function respondToReviewAction(
     revalidatePath('/user/orders/[id]', 'layout')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Respond to Review Error:', err)
-    return { success: false, error: err.message || 'Gagal menanggapi ulasan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menanggapi ulasan.' }
   }
 }
+
+
+

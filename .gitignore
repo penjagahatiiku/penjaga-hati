@@ -45,3 +45,6 @@ yarn-error.log*
 
 # database backups (never commit dumps)
 backups/
+.open-next/
+.wrangler/
+.env.local

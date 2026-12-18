@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import Footer from "@/components/layout/Footer";
@@ -10,10 +10,12 @@ import { initFloatingLeaves, initParticles, initCounterAnimations } from "@/util
 import { createClient } from "@/utils/supabase/client";
 import { getHomePackagesAction } from "@/app/home-actions";
 
+type ServicePackage = { id: string; name?: string | null; tier?: string | null; base_price?: number | null; price_per_unit?: number | null; [key: string]: unknown };
+
 export default function Home() {
   const [statsData, setStatsData] = useState({ orders: 0, mitras: 0 });
-  const [packages, setPackages] = useState<any[]>([]);
-  const [tierGroups, setTierGroups] = useState<Record<string, any[]>>({});
+  const [, setPackages] = useState<ServicePackage[]>([]);
+  const [tierGroups, setTierGroups] = useState<Record<string, ServicePackage[]>>({});
 
   useEffect(() => {
     initAllScrollAnimations();
@@ -38,12 +40,12 @@ export default function Home() {
       const res = await getHomePackagesAction();
       if (res.success && res.packages) {
         setPackages(res.packages);
-        const groups = res.packages.reduce((acc: Record<string, any[]>, pkg: any) => {
+        const groups = res.packages.reduce((acc: Record<string, ServicePackage[]>, pkg: ServicePackage) => {
           const tier = pkg.tier || "bronze";
           if (!acc[tier]) acc[tier] = [];
           acc[tier].push(pkg);
           return acc;
-        }, {} as Record<string, any[]>);
+        }, {} as Record<string, ServicePackage[]>);
         setTierGroups(groups);
       }
       const { count: orderCount } = await supabase.from("orders").select("*", { count: "exact", head: true });
@@ -271,7 +273,7 @@ export default function Home() {
               Pilih Tier Pendampingan Terbaik
             </h2>
             <p className="text-gray-600 text-base sm:text-[17px] leading-relaxed max-w-2xl">
-              Tiga level paket dengan fitur lengkap — dari kunjungan singkat hingga perawatan intensif berminggu-minggu.
+              Tiga level paket dengan fitur lengkap â€” dari kunjungan singkat hingga perawatan intensif berminggu-minggu.
             </p>
           </div>
 
@@ -280,7 +282,7 @@ export default function Home() {
               const info = tierInfo[tierKey];
               const tierPkgs = tierGroups[tierKey] || [];
               const featured = tierKey === "silver";
-              const minPrice = tierPkgs.length > 0 ? Math.min(...tierPkgs.map((p: any) => Number(p.base_price ?? p.price_per_unit) || Infinity)) : 0;
+              const minPrice = tierPkgs.length > 0 ? Math.min(...tierPkgs.map((p) => Number(p.base_price ?? p.price_per_unit) || Infinity)) : 0;
 
               return (
                 <div
@@ -296,7 +298,7 @@ export default function Home() {
                   {featured && (
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap">
                       <div className="rounded-full py-1.5 px-4 bg-amber-400 shadow-lg">
-                        <div className="font-bold text-emerald-900 text-[11px] tracking-wider">⭐ PALING DIMINATI</div>
+                        <div className="font-bold text-emerald-900 text-[11px] tracking-wider">â­ PALING DIMINATI</div>
                       </div>
                     </div>
                   )}
@@ -331,7 +333,7 @@ export default function Home() {
                   <div className={`w-full h-px ${featured ? "bg-white/20" : "bg-gradient-to-r from-gray-200 to-emerald-200"}`} />
 
                   <div className="flex flex-col gap-3 flex-1">
-                    {tierPkgs.slice(0, 3).map((pkg: any) => (
+                    {tierPkgs.slice(0, 3).map((pkg) => (
                       <div key={pkg.id} className={`flex items-start gap-2 text-sm ${featured ? "text-white/90" : "text-gray-700"}`}>
                         <CheckCircle2 size={16} className={`mt-0.5 flex-shrink-0 ${featured ? "text-white/85" : "text-emerald-600"}`} />
                         <div className="min-w-0">
@@ -356,7 +358,7 @@ export default function Home() {
           </div>
 
           <Link href="/booking" className="inline-flex items-center gap-2 text-emerald-600 font-semibold hover:gap-3 transition-all">
-            Lihat semua paket →
+            Lihat semua paket â†’
           </Link>
         </section>
 
@@ -378,13 +380,13 @@ export default function Home() {
                 </button>
               </div>
               <div className="hidden md:block absolute top-8 left-8 bg-white/12 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white font-medium whitespace-nowrap animate-float">
-                👩‍⚕️ Perawat Profesional
+                ðŸ‘©â€âš•ï¸ Perawat Profesional
               </div>
               <div className="hidden md:block absolute top-1/2 right-8 bg-white/12 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white font-medium whitespace-nowrap animate-float">
-                💚 Pendampingan Penuh Hati
+                ðŸ’š Pendampingan Penuh Hati
               </div>
               <div className="hidden md:block absolute bottom-8 left-1/4 bg-white/12 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white font-medium whitespace-nowrap animate-float">
-                ⭐ Rating 4.9 / 5
+                â­ Rating 4.9 / 5
               </div>
             </div>
           </div>
@@ -419,3 +421,11 @@ export default function Home() {
     </>
   );
 }
+
+
+
+
+
+
+
+

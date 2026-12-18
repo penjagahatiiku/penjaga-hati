@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import * as Sentry from '@sentry/nextjs'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { verifyMidtransSignature, amountsMatch, mapMidtransStatus, MidtransNotification } from '@/lib/midtrans'
 
@@ -61,17 +62,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, status: payment.status })
     }
 
-    // Update payment status
-    await adminClient
-      .from('payments')
-      .update({
-        status: mapped.paymentStatus,
-        payment_type: body.payment_type || null,
-        verified_at: mapped.paymentStatus === 'verified' ? new Date().toISOString() : null,
-      })
-      .eq('id', payment.id)
+    // Update payment status (jangan turunkan verified/completed)
+    if (!['verified', 'completed'].includes(payment.status)) {
+      await adminClient
+        .from('payments')
+        .update({
+          status: mapped.paymentStatus,
+          payment_type: body.payment_type || null,
+          verified_at: mapped.paymentStatus === 'verified' ? new Date().toISOString() : null,
+        })
+        .eq('id', payment.id)
+    }
 
-    // Update order status if needed
+    // Update order status hanya bila masih menunggu pembayaran.
     if (mapped.orderStatus && payment.order_id) {
       await adminClient
         .from('orders')
@@ -79,6 +82,7 @@ export async function POST(req: NextRequest) {
           status: mapped.orderStatus,
         })
         .eq('id', payment.order_id)
+        .eq('status', 'pending_payment')
     }
 
     console.log(`✅ Midtrans webhook processed: ${midtransOrderId} → ${mapped.paymentStatus}`)
@@ -87,6 +91,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Internal error'
     console.error('Midtrans Notification Error:', err)
+    Sentry.captureException(err, { tags: { route: 'midtrans-notification' } })
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }

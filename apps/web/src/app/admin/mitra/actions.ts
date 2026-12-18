@@ -1,11 +1,15 @@
-'use server'
+﻿'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { requireAdmin } from '@/utils/auth/admin'
 import { revalidatePath } from 'next/cache'
 
 export async function registerMitraAction(formData: FormData) {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
+
     const fullName = formData.get('full_name') as string
     const email = formData.get('email') as string
     const phone = formData.get('phone') as string
@@ -25,14 +29,17 @@ export async function registerMitraAction(formData: FormData) {
     const adminClient = createAdminClient()
 
     // 1. Buat User di Supabase Auth menggunakan Admin API
+    // Password acak per akun; mitra wajib reset lewat alur lupa password
+    // sebelum bisa login aman. Jangan pernah hardcode password bersama.
+    const tempPassword = crypto.randomUUID() + crypto.randomUUID().slice(0, 8) + '!A1'
     const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
       email,
-      password: 'PenjagaHati123', // Default password sesuai kesepakatan
+      password: tempPassword,
       email_confirm: true, // Otomatis terkonfirmasi karena didaftarkan admin
       user_metadata: {
         full_name: fullName
       },
-      // B1/M3: role disimpan di app_metadata — hanya service_role yang bisa
+      // B1/M3: role disimpan di app_metadata â€” hanya service_role yang bisa
       // menulisnya, jadi tidak bisa dipalsukan klien (user_metadata bisa).
       app_metadata: { role: 'mitra', is_active: true }
     })
@@ -100,7 +107,7 @@ export async function registerMitraAction(formData: FormData) {
     revalidatePath('/admin/mitra')
     return { success: true }
 
-  } catch (err: any) {
+  } catch (err) {
     console.error("Register Mitra Error:", err)
     return { success: false, error: 'Terjadi kesalahan sistem yang tidak terduga.' }
   }
@@ -149,6 +156,10 @@ export async function getMitrasAction() {
 
 export async function getMitraDetailAction(mitraId: string) {
   try {
+    // SECURITY: memakai service_role, wajib pastikan pemanggil admin/owner.
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
+
     const adminClient = createAdminClient()
     const { data: mitra, error: mitraError } = await adminClient
       .from('mitras')
@@ -175,7 +186,7 @@ export async function getMitraDetailAction(mitraId: string) {
     if (ordersError) throw ordersError
 
     return { success: true, data: { mitra, orders } }
-  } catch (err: any) {
+  } catch (err) {
     console.error("Server Action getMitraDetail Error:", err)
     return { success: false, error: 'Gagal mengambil data detail mitra.' }
   }
@@ -205,17 +216,19 @@ export async function approveMitraAction(mitraId: string, notes?: string) {
     }
 
     // Update mitra
-    const { error } = await adminClient
+    const { data: updatedApprove, error } = await adminClient
       .from('mitras')
       .update({ is_verified: true })
       .eq('id', mitraId)
+      .select('id')
 
     if (error) throw error
+    if (!updatedApprove || updatedApprove.length === 0) return { success: false, error: 'Mitra tidak ditemukan.' }
 
     // Log action
     await adminClient.from('admin_activity_log').insert({
       admin_id: user.id,
-      action: 'register_mitra',
+      action: 'approve_mitra',
       resource_type: 'mitra',
       resource_id: mitraId,
       changes: { is_verified: true, notes: notes || 'Approved' }
@@ -225,9 +238,9 @@ export async function approveMitraAction(mitraId: string, notes?: string) {
     revalidatePath(`/admin/mitra/${mitraId}`)
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Approve Mitra Error:', err)
-    return { success: false, error: err.message }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -259,17 +272,19 @@ export async function rejectMitraAction(mitraId: string, reason: string) {
     }
 
     // Update mitra
-    const { error } = await adminClient
+    const { data: updatedReject, error } = await adminClient
       .from('mitras')
       .update({ is_verified: false })
       .eq('id', mitraId)
+      .select('id')
 
     if (error) throw error
+    if (!updatedReject || updatedReject.length === 0) return { success: false, error: 'Mitra tidak ditemukan.' }
 
     // Log action with reason
     await adminClient.from('admin_activity_log').insert({
       admin_id: user.id,
-      action: 'register_mitra',
+      action: 'reject_mitra',
       resource_type: 'mitra',
       resource_id: mitraId,
       changes: { is_verified: false, rejection_reason: reason }
@@ -279,9 +294,9 @@ export async function rejectMitraAction(mitraId: string, reason: string) {
     revalidatePath(`/admin/mitra/${mitraId}`)
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Reject Mitra Error:', err)
-    return { success: false, error: err.message }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -312,12 +327,25 @@ export async function suspendMitraAction(mitraId: string, reason: string, durati
       return { success: false, error: 'Reason required (min 5 characters)' }
     }
 
+    const { data: mitraRow, error: mitraFetchError } = await adminClient
+      .from('mitras')
+      .select('user_id')
+      .eq('id', mitraId)
+      .maybeSingle()
+    if (mitraFetchError) throw mitraFetchError
+    if (!mitraRow) return { success: false, error: 'Mitra tidak ditemukan.' }
+
     const { error } = await adminClient
       .from('mitras')
       .update({ is_available: false })
       .eq('id', mitraId)
-
     if (error) throw error
+
+    const { error: userError } = await adminClient
+      .from('users')
+      .update({ is_active: false })
+      .eq('id', mitraRow.user_id)
+    if (userError) throw userError
 
     // Log action
     await adminClient.from('admin_activity_log').insert({
@@ -333,9 +361,9 @@ export async function suspendMitraAction(mitraId: string, reason: string, durati
     revalidatePath('/admin/dashboard')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Suspend Mitra Error:', err)
-    return { success: false, error: err.message }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -344,6 +372,9 @@ export async function suspendMitraAction(mitraId: string, reason: string, durati
  */
 export async function getMitraDocumentsAction(mitraId: string) {
   try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error, data: [] }
+
     const adminClient = createAdminClient()
 
     const { data, error } = await adminClient
@@ -355,9 +386,9 @@ export async function getMitraDocumentsAction(mitraId: string) {
     if (error) throw error
 
     return { success: true, data: data || [] }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Mitra Documents Error:', err)
-    return { success: false, error: err.message, data: [] }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan."), data: [] }
   }
 }
 
@@ -410,10 +441,10 @@ export async function adminEditMitraAction(
     }
 
     const targetUserId = mitra.user_id
-    const changes: Record<string, any> = {}
+    const changes: Record<string, unknown> = {}
 
     // 1. Update Supabase Auth (email & password) via Admin API
-    const authUpdates: Record<string, any> = {}
+    const authUpdates: { email?: string; password?: string } = {}
     if (data.email) authUpdates.email = data.email
     if (data.new_password && data.new_password.length >= 6) authUpdates.password = data.new_password
 
@@ -430,7 +461,7 @@ export async function adminEditMitraAction(
     }
 
     // 2. Update public.users table
-    const userUpdates: Record<string, any> = {}
+    const userUpdates: { full_name?: string; phone?: string; email?: string } = {}
     if (data.full_name) userUpdates.full_name = data.full_name
     if (data.phone) userUpdates.phone = data.phone
     if (data.email) userUpdates.email = data.email
@@ -448,7 +479,13 @@ export async function adminEditMitraAction(
     }
 
     // 3. Update public.mitras table
-    const mitraUpdates: Record<string, any> = {}
+    const mitraUpdates: {
+      gender?: string;
+      specializations?: string[];
+      bank_name?: string;
+      bank_account_number?: string;
+      bank_account_name?: string;
+    } = {}
     if (data.gender) mitraUpdates.gender = data.gender
     if (data.specializations) mitraUpdates.specializations = data.specializations
     if (data.bank_name) mitraUpdates.bank_name = data.bank_name
@@ -480,8 +517,46 @@ export async function adminEditMitraAction(
     revalidatePath('/admin/mitra')
 
     return { success: true, message: 'Profil mitra berhasil diperbarui.' }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Admin Edit Mitra Error:', err)
-    return { success: false, error: err.message || 'Terjadi kesalahan sistem.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Terjadi kesalahan sistem.' }
   }
 }
+
+export async function verifyMitraDocumentAction(
+  documentId: string,
+  verdict: 'approved' | 'rejected',
+  reason?: string,
+  expiresAt?: string | null
+) {
+  try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
+    if (verdict === 'rejected' && (!reason || reason.trim().length < 5)) {
+      return { success: false, error: 'Alasan penolakan wajib diisi (min 5 karakter).' }
+    }
+
+    const adminClient = createAdminClient()
+    const { data: updatedDoc, error } = await adminClient
+      .from('mitra_documents')
+      .update({
+        verification_status: verdict,
+        rejection_reason: verdict === 'rejected' ? reason?.trim() : null,
+        verified_by: auth.userId,
+        verified_at: new Date().toISOString(),
+        expires_at: expiresAt ?? null,
+      })
+      .eq('id', documentId)
+      .select('id')
+
+    if (error) throw error
+    if (!updatedDoc || updatedDoc.length === 0) return { success: false, error: 'Dokumen tidak ditemukan.' }
+
+    revalidatePath('/admin/mitra')
+    return { success: true }
+  } catch (err) {
+    console.error('Verify Mitra Document Error:', err)
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
+  }
+}
+

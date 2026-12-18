@@ -11,7 +11,11 @@ export const POST_PAYMENT_ORDER_STATUSES = [
   'completed',
 ];
 
-export function paymentStatus(payments: any): string | null {
+type PaymentRow = { status: string | null };
+/** Supabase relation: bisa object, array, atau kosong. */
+type PaymentsRelation = PaymentRow | PaymentRow[] | null | undefined;
+
+export function paymentStatus(payments: PaymentsRelation): string | null {
   const payment = Array.isArray(payments) ? payments[0] : payments;
   return payment?.status ?? null;
 }
@@ -20,7 +24,7 @@ export function isVerifiedPaymentStatus(status: string | null | undefined): bool
   return VERIFIED_PAYMENT_STATUSES.includes(status ?? '');
 }
 
-export function isVerifiedPayment(payments: any): boolean {
+export function isVerifiedPayment(payments: PaymentsRelation): boolean {
   return isVerifiedPaymentStatus(paymentStatus(payments));
 }
 
@@ -28,7 +32,7 @@ export function isRejectedPaymentStatus(status: string | null | undefined): bool
   return REJECTED_PAYMENT_STATUSES.includes(status ?? '');
 }
 
-export function isRejectedPayment(payments: any): boolean {
+export function isRejectedPayment(payments: PaymentsRelation): boolean {
   return isRejectedPaymentStatus(paymentStatus(payments));
 }
 

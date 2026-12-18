@@ -15,6 +15,27 @@ const clampPagination = (limit: number, offset: number) => ({
   offset: Math.max(0, Math.floor(offset) || 0),
 })
 
+/** Riwayat ledger saldo mitra (earning/withdrawal/refund), terbaru dulu. */
+export async function getMitraLedgerAction(mitraId: string, limit: number = 50) {
+  try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, data: [], error: auth.error }
+    const page = clampPagination(limit, 0)
+
+    const adminClient = createAdminClient()
+    const { data, error } = await adminClient
+      .from('mitra_ledger')
+      .select('id, entry_type, amount, balance_after, note, created_at')
+      .eq('mitra_id', auth.mitraId)
+      .order('created_at', { ascending: false })
+      .limit(page.limit)
+    if (error) throw error
+    return { success: true, data: data ?? [] }
+  } catch {
+    return { success: false, data: [], error: 'Gagal memuat riwayat saldo.' }
+  }
+}
+
 /**
  * Get mitra earnings summary
  * Includes balance, total earnings, pending payments, etc
@@ -39,7 +60,8 @@ export async function getMitraEarningsAction(mitraId: string, timeframe: 'month'
       startDate = new Date('2000-01-01') // All time
     }
 
-    // Fetch completed orders with payments for this mitra
+    // Fetch orders for this mitra. Pendapatan mitra = mitra_earnings
+    // (kolom yang benar-benar dikreditkan ke saldo oleh RPC penyelesaian).
     const { data: orders, error: ordersError } = await adminClient
       .from('orders')
       .select(`
@@ -47,6 +69,7 @@ export async function getMitraEarningsAction(mitraId: string, timeframe: 'month'
         order_number,
         created_at,
         status,
+        mitra_earnings,
         payments (
           id,
           amount,
@@ -77,18 +100,17 @@ export async function getMitraEarningsAction(mitraId: string, timeframe: 'month'
       balance: mitraData?.balance || 0
     }
 
-    // Calculate earnings from payments
+    // Pendapatan dihitung dari mitra_earnings untuk order completed saja.
+    // Payment dipakai hanya untuk klasifikasi pending/verified.
     orders?.forEach(order => {
       const paymentData = order.payments
       const payment = paymentData ? (Array.isArray(paymentData) ? paymentData[0] : paymentData) : null
-      if (payment) {
-        const amount = Number(payment.amount) || 0
-        stats.total_earnings += amount
-        if (payment.status === 'verified') {
-          stats.verified_earnings += amount
-        } else if (payment.status === 'pending') {
-          stats.pending_earnings += amount
-        }
+      const earnings = order.status === 'completed' ? (Number(order.mitra_earnings) || 0) : 0
+      stats.total_earnings += earnings
+      if (payment?.status === 'verified') {
+        stats.verified_earnings += earnings
+      } else if (payment?.status === 'pending' && order.status === 'completed') {
+        stats.pending_earnings += earnings
       }
     })
 
@@ -124,6 +146,7 @@ export async function getMitraEarningsDetailAction(
         order_number,
         patient_name,
         status,
+        mitra_earnings,
         created_at,
         hospitals:hospital_id (name),
         service_packages:package_id (name, base_price),
@@ -155,6 +178,41 @@ export async function getMitraEarningsDetailAction(
   } catch (err) {
     console.error(err)
     return { success: false, data: null, error: errMsg(err) }
+  }
+}
+
+/**
+ * Ekspor lengkap pendapatan + penarikan mitra (maks 1000 baris per jenis).
+ * Dipakai tombol CSV agar tidak hanya 20 baris yang termuat di halaman.
+ */
+export async function getMitraExportDataAction(mitraId: string) {
+  try {
+    const auth = await resolveMitraId(mitraId)
+    if ('error' in auth) return { success: false, error: auth.error, data: null }
+    mitraId = auth.mitraId
+    const adminClient = createAdminClient()
+
+    const [{ data: orders, error: ordersError }, { data: withdrawals, error: withdrawalsError }] = await Promise.all([
+      adminClient
+        .from('orders')
+        .select(`id, patient_name, status, mitra_earnings, created_at, service_packages:package_id (name), payments (amount, status)`)
+        .eq('mitra_id', mitraId)
+        .order('created_at', { ascending: false })
+        .limit(1000),
+      adminClient
+        .from('mitra_withdrawals')
+        .select('id, amount, status, bank_name, bank_account_number, bank_account_name, rejection_reason, requested_at, approved_at, completed_at')
+        .eq('mitra_id', mitraId)
+        .order('requested_at', { ascending: false })
+        .limit(1000),
+    ])
+    if (ordersError) throw ordersError
+    if (withdrawalsError) throw withdrawalsError
+
+    return { success: true, data: { orders: orders || [], withdrawals: withdrawals || [] } }
+  } catch (err) {
+    console.error(err)
+    return { success: false, error: errMsg(err), data: null }
   }
 }
 
@@ -214,7 +272,7 @@ export async function getWithdrawalHistoryAction(
   }
 }
 
-// Input keuangan masuk dari client — divalidasi ketat di trust boundary.
+// Input keuangan masuk dari client â€” divalidasi ketat di trust boundary.
 const withdrawalSchema = z.object({
   amount: z
     .number()
@@ -240,7 +298,7 @@ export async function requestWithdrawalAction(
   data: z.infer<typeof withdrawalSchema>
 ) {
   try {
-    // Validate input (amount, bank details) — trust boundary.
+    // Validate input (amount, bank details) â€” trust boundary.
     const parsed = withdrawalSchema.safeParse(data)
     if (!parsed.success) {
       return { success: false, error: parsed.error.issues[0]?.message ?? 'Input tidak valid.' }
@@ -287,7 +345,7 @@ export async function requestWithdrawalAction(
     }
 
     // Call RPC request_withdrawal_transaction
-    const { data: result, error: rpcError } = await adminClient.rpc('request_withdrawal_transaction', {
+    const { error: rpcError } = await adminClient.rpc('request_withdrawal_transaction', {
       p_mitra_id: mitraId,
       p_amount: input.amount,
       p_bank_name: input.bank_name,
@@ -359,7 +417,7 @@ export async function getBalanceSummaryAction(mitraId: string) {
     // Get all orders for this mitra
     const { data: orders, error } = await adminClient
       .from('orders')
-      .select('status, payments (status, amount)')
+      .select('status, mitra_earnings, payments (status, amount)')
       .eq('mitra_id', mitraId)
 
     if (error) throw error
@@ -378,12 +436,10 @@ export async function getBalanceSummaryAction(mitraId: string) {
     orders?.forEach(order => {
       const paymentData = order.payments
       const payment = paymentData ? (Array.isArray(paymentData) ? paymentData[0] : paymentData) : null
-      if (payment) {
-        const amount = Number(payment.amount) || 0
-        total += amount
-        if (order.status === 'completed' && payment.status === 'pending') {
-          pending += amount
-        }
+      const earnings = order.status === 'completed' ? (Number((order as { mitra_earnings?: number }).mitra_earnings) || 0) : 0
+      total += earnings
+      if (order.status === 'completed' && payment?.status === 'pending') {
+        pending += earnings
       }
     })
 
@@ -400,3 +456,5 @@ export async function getBalanceSummaryAction(mitraId: string) {
     return { success: false, data: null, error: errMsg(err) }
   }
 }
+
+

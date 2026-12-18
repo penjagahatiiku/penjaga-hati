@@ -1,5 +1,7 @@
 import { ArrowLeft, CheckCircle2, CreditCard, Loader2, UploadCloud, FileText } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
+import type { BookingHospital, BookingMitra, BookingPackage } from "./booking-props";
 
 interface PaymentConfirmationStepProps {
   formData: {
@@ -15,9 +17,9 @@ interface PaymentConfirmationStepProps {
     startTime: string;
     paymentProof: File | null;
   };
-  hospitals: any[];
-  mitras: any[];
-  packages: any[];
+  hospitals: BookingHospital[];
+  mitras: BookingMitra[];
+  packages: BookingPackage[];
   handleFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handlePrev: () => void;
   handleSubmit: () => Promise<void>;
@@ -36,6 +38,7 @@ export default function PaymentConfirmationStep({
 }: PaymentConfirmationStepProps) {
   const selectedHospital = hospitals.find(h => h.id === formData.hospitalId);
   const selectedMitra = mitras.find(m => m.id === formData.mitraId);
+  const mitraUser = Array.isArray(selectedMitra?.users) ? selectedMitra.users[0] : selectedMitra?.users;
   const selectedPackage = packages.find(p => p.id === formData.packageId);
 
   // Preview bukti transfer (khusus gambar). PDF ditampilkan sebagai ikon.
@@ -45,6 +48,7 @@ export default function PaymentConfirmationStep({
   useEffect(() => {
     if (formData.paymentProof && isImage) {
       const url = URL.createObjectURL(formData.paymentProof);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
       setPreviewUrl(url);
       return () => URL.revokeObjectURL(url);
     }
@@ -93,21 +97,21 @@ export default function PaymentConfirmationStep({
             <div className="col-span-2">
               <p className="text-slate-400 text-xs mb-1.5">Mitra Ditunjuk</p>
               <div className="flex items-center gap-3">
-                {selectedMitra?.users?.avatar_url ? (
-                  <img
-                    src={selectedMitra.users.avatar_url}
-                    alt={selectedMitra.users?.full_name || "Mitra"}
-                    className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                {mitraUser?.avatar_url ? (
+                  <Image
+                    src={mitraUser.avatar_url}
+                    alt={mitraUser?.full_name || "Mitra"}
+                    width={40} height={40} className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
                   />
                 ) : (
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0 ${
                     selectedMitra?.gender === "Perempuan" ? "bg-pink-500" : "bg-blue-500"
                   }`}>
-                    {(selectedMitra?.users?.full_name || "M").charAt(0)}
+                    {(mitraUser?.full_name || "M").charAt(0)}
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="font-bold text-indigo-950 truncate">{selectedMitra?.users?.full_name || "-"}</p>
+                  <p className="font-bold text-indigo-950 truncate">{mitraUser?.full_name || "-"}</p>
                   {selectedMitra?.specializations && selectedMitra.specializations.length > 0 && (
                     <p className="text-[11px] text-slate-500 truncate">
                       {selectedMitra.specializations.slice(0, 2).join(", ")}
@@ -138,7 +142,7 @@ export default function PaymentConfirmationStep({
 
         <div className="bg-indigo-50/60 rounded-xl p-4 mb-5 border border-indigo-100">
           <p className="text-xs text-slate-600 mb-2">Silakan lakukan transfer sesuai nominal tagihan ke rekening resmi Penjaga Hati:</p>
-          <div className="font-mono font-black text-xl text-indigo-950">BCA — 8830 1928 44</div>
+          <div className="font-mono font-black text-xl text-indigo-950">BCA â€” 8830 1928 44</div>
           <p className="text-xs text-indigo-600 font-bold mt-1">a.n. PT Penjaga Hati Indonesia</p>
         </div>
 
@@ -153,10 +157,10 @@ export default function PaymentConfirmationStep({
               {formData.paymentProof ? (
                 <>
                   {isImage && previewUrl ? (
-                    <img
+                    <Image
                       src={previewUrl}
                       alt="Preview bukti transfer"
-                      className="w-24 h-24 object-cover rounded-xl border border-emerald-200 shadow-sm mb-3"
+                      width={96} height={96} className="w-24 h-24 object-cover rounded-xl border border-emerald-200 shadow-sm mb-3"
                     />
                   ) : (
                     <div className="w-16 h-16 rounded-xl bg-emerald-100 flex items-center justify-center mb-3">
@@ -223,3 +227,7 @@ export default function PaymentConfirmationStep({
     </div>
   );
 }
+
+
+
+

@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Shield, Info, Lock, EyeOff, Eye, Loader2, Save } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
@@ -77,9 +77,9 @@ export default function SecurityTab({
       onPasswordChanged(now);
       toast.success("Password Diperbarui", "Password akun Anda berhasil diperbarui.");
       setPasswords({ current: "", new: "", confirm: "" });
-    } catch (error: any) {
-      setPassError(error.message);
-      toast.error("Gagal Memperbarui Password", error.message || "Terjadi kesalahan.");
+    } catch (error) {
+      setPassError((error instanceof Error ? error.message : "Terjadi kesalahan."));
+      toast.error("Gagal Memperbarui Password", (error instanceof Error ? error.message : "Terjadi kesalahan.") || "Terjadi kesalahan.");
     } finally {
       setIsSaving(false);
     }
@@ -195,3 +195,4 @@ export default function SecurityTab({
     </div>
   );
 }
+

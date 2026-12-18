@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -28,8 +28,8 @@ export default function CompleteOrderButton({
       } else {
         toast.error("Gagal Memperbarui Status", res.error || "Terjadi kesalahan.");
       }
-    } catch (err: any) {
-      toast.error("Error Sistem", err.message || "Gagal menghubungi server.");
+    } catch (err) {
+      toast.error("Error Sistem", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
     } finally {
       setIsPending(false);
     }
@@ -46,3 +46,4 @@ export default function CompleteOrderButton({
     </button>
   );
 }
+

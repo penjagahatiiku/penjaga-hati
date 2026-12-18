@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -92,6 +92,7 @@ export default function UserProfilePage() {
       setLoading(false);
     }
     loadData();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch sekali saat mount
   }, [router]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -127,8 +128,8 @@ export default function UserProfilePage() {
       setSaveSuccess(true);
       toast.success("Profil Berhasil Diperbarui", "Perubahan profil Anda telah berhasil disimpan.");
       setTimeout(() => setSaveSuccess(false), 3000);
-    } catch (error: any) {
-      toast.error("Gagal Menyimpan Profil", error.message || "Terjadi kesalahan saat menyimpan data.");
+    } catch (error) {
+      toast.error("Gagal Menyimpan Profil", (error instanceof Error ? error.message : "Terjadi kesalahan.") || "Terjadi kesalahan saat menyimpan data.");
     } finally {
       setIsSaving(false);
     }
@@ -170,9 +171,9 @@ export default function UserProfilePage() {
       setTimeout(() => {
         window.location.reload();
       }, 1000);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Avatar upload error:", err);
-      toast.error("Gagal Mengunggah", err.message || "Terjadi kesalahan saat mengunggah foto.");
+      toast.error("Gagal Mengunggah", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Terjadi kesalahan saat mengunggah foto.");
     } finally {
       setIsUploading(false);
     }
@@ -191,10 +192,10 @@ export default function UserProfilePage() {
       } else {
         throw new Error(res.error);
       }
-    } catch (err: any) {
+    } catch (err) {
       // Revert state jika gagal
       setPreferences(prev => ({ ...prev, [key]: !updatedValue }));
-      toast.error("Gagal Memperbarui Preferensi", err.message || "Koneksi terputus.");
+      toast.error("Gagal Memperbarui Preferensi", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Koneksi terputus.");
     }
   };
 
@@ -268,3 +269,4 @@ export default function UserProfilePage() {
     </div>
   );
 }
+

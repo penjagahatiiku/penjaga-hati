@@ -6,9 +6,8 @@ import { Loader2, UserPlus, CheckCircle, XCircle, ChevronDown } from "lucide-rea
 
 interface MitraOption {
   id: string;
-  users?: {
-    full_name: string;
-  } | any;
+  users?: { full_name: string | null } | { full_name: string | null }[] | null;
+  dispatch?: { availableToday?: boolean | null; startTime?: string | null; endTime?: string | null; activeLoad?: number } | null;
 }
 
 interface AdminOrderActionButtonsProps {
@@ -17,6 +16,7 @@ interface AdminOrderActionButtonsProps {
   currentMitraId: string | null;
   availableMitras: MitraOption[];
   onStatusUpdate?: (newStatus: string) => void;
+  onAssigned?: (mitraId: string) => void;
 }
 
 export default function AdminOrderActionButtons({
@@ -25,6 +25,7 @@ export default function AdminOrderActionButtons({
   currentMitraId,
   availableMitras,
   onStatusUpdate,
+  onAssigned,
 }: AdminOrderActionButtonsProps) {
   const [loading, setLoading] = useState(false);
   const [showAssignDropdown, setShowAssignDropdown] = useState(false);
@@ -46,8 +47,8 @@ export default function AdminOrderActionButtons({
       } else {
         toast.error("Gagal Memperbarui", res.error || "Terjadi kesalahan.");
       }
-    } catch (err: any) {
-      toast.error("Terjadi Kesalahan", err.message || "Gagal memproses.");
+    } catch (err) {
+      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memproses.");
     } finally {
       setLoading(false);
     }
@@ -69,11 +70,12 @@ export default function AdminOrderActionButtons({
         );
         setShowAssignDropdown(false);
         setSelectedMitraId("");
+        onAssigned?.(selectedMitraId);
       } else {
         toast.error("Gagal Menetapkan", res.error || "Terjadi kesalahan.");
       }
-    } catch (err: any) {
-      toast.error("Terjadi Kesalahan", err.message || "Gagal memproses.");
+    } catch (err) {
+      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memproses.");
     } finally {
       setLoading(false);
     }
@@ -81,7 +83,7 @@ export default function AdminOrderActionButtons({
 
   // Render actions based on status
   const isFinished = ["completed", "cancelled"].includes(status);
-  const isActive = ["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(status);
+
   const isWaiting = status === "waiting_mitra";
 
   return (
@@ -120,9 +122,12 @@ export default function AdminOrderActionButtons({
                     <option value="">Pilih Mitra...</option>
                     {availableMitras.map((m) => {
                       const user = Array.isArray(m.users) ? m.users[0] : m.users;
+                      const d = m.dispatch;
+                      const avail = d?.availableToday === true ? "Tersedia hari ini" : d?.availableToday === false ? "Tidak tersedia hari ini" : "Jadwal belum diatur";
+                      const load = d?.activeLoad ? ` Â· ${d.activeLoad} aktif` : "";
                       return (
                         <option key={m.id} value={m.id}>
-                          {user?.full_name || "Tanpa Nama"}
+                          {user?.full_name || "Tanpa Nama"} â€” {avail}{load}
                         </option>
                       );
                     })}
@@ -177,3 +182,5 @@ export default function AdminOrderActionButtons({
     </div>
   );
 }
+
+

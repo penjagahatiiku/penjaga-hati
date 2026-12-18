@@ -1,9 +1,10 @@
-"use client";
+﻿"use client";
 
 import { ReactNode, useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import RoleGuard from "@/components/auth/RoleGuard";
 import { 
   LayoutDashboard, 
   FileText, 
@@ -86,7 +87,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
       const { createClient } = await import('@/utils/supabase/client');
       const supabase = createClient();
       await supabase.auth.signOut();
-      window.location.href = '/auth/login';
+      router.push('/auth/login'); router.refresh();
     } catch (err) {
       console.error('Logout error:', err);
       setIsLoggingOut(false);
@@ -241,7 +242,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
               <div className={`flex items-center p-3 rounded-2xl bg-white/5 gap-3 transition-all duration-300 border border-white/5 ${!isSidebarExpanded && "lg:justify-center lg:px-2"}`}>
                 {ownerUser?.avatarUrl ? (
                   <div className="relative w-10 h-10 rounded-full overflow-hidden shrink-0 border-2 border-white/10 shadow-lg">
-                    <img src={ownerUser.avatarUrl} alt="Avatar" className="w-full h-full object-cover rounded-full" />
+                    <Image src={ownerUser.avatarUrl} alt="Avatar" fill sizes="40px" className="object-cover rounded-full" />
                   </div>
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-brand-evergreen to-emerald-400 flex items-center justify-center text-white font-black shrink-0 border-2 border-white/10 shadow-lg text-sm">
@@ -300,9 +301,15 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
 
           {/* Content Wrapper */}
           <div className="flex-1 overflow-y-auto custom-scrollbar bg-[#F9FAFB]">
-            {children}
+            <RoleGuard allowedRoles={["owner"]} fallbackUrl="/owner/dashboard">
+              {children}
+            </RoleGuard>
           </div>
         </main>
       </div>
   );
 }
+
+
+
+

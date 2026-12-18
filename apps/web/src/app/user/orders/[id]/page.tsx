@@ -1,12 +1,15 @@
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, MessageSquare, Phone, ShieldCheck, FileText, AlertCircle, Clock, Star, Quote } from "lucide-react";
+import { ArrowLeft, CheckCircle2, MessageSquare, ShieldCheck, FileText, AlertCircle, Clock, Star, Quote } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { redirect, notFound } from "next/navigation";
 import ConfirmCompletionButton from "@/components/actions/user/ConfirmCompletionButton";
 import ReviewForm from "@/components/actions/user/ReviewForm";
+import ReportProblemButton from "@/components/actions/ReportProblemButton";
+import PayWithMidtransButton from "@/components/actions/user/PayWithMidtransButton";
+import RescheduleButton from "@/components/actions/user/RescheduleButton";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -22,7 +25,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderNumber);
 
-  // 2. Fetch Data Order — menggunakan admin client untuk bypass RLS (terutama service_packages dan mitras)
+  // 2. Fetch Data Order â€” menggunakan admin client untuk bypass RLS (terutama service_packages dan mitras)
   const { data: order, error } = await adminSupabase
     .from('orders')
     .select(`
@@ -34,6 +37,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       patient_condition,
       status,
       total_amount,
+      start_datetime,
       created_at,
       hospitals:hospital_id (name, city),
       mitras:mitra_id (
@@ -67,37 +71,19 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const payment = Array.isArray(order.payments) ? order.payments[0] : (order.payments || null);
   const hasProof = !!payment?.proof_of_transfer_url;
   
-  const statusFlow = ['pending_payment', 'waiting_mitra', 'in_progress', 'completed'];
-  const currentIdx = statusFlow.indexOf(order.status);
 
   // Status antara setelah pembayaran diverifikasi (mitra sudah ditugaskan & bergerak)
   const postVerifiedStatuses = ['waiting_mitra', 'accepted', 'in_transit', 'arrived', 'in_progress', 'service_done', 'completed'];
-  const runningStatuses = ['in_transit', 'arrived', 'in_progress', 'service_done', 'completed'];
 
-  // Jika status pending_payment tapi bukti sudah ada → anggap sudah bayar (menunggu verifikasi)
+  // Jika status pending_payment tapi bukti sudah ada â†’ anggap sudah bayar (menunggu verifikasi)
   const isPaid = postVerifiedStatuses.includes(order.status) || (order.status === 'pending_payment' && hasProof);
   const isVerified = postVerifiedStatuses.includes(order.status); // sudah diverifikasi admin
-  const isRunning = runningStatuses.includes(order.status);
   const isCompleted = order.status === 'completed';
   const isCancelled = order.status === 'cancelled';
 
-  // Helper formatting waktu
-  const formatTime = (dateStr?: string) => {
-    if (!dateStr) return null;
-    const d = new Date(dateStr);
-    return d.toLocaleDateString('id-ID', {
-      day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
-    }).replace(',', ' •');
-  };
 
-  // Ekstrak timestamp tiap langkah
-  const timeDipesan = order.created_at;
-  const timeDibayar = payment?.proof_of_transfer_url ? payment.created_at : null;
   const timeline = order.order_timeline || [];
   
-  const timeDiverifikasi = timeline.find((t: any) => t.event_type === 'payment_verified')?.created_at;
-  const timeBerlangsung = timeline.find((t: any) => t.status_after === 'in_progress')?.created_at;
-  const timeSelesai = timeline.find((t: any) => t.status_after === 'completed')?.created_at;
 
   // Time Ago Helper
   const getTimeAgo = (dateStr?: string | null) => {
@@ -114,7 +100,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   // Hitung Last Updated At
   const lastEvent = timeline.length > 0 
-    ? timeline.reduce((latest: any, t: any) => new Date(t.created_at) > new Date(latest.created_at) ? t : latest, timeline[0])
+    ? timeline.reduce((latest: { created_at?: string | null }, t: { created_at?: string | null }) => new Date(t.created_at ?? "") > new Date(latest.created_at ?? "") ? t : latest, timeline[0])
     : null;
     
   let lastUpdatedAt = order.created_at;
@@ -191,14 +177,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     );
   };
 
-  const pkg: any = Array.isArray(order.service_packages) ? order.service_packages[0] : order.service_packages;
-  const hospital: any = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
+  const pkg: { name?: string | null; duration_hours?: number | null; base_price?: number | null; price_per_unit?: number | null } | undefined = Array.isArray(order.service_packages) ? order.service_packages[0] : order.service_packages;
+  const hospital: { name?: string | null; city?: string | null } | undefined = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
   
-  const rawMitra: any = Array.isArray(order.mitras) ? order.mitras[0] : order.mitras;
-  const rawUser: any = rawMitra ? (Array.isArray(rawMitra.users) ? rawMitra.users[0] : rawMitra.users) : null;
+  const rawMitra: { id?: string; users?: { full_name?: string | null; phone?: string | null } | { full_name?: string | null; phone?: string | null }[] | null; average_rating?: number | null } | null | undefined = Array.isArray(order.mitras) ? order.mitras[0] : order.mitras;
+  const rawUser: { full_name?: string | null; phone?: string | null } | null | undefined = rawMitra ? (Array.isArray(rawMitra.users) ? rawMitra.users[0] : rawMitra.users) : null;
   const mitras = rawMitra ? { ...rawMitra, users: rawUser } : null;
   
-  const totalPrice = (order as any).total_amount ?? pkg?.base_price ?? pkg?.price_per_unit ?? 0;
+  const totalPrice = (order as { total_amount?: number }).total_amount ?? pkg?.base_price ?? pkg?.price_per_unit ?? 0;
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50 font-sans antialiased">
@@ -289,7 +275,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                         </div>
                       </div>
                       <span className="text-[#6B7B8D] text-[13px]">
-                        Rating {mitras.average_rating || '5.0'} ⭐
+                        Rating {mitras.average_rating || '5.0'} â­
                       </span>
                     </div>
                   </div>
@@ -345,7 +331,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                           <div className="mt-3 p-4 bg-slate-50 border border-slate-100 rounded-xl relative">
                             <Quote className="text-slate-200 absolute -top-2 -left-1 transform -scale-x-100" size={32} />
                             <p className="text-brand-navy text-sm relative z-10 italic pl-4">
-                              "{review.comment}"
+                              &quot;{review.comment}&quot;
                             </p>
                           </div>
                           
@@ -458,7 +444,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   {payment.proof_of_transfer_url && (
                     <div className="flex items-center gap-2 mt-2 text-sm text-gray-500">
                       <FileText size={16} />
-                      <a href={payment.proof_of_transfer_url} target="_blank" rel="noreferrer" className="text-brand-evergreen hover:underline">
+                      <a href={`/api/payments/${payment.id}/proof`} target="_blank" rel="noreferrer" className="text-brand-evergreen hover:underline">
                         Lihat Bukti Transfer
                       </a>
                     </div>
@@ -466,6 +452,16 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 </div>
               )}
             </div>
+            {["pending_payment", "waiting_mitra", "accepted"].includes(order.status) && (
+              <RescheduleButton orderId={order.id} currentStart={(order as { start_datetime?: string | null }).start_datetime ?? null} />
+            )}
+
+            <ReportProblemButton orderId={order.id} />
+
+            {order.status === "pending_payment" && payment?.status !== "verified" && (
+              <PayWithMidtransButton orderId={order.id} />
+            )}
+
 
           </div>
           
@@ -476,3 +472,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     </div>
   );
 }
+
+
+
+
+
+
+
+
+

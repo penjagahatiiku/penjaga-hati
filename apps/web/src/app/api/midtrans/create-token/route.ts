@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import * as Sentry from '@sentry/nextjs'
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
-// @ts-ignore
+// @ts-expect-error midtrans-client tanpa deklarasi tipe
 import midtransClient from 'midtrans-client'
 
 /**
@@ -12,7 +13,7 @@ import midtransClient from 'midtrans-client'
  *
  * FIX 2026-09-12 (jalur pembayaran):
  * - Tolak pesanan berstatus final (cancelled/rejected/completed).
- * - Tolak jika pembayaran sudah `verified` — upsert sebelumnya menimpa status
+ * - Tolak jika pembayaran sudah `verified` â€” upsert sebelumnya menimpa status
  *   lunas menjadi `pending` (reset riwayat bayar).
  * - Nominal pakai order.total_amount (bukan harga paket saat ini) supaya
  *   cocok dengan verifikasi `gross_amount` di webhook & tidak pecah untuk
@@ -155,6 +156,8 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gagal membuat transaksi'
     console.error('Midtrans Create Token Error:', err)
+    Sentry.captureException(err, { tags: { route: 'midtrans-create-token' } })
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }
+

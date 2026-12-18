@@ -7,9 +7,7 @@ import { Loader2, UserPlus, CheckCircle, XCircle, ChevronDown } from "lucide-rea
 
 interface MitraOption {
   id: string;
-  users?: {
-    full_name: string;
-  } | any;
+  users?: { full_name?: string | null } | { full_name?: string | null }[] | null;
 }
 
 interface OrderActionButtonsProps {
@@ -46,8 +44,8 @@ export default function OrderActionButtons({
       } else {
         toast.error("Gagal Memperbarui", res.error || "Terjadi kesalahan.");
       }
-    } catch (err: any) {
-      toast.error("Terjadi Kesalahan", err.message || "Gagal memproses.");
+    } catch (err) {
+      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memproses.");
     } finally {
       setLoading(false);
     }
@@ -72,8 +70,8 @@ export default function OrderActionButtons({
       } else {
         toast.error("Gagal Menetapkan", res.error || "Terjadi kesalahan.");
       }
-    } catch (err: any) {
-      toast.error("Terjadi Kesalahan", err.message || "Gagal memproses.");
+    } catch (err) {
+      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memproses.");
     } finally {
       setLoading(false);
     }
@@ -119,7 +117,7 @@ export default function OrderActionButtons({
                   >
                     <option value="">Pilih Mitra...</option>
                     {availableMitras.map((m) => {
-                      const user = m.users;
+                      const user = Array.isArray(m.users) ? m.users[0] : m.users;
                       return (
                         <option key={m.id} value={m.id}>
                           {user?.full_name || "Tanpa Nama"}
@@ -177,3 +175,4 @@ export default function OrderActionButtons({
     </div>
   );
 }
+

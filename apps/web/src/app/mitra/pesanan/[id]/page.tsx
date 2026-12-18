@@ -15,19 +15,30 @@ import CompleteServiceButton from "@/components/actions/mitra/CompleteServiceBut
 import AttendanceCard from "../components/AttendanceCard";
 import WorkflowPhotosHistory from "../components/WorkflowPhotosHistory";
 import OrderChatPanel from "../components/OrderChatPanel";
+import ReportProblemButton from "@/components/actions/ReportProblemButton";
+import MitraReviewForm from "@/components/actions/mitra/MitraReviewForm";
 import { 
   getMitraOrderDetailAction, 
-  updateOrderStatusAction 
+ 
 } from "../actions";
+
+type DetailOrder = {
+  id: string; order_number: string; status: string; created_at: string;
+  patient_name?: string | null; patient_age?: number | null; patient_condition?: string | null; photo_count?: number | null;
+  hospitals?: { name?: string | null; city?: string | null; address?: string | null } | { name?: string | null; city?: string | null; address?: string | null }[] | null;
+  service_packages?: { name?: string | null; duration_hours?: number | null; base_price?: number | null } | { name?: string | null; duration_hours?: number | null; base_price?: number | null }[] | null;
+  users?: { full_name?: string | null; phone?: string | null } | { full_name?: string | null; phone?: string | null }[] | null;
+};
+type DetailMitra = { id: string } & Record<string, unknown>;
 
 export default function MitraOrderDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = use(paramsPromise);
   const router = useRouter();
   const supabase = createClient();
   const [loading, setLoading] = useState(true);
-  const [order, setOrder] = useState<any>(null);
-  const [mitra, setMitra] = useState<any>(null);
-  const [processingAction, setProcessingAction] = useState(false);
+  const [order, setOrder] = useState<DetailOrder | null>(null);
+  const [mitra, setMitra] = useState<DetailMitra | null>(null);
+  const [processingAction] = useState(false);
 
   const fetchOrderDetail = async () => {
     setLoading(true);
@@ -73,34 +84,20 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
       } else {
         toast.error(res.error || "Pesanan tidak ditemukan.");
       }
-    } catch (err: any) {
-      toast.error("Gagal mengambil data detail pesanan: " + err.message);
+    } catch (err) {
+      toast.error("Gagal mengambil data detail pesanan: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
     fetchOrderDetail();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch sekali saat mount
   }, [params.id]);
 
 
-  const handleStatusTransition = async (newStatus: 'in_transit' | 'arrived' | 'in_progress' | 'completed' | 'service_done') => {
-    setProcessingAction(true);
-    try {
-      const res = await updateOrderStatusAction(order.id, mitra.id, newStatus);
-      if (res.success) {
-        toast.success(`Status pesanan berhasil diperbarui.`);
-        await fetchOrderDetail();
-      } else {
-        toast.error(res.error);
-      }
-    } catch (err) {
-      toast.error("Gagal memperbarui status pesanan.");
-    } finally {
-      setProcessingAction(false);
-    }
-  };
 
   const getStatusBadge = (status: string) => {
     const badges: Record<string, { label: string, cls: string }> = {
@@ -146,8 +143,10 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
     );
   }
 
-  const durationHours = order.service_packages?.duration_hours || 0;
-  const basePrice = order.service_packages?.base_price || 0;
+  const pkg = Array.isArray(order.service_packages) ? order.service_packages[0] : order.service_packages;
+  const hosp = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
+  const durationHours = pkg?.duration_hours || 0;
+  const basePrice = pkg?.base_price || 0;
   const adminCommission = basePrice * 0.15;
   const netEarnings = basePrice - adminCommission;
 
@@ -189,14 +188,14 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
                   <>
                     <RejectOrderButton
                       orderId={order.id}
-                      mitraId={mitra.id}
+                      mitraId={mitra?.id ?? ""}
                       onSuccess={async () => {
                         router.push("/mitra/pesanan");
                       }}
                     />
                     <AcceptOrderButton
                       orderId={order.id}
-                      mitraId={mitra.id}
+                      mitraId={mitra?.id ?? ""}
                       onSuccess={fetchOrderDetail}
                     />
                   </>
@@ -204,28 +203,28 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
                 {order.status === 'accepted' && (
                   <StartTransitButton
                     orderId={order.id}
-                    mitraId={mitra.id}
+                    mitraId={mitra?.id ?? ""}
                     onSuccess={fetchOrderDetail}
                   />
                 )}
                 {order.status === 'in_transit' && (
                   <ArriveAtLocationButton
                     orderId={order.id}
-                    mitraId={mitra.id}
+                    mitraId={mitra?.id ?? ""}
                     onSuccess={fetchOrderDetail}
                   />
                 )}
                 {order.status === 'arrived' && (
                   <StartServiceButton
                     orderId={order.id}
-                    mitraId={mitra.id}
+                    mitraId={mitra?.id ?? ""}
                     onSuccess={fetchOrderDetail}
                   />
                 )}
                 {order.status === 'in_progress' && (
                   <CompleteServiceButton
                     orderId={order.id}
-                    mitraId={mitra.id}
+                    mitraId={mitra?.id ?? ""}
                     onSuccess={fetchOrderDetail}
                   />
                 )}
@@ -286,7 +285,7 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
                     <div className="flex flex-col gap-1">
                       <span className="font-medium text-gray-500 text-xs uppercase tracking-wider">Durasi Layanan</span>
                       <span className="font-bold text-brand-navy text-base">
-                        {order.service_packages?.name} ({durationHours} Jam)
+                        {pkg?.name} ({durationHours} Jam)
                       </span>
                     </div>
                   </div>
@@ -300,10 +299,10 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
                   </div>
                   <div className="flex flex-col gap-1.5 w-full">
                     <span className="font-medium text-gray-500 text-xs uppercase tracking-wider">Lokasi Rumah Sakit</span>
-                    <span className="font-bold text-brand-navy text-base">{order.hospitals?.name || "Rawat Rumah / Mandiri"}</span>
-                    {order.hospitals?.address && (
+                    <span className="font-bold text-brand-navy text-base">{hosp?.name || "Rawat Rumah / Mandiri"}</span>
+                    {hosp?.address && (
                       <span className="text-gray-600 text-sm bg-gray-50 py-1.5 px-3 rounded-lg border border-gray-200 mt-1 max-w-lg leading-relaxed">
-                        {order.hospitals.address} {order.hospitals.city ? `, ${order.hospitals.city}` : ''}
+                        {hosp.address} {hosp.city ? `, ${hosp.city}` : ''}
                       </span>
                     )}
                   </div>
@@ -348,7 +347,7 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
 
             {/* Absensi Berkala (hanya saat pendampingan berlangsung) */}
             {order.status === 'in_progress' && mitra && (
-              <AttendanceCard orderId={order.id} mitraId={mitra.id} />
+              <AttendanceCard orderId={order.id} mitraId={mitra?.id ?? ""} />
             )}
 
             {/* Foto & Catatan Progres */}
@@ -407,7 +406,7 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
                     <div className="grid grid-cols-2 gap-3">
                       {clientProfile.phone ? (
                         <a 
-                          href={`https://wa.me/${clientProfile.phone.replace(/[^0-9]/g, '').startsWith('0') ? '62' + clientProfile.phone.replace(/[^0-9]/g, '').slice(1) : clientProfile.phone.replace(/[^0-9]/g, '')}?text=Halo%20${encodeURIComponent(clientProfile.full_name)},%20saya%20mitra%20pendamping%20dari%20Penjaga%20Hati%20untuk%20pesanan%20%23${order.order_number}`} 
+                          href={`https://wa.me/${clientProfile.phone.replace(/[^0-9]/g, '').startsWith('0') ? '62' + clientProfile.phone.replace(/[^0-9]/g, '').slice(1) : clientProfile.phone.replace(/[^0-9]/g, '')}?text=Halo%20${encodeURIComponent(clientProfile.full_name ?? '')},%20saya%20mitra%20pendamping%20dari%20Penjaga%20Hati%20untuk%20pesanan%20%23${order.order_number}`} 
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-gray-100 text-gray-600 font-bold text-xs hover:bg-gray-50 hover:border-gray-200 transition-all text-center"
@@ -448,7 +447,11 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
                   </div>
 
                   {/* Chat in-app dengan pemesan */}
-                  <OrderChatPanel orderId={order.id} clientName={clientProfile.full_name} />
+                  <OrderChatPanel orderId={order.id} clientName={clientProfile.full_name ?? ''} />
+
+                  <ReportProblemButton orderId={order.id} />
+
+                  {order.status === "completed" && <MitraReviewForm orderId={order.id} />}
                 </div>
               );
             })()}
@@ -458,3 +461,7 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
       </div>
   );
 }
+
+
+
+

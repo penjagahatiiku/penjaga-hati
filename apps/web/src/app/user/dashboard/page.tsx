@@ -1,11 +1,23 @@
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
-import { Plus, CheckCircle, Clock, FileText, Search, ArrowRight, ChevronRight } from "lucide-react";
+import { Plus, CheckCircle, Clock, FileText, Search, ChevronRight } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
 
-export default async function UserDashboard() {
+type DashboardOrder = {
+  id: string;
+  order_number: string | null;
+  patient_name: string | null;
+  patient_age: number | null;
+  status: string | null;
+  created_at: string | null;
+  hospitals: { name: string | null }[] | null;
+  service_packages: { name: string | null; duration_hours: number | null }[] | null;
+  payments: { id: string; status: string | null; proof_of_transfer_url: string | null } | { id: string; status: string | null; proof_of_transfer_url: string | null }[] | null;
+};
+
+export default async function UserDashboard({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const supabase = await createClient();
   
   // 1. Dapatkan user yang sedang login
@@ -23,7 +35,7 @@ export default async function UserDashboard() {
 
   // 3. Ambil data pesanan
   // Karena kita belum mengisi database dengan data dummy, kita tambahkan fallback aman
-  const { data: orders, error: ordersError } = await supabase
+  const { data: orders } = await supabase
     .from('orders')
     .select(`
       id,
@@ -40,17 +52,31 @@ export default async function UserDashboard() {
     .order('created_at', { ascending: false });
 
   // 4. Hitung Statistik
-  const safeOrders = orders || [];
-  const totalOrders = safeOrders.length;
-  const activeOrders = safeOrders.filter(o => o.status === 'in_progress').length;
-  // Anggap 'menunggu verifikasi' juga bagian dari menunggu
-  const waitingPayment = safeOrders.filter(o => o.status === 'pending_payment').length;
-  const completedOrders = safeOrders.filter(o => o.status === 'completed').length;
+  const allOrders: DashboardOrder[] = (orders || []) as DashboardOrder[];
+  const q = ((await searchParams).q ?? "").trim().toLowerCase();
+  const safeOrders = q
+    ? allOrders.filter((o) =>
+        [o.order_number, o.patient_name, o.hospitals?.[0]?.name, o.status]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase()
+          .includes(q),
+      )
+    : allOrders;
+  const totalOrders = allOrders.length;
+  const activeOrders = allOrders.filter(o => o.status === 'in_progress').length;
+  // Label kartu: menunggu konfirmasi = bukti sudah terunggah.
+  const waitingPayment = allOrders.filter(o => {
+    if (o.status !== 'pending_payment') return false;
+    const payment = Array.isArray(o.payments) ? o.payments[0] : o.payments;
+    return Boolean(payment?.proof_of_transfer_url);
+  }).length;
+  const completedOrders = allOrders.filter(o => o.status === 'completed').length;
 
   const firstName = profile?.full_name ? profile.full_name.split(' ')[0] : 'User';
 
   // Helper: Tentukan status tampilan berdasarkan order + payment
-  const getSmartStatus = (order: any) => {
+  const getSmartStatus = (order: DashboardOrder) => {
     const payment = Array.isArray(order.payments) ? order.payments[0] : (order.payments || null);
     if (order.status === 'pending_payment') {
       if (payment?.proof_of_transfer_url) {
@@ -59,11 +85,11 @@ export default async function UserDashboard() {
       }
       return 'pending_payment';
     }
-    return order.status;
+    return order.status ?? '';
   };
 
   // Helper untuk Status Badge
-  const getStatusBadge = (order: any) => {
+  const getStatusBadge = (order: DashboardOrder) => {
     const smartStatus = getSmartStatus(order);
     
     let dotColor = "bg-orange-500";
@@ -106,7 +132,7 @@ export default async function UserDashboard() {
         break;
       default:
         dotColor = "bg-gray-400"; bgColor = "bg-gray-50"; borderColor = "border-gray-200"; textColor = "text-gray-500";
-        statusText = smartStatus.replace(/_/g, ' ');
+        statusText = (smartStatus ?? '').replace(/_/g, ' ');
         isLive = false;
     }
 
@@ -190,10 +216,10 @@ export default async function UserDashboard() {
             <h2 className="font-semibold text-brand-navy text-lg">
               Pesanan Terbaru
             </h2>
-            <div className="flex items-center rounded-lg py-2 px-4 gap-2 border border-gray-200 bg-gray-50/50 w-full md:w-auto">
+            <form method="get" action="/user/dashboard" className="flex items-center rounded-lg py-2 px-4 gap-2 border border-gray-200 bg-gray-50/50 w-full md:w-auto">
               <Search size={16} className="text-[#6B7B8D]" />
-              <input type="text" placeholder="Cari pesanan..." className="bg-transparent outline-none text-[13px] text-brand-navy placeholder:text-[#9CA3AF] w-full" />
-            </div>
+              <input name="q" defaultValue={q} type="text" placeholder="Cari pesanan..." className="bg-transparent outline-none text-[13px] text-brand-navy placeholder:text-[#9CA3AF] w-full" />
+            </form>
           </div>
 
           <div className="hidden md:flex items-center py-3.5 px-7 bg-gray-50/50 border-b border-gray-100">
@@ -205,7 +231,7 @@ export default async function UserDashboard() {
             <div className="uppercase tracking-wider w-24 shrink-0 font-semibold text-[#6B7B8D] text-xs text-right">Aksi</div>
           </div>
 
-          {safeOrders.length > 0 ? safeOrders.map((order: any) => (
+          {safeOrders.length > 0 ? safeOrders.map((order) => (
             <div key={order.id} className="flex flex-col md:flex-row items-start md:items-center py-4.5 px-7 border-b border-gray-100 hover:bg-gray-50/50 transition-colors gap-4 md:gap-0">
               <div className="w-full md:w-32 shrink-0 font-semibold text-brand-evergreen text-sm flex justify-between md:block">
                 <span className="md:hidden text-gray-500 font-normal">ID Pesanan:</span>
@@ -218,11 +244,11 @@ export default async function UserDashboard() {
               </div>
               <div className="w-full md:w-48 shrink-0 text-[#4A5568] text-sm flex flex-col">
                 <span className="md:hidden text-gray-500 text-xs mb-1">Rumah Sakit:</span>
-                {order.hospitals?.name || "Belum dipilih"}
+                {order.hospitals?.[0]?.name || "Belum dipilih"}
               </div>
               <div className="w-full md:w-24 shrink-0 text-[#4A5568] text-sm flex justify-between md:block">
                 <span className="md:hidden text-gray-500 text-xs">Durasi:</span>
-                {order.service_packages?.duration_hours ? `${order.service_packages.duration_hours} Jam` : "-"}
+                {order.service_packages?.[0]?.duration_hours ? `${order.service_packages[0].duration_hours} Jam` : "-"}
               </div>
               <div className="w-full md:w-36 shrink-0 flex justify-between md:block items-center">
                 <span className="md:hidden text-gray-500 text-xs">Status:</span>
@@ -254,3 +280,13 @@ export default async function UserDashboard() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+

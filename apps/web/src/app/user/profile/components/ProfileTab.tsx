@@ -1,5 +1,6 @@
-import { Camera, Loader2, Save, CheckCircle2 } from "lucide-react";
+﻿import { Camera, Loader2, Save, CheckCircle2 } from "lucide-react";
 import React from "react";
+import Image from "next/image";
 
 interface ProfileData {
   full_name: string;
@@ -49,7 +50,7 @@ export default function ProfileTab({
         <div className="relative cursor-pointer" onClick={handleAvatarClick}>
           {avatarUrl ? (
             <div className="w-24 h-24 rounded-full border-4 border-white shadow-md overflow-hidden relative bg-emerald-50">
-              <img src={avatarUrl} alt="Foto profil" className="w-full h-full object-cover" />
+              <Image src={avatarUrl} alt="Foto profil" fill sizes="96px" className="object-cover" />
             </div>
           ) : (
             <div className="w-24 h-24 rounded-full bg-emerald-100 flex items-center justify-center text-brand-evergreen text-3xl font-bold border-4 border-white shadow-md">
@@ -141,3 +142,5 @@ export default function ProfileTab({
     </div>
   );
 }
+
+

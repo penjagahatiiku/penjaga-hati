@@ -8,7 +8,7 @@ import { useLoading } from "@/components/ui/GlobalLoadingOverlay";
 
 interface RoleGuardProps {
   children: ReactNode;
-  allowedRoles: ("user" | "mitra" | "admin" | "owner")[];
+  allowedRoles: ("user" | "mitra" | "admin" | "owner" | "keuangan")[];
   fallbackUrl?: string;
 }
 
@@ -43,7 +43,7 @@ export default function RoleGuard({ children, allowedRoles, fallbackUrl }: RoleG
           return;
         }
 
-        const role = result.role as "user" | "mitra" | "admin" | "owner";
+        const role = result.role as "user" | "mitra" | "admin" | "owner" | "keuangan";
         const allowed = rolesKey.split(",");
 
         if (allowed.includes(role)) {
@@ -58,7 +58,7 @@ export default function RoleGuard({ children, allowedRoles, fallbackUrl }: RoleG
               router.push(fallbackUrl);
             } else if (role === "owner") {
               router.push("/owner/dashboard");
-            } else if (role === "admin") {
+            } else if (role === "admin" || role === "keuangan") {
               router.push("/admin/dashboard");
             } else if (role === "mitra") {
               router.push("/mitra/dashboard");
@@ -92,7 +92,7 @@ export default function RoleGuard({ children, allowedRoles, fallbackUrl }: RoleG
 
   return (
     <>
-      {children}
+      {isAuthorized ? children : null}
       {!isAuthorized && authError && null}
     </>
   );

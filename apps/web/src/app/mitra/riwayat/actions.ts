@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -37,7 +37,7 @@ export async function getMitraHistoryAction() {
         status,
         hospitals:hospital_id (name),
         service_packages:package_id (name),
-        reviews (rating, comment)
+        reviews (rating, comment, reviewer_role)
       `)
       .eq('mitra_id', mitra.id)
       .eq('status', 'completed')
@@ -49,7 +49,8 @@ export async function getMitraHistoryAction() {
     const { data: reviews, error: reviewsError } = await adminClient
       .from('reviews')
       .select('rating')
-      .eq('mitra_id', mitra.id);
+      .eq('mitra_id', mitra.id)
+      .eq('reviewer_role', 'user');
 
     if (reviewsError) throw reviewsError;
 
@@ -58,8 +59,9 @@ export async function getMitraHistoryAction() {
       orders: orders || [], 
       reviews: reviews || [] 
     };
-  } catch (err: any) {
+  } catch (err) {
     console.error("Fetch Mitra History Action Error:", err);
-    return { success: false, error: err.message || "Gagal mengambil riwayat pendampingan." };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil riwayat pendampingan." };
   }
 }
+

@@ -1,16 +1,16 @@
 import { createAdminClient } from "@/utils/supabase/admin";
-import { createClient } from "@/utils/supabase/server";
-import KeuanganClient from "./KeuanganClient";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/utils/auth/admin";
+import KeuanganClient, { type WithdrawalRow, type PaymentRow } from "./KeuanganClient";
 
 export const revalidate = 0;
 
 export default async function OwnerKeuanganPage() {
-  const adminClient = createAdminClient();
-  const supabase = await createClient();
+  const auth = await requireOwner();
+  if ("error" in auth) redirect(auth.error === "Unauthorized" ? "/user/dashboard" : "/auth/login");
+  const ownerId = auth.userId;
 
-  // 1. Get logged in Owner ID
-  const { data: { user: owner } } = await supabase.auth.getUser();
-  const ownerId = owner?.id || '';
+  const adminClient = createAdminClient();
 
   // 2. Fetch System settings (commissions)
   const { data: settingData } = await adminClient
@@ -69,11 +69,15 @@ export default async function OwnerKeuanganPage() {
     console.error("Gagal mengambil data pembayaran:", paymentsErr);
   }
 
-  // Map orders.users to users so KeuanganClient receives the expected shape
-  const mappedPayments = (payments || []).map((p: any) => ({
-    ...p,
-    users: p.orders?.users || null
-  }));
+  type SqlPayment = {
+    id: string; amount: number | string | null; status: string | null; method: string | null; created_at: string | null;
+    orders: { users: { full_name: string | null }[] | null } | { users: { full_name: string | null }[] | null }[] | null;
+  };
+  const mappedPayments: PaymentRow[] = ((payments || []) as unknown as SqlPayment[]).map((p) => {
+    const ord = Array.isArray(p.orders) ? p.orders[0] : p.orders;
+    const users = ord?.users;
+    return { id: p.id, amount: p.amount, status: p.status, method: p.method, created_at: p.created_at, users: Array.isArray(users) ? users : users ? [users] : null };
+  });
 
   return (
     <div className="p-6 lg:p-8 flex flex-col gap-8 max-w-7xl mx-auto">
@@ -87,7 +91,7 @@ export default async function OwnerKeuanganPage() {
 
       {/* Keuangan Client view */}
       <KeuanganClient
-        withdrawals={withdrawals || []}
+        withdrawals={(withdrawals || []) as unknown as WithdrawalRow[]}
         payments={mappedPayments}
         commPercent={commPercent}
         ownerId={ownerId}
@@ -95,3 +99,5 @@ export default async function OwnerKeuanganPage() {
     </div>
   );
 }
+
+

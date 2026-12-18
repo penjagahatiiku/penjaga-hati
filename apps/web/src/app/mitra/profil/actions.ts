@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -44,8 +44,8 @@ export async function getCurrentMitraFullProfileAction() {
         password_changed_at: user.user_metadata?.password_changed_at
       }
     }
-  } catch (err: any) {
-    return { success: false, data: null, error: err.message }
+  } catch (err) {
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -95,9 +95,9 @@ export async function getMitraProfileAction(mitraId: string) {
     }
 
     return { success: true, data: mitra }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Mitra Profile Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -139,7 +139,7 @@ export async function updateMitraProfileAction(
     }
 
     // Prepare update data (only include fields that are provided)
-    const updateData: any = {}
+    const updateData: Record<string, unknown> = {}
     if (data.bio !== undefined) updateData.bio = data.bio
     if (data.experience !== undefined) updateData.experience = data.experience
     if (data.specializations !== undefined) updateData.specializations = data.specializations
@@ -157,9 +157,9 @@ export async function updateMitraProfileAction(
     revalidatePath('/mitra/dashboard')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update Mitra Profile Error:', err)
-    return { success: false, error: err.message || 'Gagal memperbarui profil.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui profil.' }
   }
 }
 
@@ -179,11 +179,11 @@ export async function updateMitraAvailabilityAction(
       return { success: false, error: 'Silakan login kembali.' }
     }
 
-    // Verify ownership
+    // Verify ownership (+ syarat aktivasi bila menyalakan)
     const adminClient = createAdminClient()
     const { data: mitra, error: mitraError } = await adminClient
       .from('mitras')
-      .select('id, user_id')
+      .select('id, user_id, is_verified, bank_name, bank_account_number, bank_account_name')
       .eq('id', mitraId)
       .single()
 
@@ -193,6 +193,15 @@ export async function updateMitraAvailabilityAction(
 
     if (mitra.user_id !== user.id) {
       return { success: false, error: 'Anda tidak berhak mengakses profil ini.' }
+    }
+
+    if (isAvailable) {
+      if (!mitra.is_verified) {
+        return { success: false, error: 'Akun mitra belum terverifikasi admin.' }
+      }
+      if (!mitra.bank_name?.trim() || !mitra.bank_account_number?.trim() || !mitra.bank_account_name?.trim()) {
+        return { success: false, error: 'Lengkapi data rekening bank terlebih dahulu.' }
+      }
     }
 
     // Update availability
@@ -207,9 +216,9 @@ export async function updateMitraAvailabilityAction(
     revalidatePath('/mitra/profil')
 
     return { success: true, data: { is_available: isAvailable } }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update Mitra Availability Error:', err)
-    return { success: false, error: err.message || 'Gagal memperbarui ketersediaan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui ketersediaan.' }
   }
 }
 
@@ -238,11 +247,11 @@ export async function updateBankDetailsAction(
       return { success: false, error: 'Mohon lengkapi semua data rekening bank.' }
     }
 
-    // Verify ownership
+    // Verify ownership (+ syarat aktivasi bila menyalakan)
     const adminClient = createAdminClient()
     const { data: mitra, error: mitraError } = await adminClient
       .from('mitras')
-      .select('id, user_id')
+      .select('id, user_id, is_verified, bank_name, bank_account_number, bank_account_name')
       .eq('id', mitraId)
       .single()
 
@@ -253,6 +262,7 @@ export async function updateBankDetailsAction(
     if (mitra.user_id !== user.id) {
       return { success: false, error: 'Anda tidak berhak mengakses profil ini.' }
     }
+
 
     // Update bank details
     const { error: updateError } = await adminClient
@@ -269,9 +279,9 @@ export async function updateBankDetailsAction(
     revalidatePath('/mitra/profil')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update Bank Details Error:', err)
-    return { success: false, error: err.message || 'Gagal memperbarui data rekening.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui data rekening.' }
   }
 }
 
@@ -292,11 +302,11 @@ export async function updateMitraNameAction(mitraId: string, fullName: string) {
       return { success: false, error: 'Nama tidak boleh kosong.' }
     }
 
-    // Verify ownership
+    // Verify ownership (+ syarat aktivasi bila menyalakan)
     const adminClient = createAdminClient()
     const { data: mitra, error: mitraError } = await adminClient
       .from('mitras')
-      .select('id, user_id')
+      .select('id, user_id, is_verified, bank_name, bank_account_number, bank_account_name')
       .eq('id', mitraId)
       .single()
 
@@ -307,6 +317,7 @@ export async function updateMitraNameAction(mitraId: string, fullName: string) {
     if (mitra.user_id !== user.id) {
       return { success: false, error: 'Anda tidak berhak mengakses profil ini.' }
     }
+
 
     // Update full_name in users table
     const { error: updateError } = await adminClient
@@ -320,9 +331,9 @@ export async function updateMitraNameAction(mitraId: string, fullName: string) {
     revalidatePath('/mitra/dashboard')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update Mitra Name Error:', err)
-    return { success: false, error: err.message || 'Gagal memperbarui nama.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui nama.' }
   }
 }
 
@@ -342,11 +353,11 @@ export async function updateMitraPhoneAction(mitraId: string, phone: string) {
       return { success: false, error: 'Nomor telepon tidak valid.' }
     }
 
-    // Verify ownership
+    // Verify ownership (+ syarat aktivasi bila menyalakan)
     const adminClient = createAdminClient()
     const { data: mitra, error: mitraError } = await adminClient
       .from('mitras')
-      .select('id, user_id')
+      .select('id, user_id, is_verified, bank_name, bank_account_number, bank_account_name')
       .eq('id', mitraId)
       .single()
 
@@ -357,6 +368,7 @@ export async function updateMitraPhoneAction(mitraId: string, phone: string) {
     if (mitra.user_id !== user.id) {
       return { success: false, error: 'Anda tidak berhak mengakses profil ini.' }
     }
+
 
     // Update phone in users table
     const { error: updateError } = await adminClient
@@ -374,16 +386,16 @@ export async function updateMitraPhoneAction(mitraId: string, phone: string) {
     revalidatePath('/mitra/profil')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update Mitra Phone Error:', err)
-    return { success: false, error: err.message || 'Gagal memperbarui nomor telepon.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui nomor telepon.' }
   }
 }
 
 /**
  * Get mitra rating and reviews summary
  */
-export async function getMitraRatingAction(mitraId: string) {
+async function getMitraRatingActionUnsafe(mitraId: string) {
   try {
     const adminClient = createAdminClient()
 
@@ -419,9 +431,9 @@ export async function getMitraRatingAction(mitraId: string) {
         recent_reviews: reviews || []
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Mitra Rating Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -464,8 +476,24 @@ export async function updateMitraAvatarAction(mitraId: string, avatarUrl: string
     revalidatePath('/mitra')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update Mitra Avatar Error:', err)
-    return { success: false, error: err.message || 'Gagal memperbarui foto profil.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui foto profil.' }
   }
 }
+
+export async function getMitraRatingAction(mitraId: string) {
+  const supabase = await createClient()
+  const { data: { user }, error: userError } = await supabase.auth.getUser()
+  if (userError || !user) return { success: false, data: null, error: 'Silakan login kembali.' }
+  const adminClient = createAdminClient()
+  const { data: self } = await adminClient.from('mitras').select('id').eq('user_id', user.id).maybeSingle()
+  const { data: profile } = await adminClient.from('users').select('role').eq('id', user.id).single()
+  const isStaff = profile?.role === 'admin' || profile?.role === 'owner'
+  if (!isStaff && self?.id !== mitraId) {
+    return { success: false, data: null, error: 'Anda tidak berhak mengakses data mitra lain.' }
+  }
+  return getMitraRatingActionUnsafe(mitraId)
+}
+
+

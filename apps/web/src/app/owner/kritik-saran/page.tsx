@@ -1,38 +1,16 @@
 import { createAdminClient } from "@/utils/supabase/admin";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/utils/auth/admin";
 import ReviewsClient from "./ReviewsClient";
 
 export const revalidate = 0; // Don't cache reviews page to show live updates
 
-const MOCK_REVIEWS = [
-  {
-    id: '1',
-    rating: 5,
-    comment: "Sangat membantu! Pendampingnya sabar dan telaten menjaga ibu saya selama masa pemulihan.",
-    created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-    users: { full_name: "Budi Pratama" },
-    mitras: { users: { full_name: "Siti Aminah" } }
-  },
-  {
-    id: '2',
-    rating: 4,
-    comment: "Pelayanan sangat baik, admin responsif dan pendamping datang tepat waktu.",
-    created_at: new Date(Date.now() - 86400000 * 5).toISOString(),
-    users: { full_name: "Dewi Wulandari" },
-    mitras: { users: { full_name: "Budi Santoso" } }
-  },
-  {
-    id: '3',
-    rating: 5,
-    comment: "Sangat bersyukur dengan adanya Penjaga Hati. Ayah saya merasa nyaman ditemani oleh Mas Andi.",
-    created_at: new Date(Date.now() - 86400000 * 10).toISOString(),
-    users: { full_name: "Rina Susanti" },
-    mitras: { users: { full_name: "Andi Saputra" } }
-  }
-];
-
 export default async function OwnerReviewsPage() {
+  const auth = await requireOwner();
+  if ("error" in auth) redirect(auth.error === "Unauthorized" ? "/user/dashboard" : "/auth/login");
+
   const adminClient = createAdminClient();
-  let reviews: any[] = [];
+  let reviews: { id: string; rating: number; comment: string; status: string | null; created_at: string; users: { full_name: string | null } | null; mitras: { users: { full_name: string | null } | null } | null }[] = [];
 
   try {
     const { data, error } = await adminClient
@@ -41,24 +19,23 @@ export default async function OwnerReviewsPage() {
         id,
         rating,
         comment,
+        status,
         created_at,
         users:user_id (full_name),
         mitras:mitra_id (users (full_name))
       `)
       .order('created_at', { ascending: false });
 
-    if (error) {
-      if (error.code === '42P01') {
-        reviews = MOCK_REVIEWS;
-      } else {
-        throw error;
-      }
-    } else {
-      reviews = data && data.length > 0 ? data : MOCK_REVIEWS; // Fallback to mock if empty
-    }
+    if (error) throw error;
+    reviews = (data ?? []).map((r) => ({
+      ...r,
+      comment: r.comment ?? "",
+      users: Array.isArray(r.users) ? (r.users[0] ?? null) : r.users,
+      mitras: Array.isArray(r.mitras) ? (r.mitras[0] ? { users: Array.isArray(r.mitras[0].users) ? (r.mitras[0].users[0] ?? null) : r.mitras[0].users } : null) : r.mitras,
+    }));
   } catch (err) {
     console.error("Error fetching reviews for owner:", err);
-    reviews = MOCK_REVIEWS;
+    reviews = [];
   }
 
   return (
@@ -74,3 +51,4 @@ export default async function OwnerReviewsPage() {
     </div>
   );
 }
+

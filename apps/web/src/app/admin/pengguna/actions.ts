@@ -25,10 +25,10 @@ export async function getPenggunaAction() {
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
     if (error) throw error
-    return { success: true, data: (data ?? []).map((item: any) => ({ ...item, total_orders: item.orders?.length ?? 0 })) }
-  } catch (err: any) {
+    return { success: true, data: (data ?? []).map((item) => ({ ...item, total_orders: Array.isArray(item.orders) ? item.orders.length : 0 })) }
+  } catch (err) {
     console.error('Server Action getPengguna Error:', err)
-    return { success: false, data: [], error: err.message || 'Gagal mengambil data pengguna.' }
+    return { success: false, data: [], error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengambil data pengguna.' }
   }
 }
 
@@ -92,9 +92,9 @@ export async function suspendUserAction(
     revalidatePath('/admin/dashboard')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Suspend User Error:', err)
-    return { success: false, error: err.message || 'Gagal menggantung akun.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menggantung akun.' }
   }
 }
 
@@ -147,9 +147,9 @@ export async function reactivateUserAction(userId: string) {
     revalidatePath('/admin/pengguna')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Reactivate User Error:', err)
-    return { success: false, error: err.message || 'Gagal mengaktifkan kembali akun.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengaktifkan kembali akun.' }
   }
 }
 
@@ -188,8 +188,9 @@ export async function getDeletedUsersAction(limit: number = 50, offset: number =
     if (error) throw error
 
     return { success: true, data: data || [], count: count || 0 }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Deleted Users Error:', err)
-    return { success: false, error: err.message, data: [] }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan."), data: [] }
   }
 }
+

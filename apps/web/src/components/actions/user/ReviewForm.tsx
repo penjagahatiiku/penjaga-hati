@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { Star, MessageSquare, Loader2 } from "lucide-react";
@@ -43,7 +43,7 @@ export default function ReviewForm({ orderId, mitraId, onSuccess }: ReviewFormPr
       } else {
         toast.error("Gagal", res.error || "Gagal mengirimkan ulasan.");
       }
-    } catch (err) {
+    } catch {
       toast.error("Error", "Terjadi kesalahan sistem saat mengirim ulasan.");
     } finally {
       setSubmitting(false);
@@ -83,11 +83,11 @@ export default function ReviewForm({ orderId, mitraId, onSuccess }: ReviewFormPr
             ))}
           </div>
           <span className="text-[13px] font-bold text-brand-navy mt-1.5 min-h-[20px]">
-            {rating === 1 && "Buruk sekali 😞"}
-            {rating === 2 && "Buruk 🙁"}
-            {rating === 3 && "Cukup Baik 😐"}
-            {rating === 4 && "Sangat Baik 🙂"}
-            {rating === 5 && "Sempurna! 🤩"}
+            {rating === 1 && "Buruk sekali ðŸ˜ž"}
+            {rating === 2 && "Buruk ðŸ™"}
+            {rating === 3 && "Cukup Baik ðŸ˜"}
+            {rating === 4 && "Sangat Baik ðŸ™‚"}
+            {rating === 5 && "Sempurna! ðŸ¤©"}
             {!rating && "Pilih rating"}
           </span>
         </div>
@@ -133,3 +133,4 @@ export default function ReviewForm({ orderId, mitraId, onSuccess }: ReviewFormPr
     </div>
   );
 }
+

@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { 
   Search, 
-  Filter, 
+
   Eye, 
   Clock, 
   CheckCircle2, 
@@ -18,10 +18,67 @@ import {
   FileText
 } from "lucide-react";
 import OrderActionButtons from "./OrderActionButtons";
+import Link from "next/link";
+
+interface MitraUser {
+  full_name?: string | null;
+  phone?: string | null;
+}
+
+interface MitraOption {
+  id: string;
+  users?: MitraUser | MitraUser[] | null;
+}
+
+interface OrderUser {
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+}
+
+interface OrderHospital {
+  name: string | null;
+  address: string | null;
+}
+
+interface OrderPackage {
+  name: string | null;
+  base_price: number | null;
+}
+
+interface OrderPayment {
+  id: string;
+  status: string | null;
+  amount: number | null;
+  method: string | null;
+  proof_of_transfer_url: string | null;
+  created_at: string;
+}
+
+type PaymentsData = OrderPayment | OrderPayment[] | null;
+
+// Supabase mengembalikan relasi embedded kadang sebagai array, kadang objek.
+const one = <T,>(v: T | T[] | null | undefined): T | null | undefined => (Array.isArray(v) ? v[0] : v);
+
+interface OrderRow {
+  id: string;
+  status: string;
+  created_at: string;
+  patient_name: string | null;
+  patient_age: number | null;
+  patient_condition: string | null;
+  total_amount: number | null;
+  mitra_id: string | null;
+  users?: OrderUser | OrderUser[] | null;
+  mitras?: { id: string; users?: MitraUser | MitraUser[] | null } | { id: string; users?: MitraUser | MitraUser[] | null }[] | null;
+  hospitals?: OrderHospital | OrderHospital[] | null;
+  service_packages?: OrderPackage | OrderPackage[] | null;
+  payments?: PaymentsData;
+}
 
 interface OrdersTableProps {
-  initialOrders: any[];
-  availableMitras: any[];
+  initialOrders: OrderRow[];
+  availableMitras: MitraOption[];
   ownerId: string;
   readOnly?: boolean;
 }
@@ -34,7 +91,7 @@ export default function OrdersTable({
 }: OrdersTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<OrderRow | null>(null);
 
   // Status badge utility
   const getStatusBadge = (status: string) => {
@@ -88,7 +145,7 @@ export default function OrdersTable({
   };
 
   // Payment status badge utility
-  const getPaymentBadge = (paymentsData: any) => {
+  const getPaymentBadge = (paymentsData?: PaymentsData) => {
     if (!paymentsData) {
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-slate-100 text-slate-400">
@@ -160,9 +217,9 @@ export default function OrdersTable({
   const filteredOrders = initialOrders.filter((o) => {
     const matchesSearch =
       o.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      o.users?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      one(o.users)?.full_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       o.patient_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      o.hospitals?.name?.toLowerCase().includes(searchTerm.toLowerCase());
+      one(o.hospitals)?.name?.toLowerCase().includes(searchTerm.toLowerCase());
 
     if (statusFilter === "pending") {
       return matchesSearch && ["pending_payment", "waiting_mitra"].includes(o.status);
@@ -255,13 +312,16 @@ export default function OrdersTable({
             <tbody className="divide-y divide-slate-100 text-xs">
               {filteredOrders.length > 0 ? (
                 filteredOrders.map((order) => {
-                  const user = order.users;
-                  const mitra = order.mitras;
+                  const user = one(order.users);
+                  const mitra = one(order.mitras);
+                  const mitraUser = one(mitra?.users);
                   return (
                     <tr key={order.id} className="hover:bg-slate-50/30 transition-colors group">
                       {/* ID */}
                       <td className="px-6 py-4 font-semibold text-brand-evergreen text-xs">
-                        #{order.id.slice(0, 8).toUpperCase()}
+                        <Link href={`/owner/pesanan/${order.id}`} className="hover:underline">
+                          #{order.id.slice(0, 8).toUpperCase()}
+                        </Link>
                       </td>
 
                       {/* Customer & Patient */}
@@ -286,10 +346,10 @@ export default function OrdersTable({
                         {mitra ? (
                           <div className="flex flex-col">
                             <span className="font-semibold text-slate-700 text-xs">
-                              {mitra.users?.full_name}
+                              {mitraUser?.full_name}
                             </span>
                             <span className="text-[10px] text-slate-400 mt-0.5">
-                              {mitra.users?.phone || "Tidak ada telp"}
+                              {mitraUser?.phone || "Tidak ada telp"}
                             </span>
                           </div>
                         ) : (
@@ -301,10 +361,10 @@ export default function OrdersTable({
                       <td className="px-6 py-4">
                         <div className="flex flex-col">
                           <span className="font-semibold text-slate-700 text-xs">
-                            {order.hospitals?.name || "Luar RS"}
+                            {one(order.hospitals)?.name || "Luar RS"}
                           </span>
                           <span className="text-[10px] text-slate-400 mt-1">
-                            {order.service_packages?.name || "Paket Pendampingan"}
+                            {one(order.service_packages)?.name || "Paket Pendampingan"}
                           </span>
                         </div>
                       </td>
@@ -319,7 +379,7 @@ export default function OrdersTable({
 
                       {/* Total Biaya */}
                       <td className="px-6 py-4 font-bold text-slate-800">
-                        {formatCurrency(Number(order.total_amount || (Array.isArray(order.payments) ? order.payments[0]?.amount : order.payments?.amount) || order.service_packages?.base_price || 0))}
+                        {formatCurrency(Number(order.total_amount || (Array.isArray(order.payments) ? order.payments[0]?.amount : order.payments?.amount) || one(order.service_packages)?.base_price || 0))}
                       </td>
 
                       {/* Actions */}
@@ -332,6 +392,13 @@ export default function OrdersTable({
                           >
                             <Eye size={14} />
                           </button>
+                          <Link
+                            href={`/owner/pesanan/${order.id}`}
+                            className="p-2 text-slate-400 hover:text-brand-navy hover:bg-slate-50 rounded-xl transition-all border border-slate-200/50 bg-white shadow-sm"
+                            title="Halaman detail pesanan"
+                          >
+                            <FileText size={14} />
+                          </Link>
                           
                           {!readOnly && (
                             <OrderActionButtons
@@ -418,16 +485,16 @@ export default function OrdersTable({
                   <div className="space-y-2 mt-1">
                     <div className="flex flex-col">
                       <span className="text-[10px] font-semibold text-slate-400 uppercase">Nama Pemesan</span>
-                      <span className="font-bold text-slate-800 mt-0.5">{selectedOrder.users?.full_name || "Tanpa Nama"}</span>
+                      <span className="font-bold text-slate-800 mt-0.5">{one(selectedOrder.users)?.full_name || "Tanpa Nama"}</span>
                     </div>
                     <div className="flex flex-col">
                       <span className="text-[10px] font-semibold text-slate-400 uppercase">Email</span>
-                      <span className="font-semibold text-slate-600 mt-0.5">{selectedOrder.users?.email || "-"}</span>
+                      <span className="font-semibold text-slate-600 mt-0.5">{one(selectedOrder.users)?.email || "-"}</span>
                     </div>
                     <div className="flex flex-col">
                       <span className="text-[10px] font-semibold text-slate-400 uppercase">WhatsApp</span>
                       <span className="font-bold text-brand-evergreen mt-0.5 flex items-center gap-1">
-                        <Phone size={10} /> {selectedOrder.users?.phone || "-"}
+                        <Phone size={10} /> {one(selectedOrder.users)?.phone || "-"}
                       </span>
                     </div>
                   </div>
@@ -443,8 +510,8 @@ export default function OrdersTable({
                     <span>Lokasi Rumah Sakit</span>
                   </div>
                   <div className="mt-1">
-                    <span className="font-bold text-slate-800 block text-xs">{selectedOrder.hospitals?.name || "Luar Rumah Sakit"}</span>
-                    <span className="text-[11px] text-slate-400 mt-1 block leading-relaxed">{selectedOrder.hospitals?.address || "Layanan dilakukan mandiri di rumah pasien."}</span>
+                    <span className="font-bold text-slate-800 block text-xs">{one(selectedOrder.hospitals)?.name || "Luar Rumah Sakit"}</span>
+                    <span className="text-[11px] text-slate-400 mt-1 block leading-relaxed">{one(selectedOrder.hospitals)?.address || "Layanan dilakukan mandiri di rumah pasien."}</span>
                   </div>
                 </div>
 
@@ -455,7 +522,7 @@ export default function OrdersTable({
                     <span>Layanan Yang Dipilih</span>
                   </div>
                   <div className="mt-1">
-                    <span className="font-bold text-slate-800 block text-xs">{selectedOrder.service_packages?.name || "Paket Pendamping"}</span>
+                    <span className="font-bold text-slate-800 block text-xs">{one(selectedOrder.service_packages)?.name || "Paket Pendamping"}</span>
                     <span className="text-[11px] text-slate-400 mt-1 block leading-relaxed">
                       Layanan pendampingan berkualitas tinggi.
                     </span>
@@ -543,3 +610,4 @@ export default function OrdersTable({
     </div>
   );
 }
+

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { toggleUserStatus } from "../actions";
@@ -31,8 +31,8 @@ export default function UserActionButtons({
       } else {
         toast.error("Gagal Memperbarui", res.error || "Gagal mengubah status pengguna.");
       }
-    } catch (err: any) {
-      toast.error("Terjadi Kesalahan", err.message || "Gagal memproses perubahan.");
+    } catch (err) {
+      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memproses perubahan.");
     } finally {
       setLoading(false);
     }
@@ -59,3 +59,4 @@ export default function UserActionButtons({
     </button>
   );
 }
+

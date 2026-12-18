@@ -1,9 +1,14 @@
-'use server'
+﻿'use server'
 
 import { createAdminClient } from '@/utils/supabase/admin'
+import { createClient } from '@/utils/supabase/server'
 
 export async function getBookingDataAction() {
   try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return { hospitals: [], mitras: [], packages: [], error: 'Silakan login kembali.' }
+
     const adminClient = createAdminClient()
 
     const [hospRes, mitraRes, pkgRes] = await Promise.all([
@@ -27,8 +32,9 @@ export async function getBookingDataAction() {
       mitras: mitraRes.data || [],
       packages: pkgRes.data || []
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('getBookingDataAction Error:', err)
     return { hospitals: [], mitras: [], packages: [] }
   }
 }
+

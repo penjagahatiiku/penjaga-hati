@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import React from "react";
+import type { BookingHospital } from "./booking-props";
 
 interface PatientDetailsStepProps {
   formData: {
@@ -12,7 +13,7 @@ interface PatientDetailsStepProps {
     specialNotes: string;
   };
   handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => void;
-  hospitals: any[];
+  hospitals: BookingHospital[];
   handleNext: () => void;
 }
 

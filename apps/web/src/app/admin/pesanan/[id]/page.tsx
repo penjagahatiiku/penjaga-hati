@@ -1,19 +1,18 @@
-"use client";
+﻿"use client";
 
 import { use, useState, useEffect } from "react";
 import { 
   ArrowLeft, 
   Calendar, 
   Clock, 
-  MapPin, 
+
   User, 
-  Phone, 
+
   Hospital as HospitalIcon, 
   Package as PackageIcon,
   CheckCircle2,
   AlertCircle,
   Loader2,
-  UserPlus,
   ShieldCheck,
   CreditCard
 } from "lucide-react";
@@ -24,13 +23,61 @@ import { createClient } from "@/utils/supabase/client";
 import AssignMitraButton from "@/components/actions/admin/AssignMitraButton";
 import CompleteOrderButton from "@/components/actions/admin/CompleteOrderButton";
 import CancelOrderButton from "@/components/actions/admin/CancelOrderButton";
+import type { AssignMitraButtonProps } from "@/components/actions/admin/AssignMitraButton";
+
+type MitraOption = AssignMitraButtonProps["availableMitras"][number];
+
+interface OrderUser {
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+}
+
+interface OrderMitraUser {
+  full_name: string | null;
+  phone: string | null;
+}
+
+interface OrderMitra {
+  id: string;
+  user_id: string | null;
+  users?: OrderMitraUser | null;
+}
+
+interface OrderPayment {
+  id: string;
+  status: string | null;
+  amount: number | null;
+  proof_of_transfer_url: string | null;
+  created_at: string;
+  bank_name_from: string | null;
+  bank_account_name_from: string | null;
+  reference_number: string | null;
+}
+
+interface OrderDetail {
+  id: string;
+  order_number: string | null;
+  status: string;
+  patient_name: string | null;
+  patient_age: number | null;
+  patient_condition: string | null;
+  created_at: string;
+  total_amount: number | null;
+  mitra_earnings: number | null;
+  users?: OrderUser | null;
+  mitras?: OrderMitra | null;
+  hospitals?: { name: string | null; address: string | null } | null;
+  service_packages?: { name: string | null; description: string | null; duration_hours: number | null; base_price: number | null } | null;
+  payments?: OrderPayment[] | OrderPayment | null;
+}
 
 export default function OrderDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = use(paramsPromise);
   const orderId = params.id;
   
-  const [order, setOrder] = useState<any>(null);
-  const [availableMitras, setAvailableMitras] = useState<any[]>([]);
+  const [order, setOrder] = useState<OrderDetail | null>(null);
+  const [availableMitras, setAvailableMitras] = useState<MitraOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [isReassigning, setIsReassigning] = useState(false);
 
@@ -38,7 +85,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
     setLoading(true);
     try {
       // 1. Fetch Order Data
-      const orderRes = await adminFetch<any>(`/api/admin/orders/${orderId}`);
+      const orderRes = await adminFetch<OrderDetail>(`/api/admin/orders/${orderId}`);
       if (!orderRes.success || !orderRes.data) {
         throw new Error(orderRes.error || "Pesanan tidak ditemukan");
       }
@@ -46,18 +93,19 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
       void adminPost(`/api/admin/orders/${orderId}/view`);
       setIsReassigning(false);
 
-      const mitrasRes = await adminFetch<any[]>(`/api/admin/orders/${orderId}/mitra`);
+      const mitrasRes = await adminFetch<MitraOption[]>(`/api/admin/orders/${orderId}/mitra`);
       if (mitrasRes.success && mitrasRes.data) {
         setAvailableMitras(mitrasRes.data);
       }
-    } catch (err: any) {
-      toast.error("Gagal Memuat Detail", "Detail pesanan gagal dimuat: " + err.message);
+    } catch (err) {
+      toast.error("Gagal Memuat Detail", "Detail pesanan gagal dimuat: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
     fetchOrderDetail();
 
     // Subscribe to real-time updates for this order
@@ -81,6 +129,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
     return () => {
       supabase.removeChannel(channel);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch sekali saat mount
   }, [orderId]);
 
   if (loading) {
@@ -375,3 +424,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
     </div>
   );
 }
+
+
+
+

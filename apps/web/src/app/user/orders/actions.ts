@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -60,9 +60,9 @@ export async function getUserOrdersAction(
         offset
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get User Orders Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -129,9 +129,9 @@ export async function getOrderDetailAction(orderId: string) {
         timeline: timeline || []
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Order Detail Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -240,9 +240,64 @@ export async function cancelOrderAction(orderId: string, reason: string) {
           : 'Pesanan dibatalkan.'
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Cancel Order Error:', err)
-    return { success: false, error: err.message || 'Gagal membatalkan pesanan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal membatalkan pesanan.' }
+  }
+}
+
+/**
+ * Reschedule: user ubah start_datetime pesanan yang belum berjalan.
+ * Hanya pending_payment/waiting_mitra/accepted, waktu baru wajib di masa depan.
+ */
+export async function rescheduleOrderAction(orderId: string, newStartIso: string) {
+  try {
+    const supabase = await createClient()
+    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    if (userError || !user) return { success: false, error: 'Silakan login kembali.' }
+
+    const when = new Date(newStartIso)
+    if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) {
+      return { success: false, error: 'Jadwal baru harus di masa depan.' }
+    }
+
+    const adminClient = createAdminClient()
+    const { data: order, error: orderError } = await adminClient
+      .from('orders')
+      .select('id, user_id, status, start_datetime')
+      .eq('id', orderId)
+      .single()
+    if (orderError || !order) return { success: false, error: 'Pesanan tidak ditemukan.' }
+    if (order.user_id !== user.id) return { success: false, error: 'Anda tidak berhak mengubah pesanan ini.' }
+    if (!['pending_payment', 'waiting_mitra', 'accepted'].includes(order.status)) {
+      return { success: false, error: `Pesanan dengan status '${order.status}' tidak dapat dijadwal ulang.` }
+    }
+
+    const { data: updated, error } = await adminClient
+      .from('orders')
+      .update({ start_datetime: when.toISOString() })
+      .eq('id', orderId)
+      .eq('user_id', user.id)
+      .in('status', ['pending_payment', 'waiting_mitra', 'accepted'])
+      .select('id')
+    if (error) throw error
+    if (!updated?.length) return { success: false, error: 'Pesanan tidak dapat dijadwal ulang saat ini.' }
+
+    await adminClient.from('order_timeline').insert({
+      order_id: orderId,
+      event_type: 'rescheduled',
+      status_before: order.status,
+      status_after: order.status,
+      details: { start_before: order.start_datetime, start_after: when.toISOString() },
+      triggered_by: 'user',
+      created_by: user.id,
+    })
+
+    revalidatePath('/user/dashboard')
+    revalidatePath(`/user/orders/${orderId}`)
+    return { success: true, data: { start_datetime: when.toISOString() } }
+  } catch {
+    return { success: false, error: 'Gagal menjadwal ulang pesanan.' }
   }
 }
 
@@ -340,9 +395,9 @@ export async function requestRefundAction(orderId: string, reason: string) {
         message: `Permintaan refund sebesar Rp ${refundAmount.toLocaleString('id-ID')} telah dikirim ke admin. Kami akan memproses dalam 3-5 hari kerja.`
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Request Refund Error:', err)
-    return { success: false, error: err.message || 'Gagal mengajukan refund.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengajukan refund.' }
   }
 }
 
@@ -398,9 +453,9 @@ export async function getRefundStatusAction(orderId: string) {
         processed_at: cancellation.refund_processed_at
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get Refund Status Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -434,9 +489,9 @@ export async function getUserOrderStatsAction() {
     }
 
     return { success: true, data: stats }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get User Order Stats Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -514,8 +569,9 @@ export async function confirmOrderCompletionAction(orderId: string) {
     revalidatePath(`/admin/pesanan/${orderId}`)
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Confirm Order Completion Error:', err)
-    return { success: false, error: err.message || 'Gagal mengonfirmasi penyelesaian pesanan.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengonfirmasi penyelesaian pesanan.' }
   }
 }
+

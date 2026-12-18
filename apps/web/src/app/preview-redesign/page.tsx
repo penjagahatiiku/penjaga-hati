@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 export const dynamic = "force-dynamic";
 
@@ -7,23 +7,10 @@ import Link from "next/link";
 import {
   ShieldCheck,
   HeartHandshake,
-  Clock,
   ArrowRight,
   PhoneCall,
   CheckCircle2,
-  Users,
-  Building2,
-  Calendar,
   AlertCircle,
-  Activity,
-  FileCheck2,
-  Award,
-  ChevronRight,
-  Sparkles,
-  MapPin,
-  ClipboardList,
-  Lock,
-  Stethoscope,
   ChevronDown
 } from "lucide-react";
 
@@ -47,7 +34,7 @@ export default function PreviewLandingRedesign() {
           </div>
           <div className="hidden md:flex items-center gap-4 text-slate-400 text-[11px]">
             <span>Siaga RS 24/7 Semarang & Sekitarnya</span>
-            <span>•</span>
+            <span>â€¢</span>
             <a
               href="https://wa.me/628112889959?text=Halo%20CS%20Penjaga%20Hati,%20saya%20butuh%20info%20pendamping%20RS"
               className="text-emerald-400 hover:underline font-semibold"
@@ -212,19 +199,19 @@ export default function PreviewLandingRedesign() {
               </div>
               <ul className="space-y-3 text-sm text-slate-600">
                 <li className="flex items-start gap-2.5">
-                  <span className="text-red-500 font-bold">✕</span>
+                  <span className="text-red-500 font-bold">âœ•</span>
                   <span><strong>Identitas Tidak Jelas:</strong> Tanpa kontrak kerja, tanpa verifikasi latar belakang kriminal (SKCK).</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="text-red-500 font-bold">✕</span>
-                  <span><strong>Kelelahan Ekstrem:</strong> Memaksa 1 orang berjaga 24–48 jam tanpa tidur, berakibat perawat tertidur saat pasien butuh bantuan darurat.</span>
+                  <span className="text-red-500 font-bold">âœ•</span>
+                  <span><strong>Kelelahan Ekstrem:</strong> Memaksa 1 orang berjaga 24â€“48 jam tanpa tidur, berakibat perawat tertidur saat pasien butuh bantuan darurat.</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="text-red-500 font-bold">✕</span>
+                  <span className="text-red-500 font-bold">âœ•</span>
                   <span><strong>Tarif Tidak Pasti:</strong> Sering ada pungutan tambahan di luar kesepakatan (makan, rokok, transport mendadak).</span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="text-red-500 font-bold">✕</span>
+                  <span className="text-red-500 font-bold">âœ•</span>
                   <span><strong>Lepas Tanggung Jawab:</strong> Jika terjadi masalah atau barang hilang di kamar rawat, tidak ada entitas berbadan hukum yang bertanggung jawab.</span>
                 </li>
               </ul>
@@ -367,11 +354,11 @@ export default function PreviewLandingRedesign() {
                 <div className="space-y-2.5 text-xs text-slate-700 border-t border-slate-100 pt-4">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 size={15} className="text-emerald-600" />
-                    <span>Pilihan Shift Siang (07:00 – 19:00)</span>
+                    <span>Pilihan Shift Siang (07:00 â€“ 19:00)</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 size={15} className="text-emerald-600" />
-                    <span>Pilihan Shift Malam (19:00 – 07:00)</span>
+                    <span>Pilihan Shift Malam (19:00 â€“ 07:00)</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <CheckCircle2 size={15} className="text-emerald-600" />
@@ -565,7 +552,7 @@ export default function PreviewLandingRedesign() {
             Siap mendampingi keluarga Anda hari ini.
           </h2>
           <p className="text-slate-300 text-xs sm:text-sm max-w-xl mx-auto mb-6">
-            Pemesanan dapat diselesaikan dalam waktu kurang dari 3 menit. Mitra siaga kami dapat merapat ke lokasi RS dalam 30–60 menit.
+            Pemesanan dapat diselesaikan dalam waktu kurang dari 3 menit. Mitra siaga kami dapat merapat ke lokasi RS dalam 30â€“60 menit.
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-3">
             <Link
@@ -591,7 +578,7 @@ export default function PreviewLandingRedesign() {
       {/* ================= FOOTER ================= */}
       <footer className="py-10 bg-slate-950 text-slate-500 text-xs border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p>© 2026 PT Penjaga Hati Indonesia. Hak Cipta Dilindungi Undang-Undang.</p>
+          <p>Â© 2026 PT Penjaga Hati Indonesia. Hak Cipta Dilindungi Undang-Undang.</p>
           <div className="flex items-center gap-6 text-[11px]">
             <Link href="/" className="hover:text-slate-300">Beranda Asli</Link>
             <Link href="/preview-redesign/booking" className="hover:text-slate-300">Pemesanan</Link>
@@ -602,3 +589,4 @@ export default function PreviewLandingRedesign() {
     </div>
   );
 }
+

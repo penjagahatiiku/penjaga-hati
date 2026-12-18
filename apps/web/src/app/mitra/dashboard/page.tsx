@@ -1,4 +1,4 @@
-import { Star, Clock, CheckCircle2, Wallet, UserCircle, MapPin, Check, X, FileText, MessageSquare, Quote } from "lucide-react";
+﻿import { Star, Clock, CheckCircle2, Wallet, UserCircle, MapPin, FileText, MessageSquare, Quote } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -78,7 +78,7 @@ export default async function MitraDashboardPage() {
   const totalEarnings = safeOrders
     .filter(o => o.status === 'completed')
     .reduce((sum, o) => {
-      const pkg: any = Array.isArray(o.service_packages) ? o.service_packages[0] : o.service_packages;
+      const pkg: { name?: string | null; base_price?: number | null; duration_hours?: number | null } | undefined = Array.isArray(o.service_packages) ? o.service_packages[0] : o.service_packages;
       return sum + (pkg?.base_price || 0);
     }, 0);
 
@@ -177,8 +177,8 @@ export default async function MitraDashboardPage() {
 
             <div className="divide-y divide-[#E8F0F0]">
               {activeOrders.length > 0 ? activeOrders.slice(0, 5).map((order) => {
-                const hospital: any = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
-                const pkg: any = Array.isArray(order.service_packages) ? order.service_packages[0] : order.service_packages;
+                const hospital: { name?: string | null } | undefined = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
+                const pkg: { name?: string | null; base_price?: number | null; duration_hours?: number | null } | undefined = Array.isArray(order.service_packages) ? order.service_packages[0] : order.service_packages;
                 return (
                   <div key={order.id} className="flex flex-col md:flex-row md:items-center justify-between p-6 gap-6 hover:bg-gray-50/50 transition-colors">
                     <div className="flex flex-col gap-2">
@@ -203,7 +203,7 @@ export default async function MitraDashboardPage() {
                          </div>
                          <div className="flex items-center gap-2 text-[#6B7B8D] text-[13px]">
                             <Clock size={14} className="text-gray-400" />
-                            <span>{new Date(order.created_at).toLocaleDateString('id-ID')} • {pkg?.name} ({pkg?.duration_hours} Jam)</span>
+                            <span>{new Date(order.created_at).toLocaleDateString('id-ID')} â€¢ {pkg?.name} ({pkg?.duration_hours} Jam)</span>
                          </div>
                       </div>
                     </div>
@@ -240,8 +240,8 @@ export default async function MitraDashboardPage() {
 
             <div className="divide-y divide-[#E8F0F0]">
               {finishedOrders.length > 0 ? finishedOrders.slice(0, 5).map((order) => {
-                const hospital: any = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
-                const pkg: any = Array.isArray(order.service_packages) ? order.service_packages[0] : order.service_packages;
+                const hospital: { name?: string | null } | undefined = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
+                const pkg: { name?: string | null; base_price?: number | null; duration_hours?: number | null } | undefined = Array.isArray(order.service_packages) ? order.service_packages[0] : order.service_packages;
                 return (
                   <div key={order.id} className="flex flex-col md:flex-row md:items-center justify-between p-6 gap-6 hover:bg-gray-50/50 transition-colors">
                     <div className="flex flex-col gap-2">
@@ -259,7 +259,7 @@ export default async function MitraDashboardPage() {
                       </div>
                       <div className="flex items-center gap-2 text-[#6B7B8D] text-[13px] mt-1">
                          <MapPin size={14} className="text-gray-400" />
-                         <span>{hospital?.name || 'Lokasi tidak tersedia'} • {pkg?.name}</span>
+                         <span>{hospital?.name || 'Lokasi tidak tersedia'} â€¢ {pkg?.name}</span>
                       </div>
                     </div>
 
@@ -295,10 +295,10 @@ export default async function MitraDashboardPage() {
 
           <div className="divide-y divide-[#E8F0F0] max-h-[480px] overflow-y-auto custom-scrollbar">
             {reviews.length > 0 ? (
-              reviews.map((r: any) => (
+              reviews.map((r) => (
                 <div key={r.id} className="p-5 flex flex-col gap-3">
                   <div className="flex justify-between items-start gap-2">
-                    <span className="font-semibold text-[#1A2332] text-xs truncate max-w-[120px]">{r.users?.full_name || "Pengguna Anonim"}</span>
+                    <span className="font-semibold text-[#1A2332] text-xs truncate max-w-[120px]">{r.users?.[0]?.full_name || "Pengguna Anonim"}</span>
                     <span className="text-[10px] text-gray-400 shrink-0">{new Date(r.created_at).toLocaleDateString('id-ID')}</span>
                   </div>
                   
@@ -315,7 +315,7 @@ export default async function MitraDashboardPage() {
                   <div className="relative pl-3.5 border-l-2 border-emerald-100">
                     <Quote className="text-emerald-100/60 absolute -top-1 -left-1 transform -scale-x-100" size={16} />
                     <p className="text-xs text-gray-600 leading-relaxed italic relative z-10">
-                      "{r.comment}"
+                      &quot;{r.comment}&quot;
                     </p>
                   </div>
                 </div>
@@ -334,3 +334,9 @@ export default async function MitraDashboardPage() {
     </div>
   );
 }
+
+
+
+
+
+

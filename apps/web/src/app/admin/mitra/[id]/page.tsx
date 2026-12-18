@@ -5,24 +5,76 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { 
   ArrowLeft, Star, User, Phone, Mail, Key,
-  MapPin, CheckCircle, ShieldAlert, Award,
-  CreditCard, Loader2, Calendar, Activity, Edit2, X, Eye, EyeOff
+  Award,
+  CreditCard, Loader2, Calendar, Activity, Edit2, X, Eye, EyeOff, FileCheck2
 } from "lucide-react";
 import { toast } from "@/utils/toast";
-import { getMitraDetailAction, adminEditMitraAction } from "../actions";
+import { getMitraDetailAction, adminEditMitraAction, getMitraDocumentsAction, verifyMitraDocumentAction } from "../actions";
 import ApproveMitraButton from "@/components/actions/admin/ApproveMitraButton";
 import RejectMitraButton from "@/components/actions/admin/RejectMitraButton";
 import SuspendMitraButton from "@/components/actions/admin/SuspendMitraButton";
+
+type MitraUser = {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+  created_at: string | null;
+};
+
+type MitraDetail = {
+  id: string;
+  is_verified: boolean | null;
+  gender: string | null;
+  average_rating: number | null;
+  specializations: string[] | null;
+  bank_name: string | null;
+  bank_account_number: string | null;
+  bank_account_name: string | null;
+  users: MitraUser | MitraUser[] | null;
+};
+
+type MitraOrder = {
+  id: string;
+  created_at: string;
+  status: string;
+  users: { full_name: string | null; phone: string | null } | null;
+  hospitals: { name: string | null } | null;
+  service_packages: { name: string | null } | null;
+};
+
+type MitraDocument = {
+  id: string;
+  document_type: string;
+  file_url: string;
+  expires_at: string | null;
+  verification_status: string | null;
+  rejection_reason: string | null;
+};
+
+type MitraEditPayload = {
+  full_name: string;
+  phone: string;
+  email: string;
+  new_password?: string;
+  gender: string;
+  specializations: string[];
+  bank_name: string;
+  bank_account_number: string;
+  bank_account_name: string;
+};
 
 export default function MitraDetailPage() {
   const params = useParams();
   const router = useRouter();
   const mitraId = params.id as string;
   
-  const [mitraData, setMitraData] = useState<any>(null);
-  const [orders, setOrders] = useState<any[]>([]);
+  const [mitraData, setMitraData] = useState<MitraDetail | null>(null);
+  const [orders, setOrders] = useState<MitraOrder[]>([]);
+  const [documents, setDocuments] = useState<MitraDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [docNowMs] = useState(() => Date.now());
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [editForm, setEditForm] = useState({
@@ -43,19 +95,24 @@ export default function MitraDetailPage() {
     if (result.success && result.data) {
       setMitraData(result.data.mitra);
       setOrders(result.data.orders);
+      const docRes = await getMitraDocumentsAction(mitraId);
+      if (docRes.success && docRes.data) setDocuments(docRes.data);
     } else {
       toast.error("Gagal Memuat Detail", result.error || "Gagal memuat detail mitra");
     }
     setLoading(false);
   };
 
+  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch detail mitra saat mount/params berubah */
   useEffect(() => {
     if (mitraId) fetchDetail();
   }, [mitraId]);
+  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 
   useEffect(() => {
     if (mitraData) {
       const user = Array.isArray(mitraData.users) ? mitraData.users[0] : mitraData.users;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sinkron form dari data server
       setEditForm({
         full_name: user?.full_name || '',
         phone: user?.phone || '',
@@ -74,7 +131,7 @@ export default function MitraDetailPage() {
     e.preventDefault();
     setIsProcessing(true);
     
-    const payload: any = {
+    const payload: MitraEditPayload = {
       ...editForm,
       specializations: editForm.specializations.split(',').map(s => s.trim()).filter(Boolean)
     };
@@ -217,10 +274,10 @@ export default function MitraDetailPage() {
                 <div className="flex flex-col">
                   <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Password (Sistem)</span>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-sm font-medium text-brand-navy bg-gray-50 px-2 py-0.5 rounded border border-gray-100">PenjagaHati123</span>
+                    <span className="text-sm font-medium text-brand-navy bg-gray-50 px-2 py-0.5 rounded border border-gray-100">Tidak ditampilkan</span>
                     <span className="text-[10px] font-bold text-orange-500 bg-orange-50 px-1.5 py-0.5 rounded border border-orange-100 uppercase tracking-wider">Default</span>
                   </div>
-                  <span className="text-[10px] text-gray-400 mt-1 italic leading-tight">Gunakan password ini jika mitra lupa akses akun mereka.</span>
+                  <span className="text-[10px] text-gray-400 mt-1 italic leading-tight">Password tidak ditampilkan. Gunakan Password Baru di Edit Profil bila mitra lupa.</span>
                 </div>
               </div>
               <div className="flex items-start gap-3">
@@ -238,6 +295,49 @@ export default function MitraDetailPage() {
           </div>
         </div>
 
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col gap-4">
+            <h3 className="font-bold text-brand-navy flex items-center gap-2">
+              <FileCheck2 size={18} className="text-brand-evergreen" /> Dokumen Verifikasi
+            </h3>
+            {documents.length === 0 ? (
+              <p className="text-sm text-gray-500 italic">Belum ada dokumen yang diunggah mitra.</p>
+            ) : (
+              documents.map((doc) => (
+                <div key={doc.id} className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3 ${doc.expires_at && new Date(doc.expires_at).getTime() < docNowMs ? 'border-red-200 bg-red-50' : doc.expires_at && new Date(doc.expires_at).getTime() - docNowMs < 90 * 86400000 ? 'border-amber-200 bg-amber-50' : 'border-gray-100'}`}>
+                  <div className="flex flex-col">
+                    <span className="text-sm font-semibold text-brand-navy capitalize">{doc.document_type}</span>
+                    <span className="text-[11px] text-gray-500">
+                      {doc.verification_status || 'pending'}
+                      {doc.expires_at ? ` Ã‚Â· Berlaku s.d. ${new Date(doc.expires_at).toLocaleDateString('id-ID')}` : ''}
+                      {doc.expires_at && new Date(doc.expires_at).getTime() < docNowMs ? ' Ã‚Â· Sudah kedaluwarsa' : doc.expires_at && new Date(doc.expires_at).getTime() - docNowMs < 90 * 86400000 ? ' Ã‚Â· Kedaluwarsa < 90 hari' : ''}
+                      {doc.rejection_reason ? ` Ã‚Â· ${doc.rejection_reason}` : ''}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {doc.file_url && (
+                      <a href={doc.file_url} target="_blank" rel="noreferrer" className="text-xs font-bold text-blue-600 hover:underline">Lihat</a>
+                    )}
+                    <button
+                      onClick={async () => {
+                        const res = await verifyMitraDocumentAction(doc.id, 'approved');
+                        if (res.success) { toast.success('Dokumen disetujui'); fetchDetail(); } else toast.error('Gagal', res.error);
+                      }}
+                      className="text-xs font-bold px-3 py-1.5 rounded-lg bg-brand-evergreen text-white hover:bg-emerald-700"
+                    >Setujui</button>
+                    <button
+                      onClick={async () => {
+                        const reason = window.prompt('Alasan penolakan (min 5 karakter):');
+                        if (!reason) return;
+                        const res = await verifyMitraDocumentAction(doc.id, 'rejected', reason);
+                        if (res.success) { toast.success('Dokumen ditolak'); fetchDetail(); } else toast.error('Gagal', res.error);
+                      }}
+                      className="text-xs font-bold px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
+                    >Tolak</button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         {/* Kolom Kanan: Detail & Riwayat Pesanan */}
         <div className="lg:col-span-2 flex flex-col gap-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -310,7 +410,7 @@ export default function MitraDetailPage() {
                     orders.map(order => (
                       <tr key={order.id} className="hover:bg-gray-50 transition-colors">
                         <td className="py-3 px-6">
-                          <Link href={`/admin/orders/${order.id}`} className="text-sm font-medium text-brand-evergreen hover:underline">
+                          <Link href={`/admin/pesanan/${order.id}`} className="text-sm font-medium text-brand-evergreen hover:underline">
                             #{order.id.substring(0, 8)}
                           </Link>
                           <div className="text-[11px] text-gray-400 mt-1">
@@ -524,3 +624,7 @@ export default function MitraDetailPage() {
     </div>
   );
 }
+
+
+
+

@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { Loader2, MapPin, Clock, Camera, CheckCircle2, UploadCloud, History } from "lucide-react";
 import {
   submitAttendanceAction,
@@ -10,6 +11,7 @@ import {
 import { toast } from "@/utils/toast";
 import { compressImage } from "@/utils/imageCompression";
 
+type AttendanceRow = { id: string; photo_url?: string | null; check_in_time?: string | null; notes?: string | null; gps_location?: string | null };
 interface AttendanceCardProps {
   orderId: string;
   mitraId: string;
@@ -18,7 +20,7 @@ interface AttendanceCardProps {
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 
 export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps) {
-  const [attendances, setAttendances] = useState<any[]>([]);
+  const [attendances, setAttendances] = useState<AttendanceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
   const [gpsStatus, setGpsStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [gpsAddress, setGpsAddress] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
 
   const fetchAttendances = async () => {
@@ -38,7 +40,9 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
     fetchAttendances();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch sekali saat mount
   }, [orderId]);
 
   // Tick setiap 30 detik untuk update countdown
@@ -47,7 +51,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
     return () => clearInterval(t);
   }, []);
 
-  const lastCheckIn = attendances.length > 0 ? new Date(attendances[0].check_in_time).getTime() : null;
+  const lastCheckIn = attendances.length > 0 ? new Date(attendances[0].check_in_time ?? "").getTime() : null;
   const nextAllowedAt = lastCheckIn ? lastCheckIn + SIX_HOURS_MS : null;
   const canCheckIn = !nextAllowedAt || now >= nextAllowedAt;
   const remainingMs = nextAllowedAt ? Math.max(0, nextAllowedAt - now) : 0;
@@ -137,8 +141,8 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
       } else {
         toast.error("Gagal Absensi", res.error || "Terjadi kesalahan.");
       }
-    } catch (err: any) {
-      toast.error("Error Sistem", err.message || "Gagal menghubungi server.");
+    } catch (err) {
+      toast.error("Error Sistem", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
     } finally {
       setIsSubmitting(false);
     }
@@ -180,7 +184,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
               }`}
             >
               {preview ? (
-                <img src={preview} alt="Preview absensi" className="w-full h-full object-cover" />
+                <Image src={preview} alt="Preview absensi" width={640} height={360} className="w-full h-full object-cover" />
               ) : (
                 <div className="flex flex-col items-center text-center px-4">
                   <UploadCloud className="w-7 h-7 mb-1.5 text-gray-400" />
@@ -237,7 +241,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
                   rel="noopener noreferrer"
                   className="self-start text-[11px] font-bold text-emerald-700 underline hover:text-emerald-800"
                 >
-                  Lihat di Google Maps →
+                  Lihat di Google Maps â†’
                 </a>
               </div>
             )}
@@ -277,7 +281,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
               {attendances.map((att) => (
                 <div key={att.id} className="flex items-center gap-3 rounded-xl border border-gray-100 p-2.5 bg-gray-50/50">
                   {att.photo_url ? (
-                    <img src={att.photo_url} alt="Absensi" className="w-11 h-11 rounded-lg object-cover shrink-0" />
+                    <Image src={att.photo_url} alt="Absensi" width={44} height={44} className="w-11 h-11 rounded-lg object-cover shrink-0" />
                   ) : (
                     <div className="w-11 h-11 rounded-lg bg-purple-100 flex items-center justify-center shrink-0">
                       <Clock size={18} className="text-purple-500" />
@@ -285,7 +289,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
                   )}
                   <div className="flex flex-col min-w-0 flex-1">
                     <span className="font-bold text-brand-navy text-xs">
-                      {new Date(att.check_in_time).toLocaleString("id-ID", {
+                      {new Date(att.check_in_time ?? "").toLocaleString("id-ID", {
                         day: "numeric",
                         month: "short",
                         hour: "2-digit",
@@ -308,3 +312,13 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+

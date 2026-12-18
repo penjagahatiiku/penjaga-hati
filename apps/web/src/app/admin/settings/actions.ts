@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -29,9 +29,9 @@ export async function getSystemSettingsAction() {
     })
 
     return { success: true, data: settings, raw: data }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get System Settings Error:', err)
-    return { success: false, error: err.message, data: {} }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan."), data: {} }
   }
 }
 
@@ -77,7 +77,10 @@ export async function updateSystemSettingAction(settingKey: string, settingValue
       }
     }
 
-    if (validations[settingKey] && !validations[settingKey](settingValue)) {
+    if (!validations[settingKey]) {
+      return { success: false, error: `Pengaturan tidak dikenal: ${settingKey}` }
+    }
+    if (!validations[settingKey](settingValue)) {
       return { success: false, error: `Invalid value for ${settingKey}` }
     }
 
@@ -90,8 +93,12 @@ export async function updateSystemSettingAction(settingKey: string, settingValue
 
     const oldValue = oldData?.setting_value
 
+    if (!oldData) {
+      return { success: false, error: `Pengaturan tidak ditemukan: ${settingKey}` }
+    }
+
     // Update setting
-    const { error } = await adminClient
+    const { data: updatedRows, error } = await adminClient
       .from('system_settings')
       .update({
         setting_value: settingValue,
@@ -99,8 +106,12 @@ export async function updateSystemSettingAction(settingKey: string, settingValue
         updated_by: user.id
       })
       .eq('setting_key', settingKey)
+      .select('setting_key')
 
     if (error) throw error
+    if (!updatedRows || updatedRows.length === 0) {
+      return { success: false, error: `Pengaturan tidak ditemukan: ${settingKey}` }
+    }
 
     // Log to audit trail
     await adminClient.from('admin_activity_log').insert({
@@ -113,8 +124,9 @@ export async function updateSystemSettingAction(settingKey: string, settingValue
     })
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update System Setting Error:', err)
-    return { success: false, error: err.message }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
+

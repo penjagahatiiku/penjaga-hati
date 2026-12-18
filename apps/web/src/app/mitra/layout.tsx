@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { ReactNode, useState, useEffect } from "react";
 import Link from "next/link";
@@ -15,8 +15,8 @@ import {
   UserCircle,
   Menu,
   LogOut,
-  ChevronRight,
-  Loader2
+  Loader2,
+  Bell
 } from "lucide-react";
 
 export default function MitraLayout({ children }: { children: ReactNode }) {
@@ -24,7 +24,7 @@ export default function MitraLayout({ children }: { children: ReactNode }) {
   const [authorized, setAuthorized] = useState(false);
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [userData, setUserData] = useState<{ full_name: string, is_verified: boolean, avatar_url?: string | null } | null>(null);
+  const [userData, setUserData] = useState<{ full_name: string, is_verified: boolean, is_available?: boolean, avatar_url?: string | null } | null>(null);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const pathname = usePathname();
   const router = useRouter();
@@ -32,7 +32,7 @@ export default function MitraLayout({ children }: { children: ReactNode }) {
   const handleLogout = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
-    window.location.href = '/auth/login';
+    router.push('/auth/login'); router.refresh();
   };
 
   useEffect(() => {
@@ -66,6 +66,7 @@ export default function MitraLayout({ children }: { children: ReactNode }) {
   const menuItems = [
     { name: "Dashboard", href: "/mitra/dashboard", icon: LayoutDashboard },
     { name: "Pesanan Masuk", href: "/mitra/pesanan", icon: ClipboardList, badge: pendingCount },
+    { name: "Notifikasi", href: "/mitra/notifikasi", icon: Bell },
     { name: "Riwayat", href: "/mitra/riwayat", icon: Clock },
     { name: "Pendapatan", href: "/mitra/pendapatan", icon: Wallet },
     { name: "Profil Saya", href: "/mitra/profil", icon: UserCircle },
@@ -160,16 +161,16 @@ export default function MitraLayout({ children }: { children: ReactNode }) {
             <div className="mt-auto px-3 flex flex-col gap-3">
               <div className={`flex items-center rounded-xl py-2 px-3 gap-2 bg-brand-evergreen/20 border border-brand-evergreen/30 transition-all duration-300 ${!isSidebarExpanded && "lg:justify-center lg:w-14 lg:mx-auto"}`}>
                 <div className="w-2 h-2 rounded-full bg-brand-evergreen animate-pulse shrink-0" />
-                <span className={`font-semibold text-brand-evergreen text-xs whitespace-nowrap transition-all duration-300 ${isSidebarExpanded ? "opacity-100 w-auto" : "opacity-0 w-0 lg:hidden"
+                <span className={`font-semibold text-xs whitespace-nowrap transition-all duration-300 ${userData?.is_available ? "text-brand-evergreen" : "text-amber-400"} ${isSidebarExpanded ? "opacity-100 w-auto" : "opacity-0 w-0 lg:hidden"
                   }`}>
-                  Status: Tersedia
+                  Status: {userData?.is_available ? "Tersedia" : "Tidak Tersedia"}
                 </span>
               </div>
 
               <div className={`flex items-center p-3 rounded-2xl bg-white/5 gap-3 transition-all duration-300 border border-white/5 hover:bg-white/10 cursor-pointer ${!isSidebarExpanded && "lg:justify-center lg:px-2 lg:w-14 lg:mx-auto"}`}>
                 {userData?.avatar_url ? (
                   <div className="relative w-10 h-10 rounded-full overflow-hidden shrink-0 shadow-inner border border-white/10">
-                    <img src={userData.avatar_url} alt="Avatar" className="w-full h-full object-cover rounded-full" />
+                    <Image src={userData.avatar_url} alt="Avatar" fill sizes="40px" className="object-cover rounded-full" />
                   </div>
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-white font-bold shrink-0 shadow-inner text-sm">
@@ -222,3 +223,6 @@ export default function MitraLayout({ children }: { children: ReactNode }) {
       </div>
   );
 }
+
+
+

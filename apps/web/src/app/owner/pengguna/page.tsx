@@ -1,21 +1,33 @@
-import { createAdminClient } from "@/utils/supabase/admin";
-import { createClient } from "@/utils/supabase/server";
+﻿import { createAdminClient } from "@/utils/supabase/admin";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/utils/auth/admin";
 import UserActionButtons from "./UserActionButtons";
-import { User, CheckCircle2, ShieldAlert, Clock, Mail, Phone, Calendar } from "lucide-react";
+import { User, CheckCircle2, ShieldAlert, Mail, Phone, Calendar } from "lucide-react";
 
 export const revalidate = 0;
+
+type UserRow = {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  is_active: boolean;
+  created_at: string;
+};
+
+type OrderRow = { id: string; user_id: string | null; status: string | null };
+type OrderStat = { total: number; completed: number };
 
 export default async function OwnerPenggunaPage({
   searchParams,
 }: {
   searchParams: Promise<{ query?: string; filter?: string }>;
 }) {
-  const adminClient = createAdminClient();
-  const supabase = await createClient();
+  const auth = await requireOwner();
+  if ("error" in auth) redirect(auth.error === "Unauthorized" ? "/user/dashboard" : "/auth/login");
+  const ownerId = auth.userId;
 
-  // Get current owner ID for logging
-  const { data: { user: owner } } = await supabase.auth.getUser();
-  const ownerId = owner?.id || '';
+  const adminClient = createAdminClient();
 
   // Get search params
   const resolvedParams = await searchParams;
@@ -39,7 +51,8 @@ export default async function OwnerPenggunaPage({
     .select("id, user_id, status");
 
   // Calculate order stats in memory
-  const orderStats = (orders || []).reduce((acc: any, order: any) => {
+  const orderStats = ((orders || []) as OrderRow[]).reduce((acc: Record<string, OrderStat>, order: OrderRow) => {
+    if (!order.user_id) return acc;
     if (!acc[order.user_id]) {
       acc[order.user_id] = { total: 0, completed: 0 };
     }
@@ -51,7 +64,7 @@ export default async function OwnerPenggunaPage({
   }, {});
 
   // Apply search query and filter
-  const filteredUsers = (users || []).filter((u: any) => {
+  const filteredUsers = ((users || []) as UserRow[]).filter((u: UserRow) => {
     const nameMatch = u.full_name?.toLowerCase().includes(query.toLowerCase());
     const emailMatch = u.email?.toLowerCase().includes(query.toLowerCase());
     const phoneMatch = u.phone?.includes(query);
@@ -134,7 +147,7 @@ export default async function OwnerPenggunaPage({
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {filteredUsers.length > 0 ? (
-                filteredUsers.map((u: any) => {
+                filteredUsers.map((u: UserRow) => {
                   const stats = orderStats[u.id] || { total: 0, completed: 0 };
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/30 transition-colors">
@@ -225,3 +238,4 @@ export default async function OwnerPenggunaPage({
     </div>
   );
 }
+

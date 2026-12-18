@@ -1,49 +1,19 @@
 "use server";
 
-import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "@/utils/auth/admin";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-const errMsg = (e: unknown) =>
-  e instanceof Error ? e.message : "Terjadi kesalahan tak terduga.";
-
-export async function fetchPaymentsAction() {
-  try {
-    const auth = await requireAdmin("keuangan");
-    if ("error" in auth) return { success: false, data: [] as never[], error: auth.error };
-
-    const adminClient = createAdminClient();
-
-    const { data, error } = await adminClient
-      .from('payments')
-      .select(`
-        id,
-        order_id,
-        amount,
-        method,
-        status,
-        proof_of_transfer_url,
-        created_at,
-        orders (
-          id,
-          order_number,
-          patient_name,
-          users:user_id (full_name),
-          service_packages:package_id (name)
-        )
-      `)
-      .in('status', ['pending', 'submitted', 'verified', 'completed', 'rejected', 'failed'])
-      .order('created_at', { ascending: true });
-
-    if (error) throw error;
-    return { success: true, data: data ?? [] };
-  } catch (err) {
-    console.error(err);
-    return { success: false, data: null as never, error: errMsg(err) };
+const errMsg = (e: unknown) => {
+  if (e instanceof Error) {
+    const msg = e.message;
+    if (/Payment not found/i.test(msg)) return "Pembayaran tidak ditemukan. Muat ulang halaman.";
+    if (/violates check constraint/i.test(msg) || /23514/.test(msg)) return "Data pesanan tidak konsisten (constraint DB). Hubungi tim teknis.";
+    return msg.includes("Terjadi kesalahan tak terduga") ? msg : msg;
   }
-}
+  return "Terjadi kesalahan tak terduga.";
+};
 
 const verifySchema = z.object({
   paymentId: z.string().uuid('ID pembayaran tidak valid.'),
@@ -74,10 +44,38 @@ export async function verifyPaymentAction(paymentId: string) {
 
     if (paymentError || !payment) throw new Error('Payment not found');
     if (!['pending', 'submitted'].includes(payment.status)) {
-      return { success: false, error: 'Pembayaran sudah diverifikasi sebelumnya.' }
+      // Klik ulang setelah kegagalan parsial: payment sudah verified tapi
+      // order belum maju. Izinkan penyelesaian order, jangan tolak.
+      const { data: ord } = await adminClient
+        .from('orders')
+        .select('status')
+        .eq('id', payment.order_id)
+        .maybeSingle();
+      if (payment.status !== 'verified' || ord?.status === 'waiting_mitra' || ord?.status === 'cancelled') {
+        return { success: false, error: 'Pembayaran sudah diverifikasi sebelumnya.' }
+      }
     }
 
-    // 2. Update payment: status = verified
+    // 2. Advance order status FIRST (trigger timeline menulis catatan;
+    // kegagalan di sini tidak menyisakan payment verified yatim).
+    // Hanya dari pending_payment/verifying_payment â€” jangan hidupkan ulang
+    // order cancelled/completed/berjalan.
+    const { data: advancedRows, error: updateOrderError } = await adminClient
+      .from('orders')
+      .update({ status: 'waiting_mitra' })
+      .eq('id', payment.order_id)
+      .in('status', ['pending_payment', 'verifying_payment'])
+      .select('id');
+
+    if (updateOrderError) throw updateOrderError;
+    if (payment.status !== 'verified' && (!advancedRows || advancedRows.length === 0)) {
+      const { data: ordNow } = await adminClient.from('orders').select('status').eq('id', payment.order_id).maybeSingle();
+      if (ordNow?.status !== 'waiting_mitra') {
+        return { success: false, error: 'Status pesanan tidak memungkinkan verifikasi pembayaran.' };
+      }
+    }
+
+    // 3. Update payment: status = verified (kondisional = idempotent)
     const { error: updatePaymentError } = await adminClient
       .from('payments')
       .update({
@@ -85,19 +83,12 @@ export async function verifyPaymentAction(paymentId: string) {
         verified_by_admin_id: user.id,
         verified_at: new Date().toISOString(),
       })
-      .eq('id', payment.id);
+      .eq('id', payment.id)
+      .in('status', ['pending', 'submitted', 'verified']);
 
     if (updatePaymentError) throw updatePaymentError;
 
-    // 3. Advance order status
-    const { error: updateOrderError } = await adminClient
-      .from('orders')
-      .update({ status: 'waiting_mitra' })
-      .eq('id', payment.order_id);
-
-    if (updateOrderError) throw updateOrderError;
-
-    // 4. Log audit trail
+    // 4. Log audit trail (best-effort: jangan gagalkan verifikasi)
     const { error: auditError } = await adminClient.from('admin_activity_log').insert({
       admin_id: user.id,
       action: 'verify_payment',
@@ -105,9 +96,9 @@ export async function verifyPaymentAction(paymentId: string) {
       resource_id: payment.id,
       changes: { status: 'verified', verified_by: user.id },
     });
-    if (auditError) throw new Error(`Audit pembayaran gagal: ${auditError.message}`);
+    if (auditError) console.error('Audit pembayaran gagal:', auditError.message);
 
-    // 5. Log order timeline
+    // 5. Timeline pembayaran (best-effort; trigger DB sudah mencatat transisi)
     const { error: timelineError } = await adminClient.from('order_timeline').insert({
       order_id: payment.order_id,
       event_type: 'payment_verified',
@@ -116,9 +107,9 @@ export async function verifyPaymentAction(paymentId: string) {
       triggered_by: 'admin',
       created_by: user.id,
     });
-    if (timelineError) throw new Error(`Timeline pembayaran gagal: ${timelineError.message}`);
+    if (timelineError) console.error('Timeline pembayaran gagal:', timelineError.message);
 
-    // 🔐 Send WhatsApp Notifications (Client & Mitra)
+    // ðŸ” Send WhatsApp Notifications (Client & Mitra)
     try {
       const { data: orderDetails } = await adminClient
         .from('orders')
@@ -226,13 +217,22 @@ export async function rejectPaymentAction(
 
     if (updatePaymentError) throw updatePaymentError;
 
-    // 2. Reset order status back to pending_payment (allow retry)
-    const { error: updateOrderError } = await adminClient
+    // 2. Reset order status back to pending_payment (allow retry),
+    // hanya bila order belum maju dari tahap pembayaran.
+    const { data: resetRows, error: updateOrderError } = await adminClient
       .from('orders')
       .update({ status: 'pending_payment' })
-      .eq('id', payment.order_id);
+      .eq('id', payment.order_id)
+      .in('status', ['pending_payment', 'verifying_payment'])
+      .select('id');
 
     if (updateOrderError) throw updateOrderError;
+    if (!resetRows || resetRows.length === 0) {
+      const { data: ordNow } = await adminClient.from('orders').select('status').eq('id', payment.order_id).maybeSingle();
+      if (ordNow?.status !== 'pending_payment') {
+        return { success: false, error: 'Status pesanan sudah maju dan tidak dapat dikembalikan.' };
+      }
+    }
 
     // 3. Log to audit trail
     await adminClient.from('admin_activity_log').insert({
@@ -255,3 +255,6 @@ export async function rejectPaymentAction(
     return { success: false, error: errMsg(err) };
   }
 }
+
+
+

@@ -1,15 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Upload, X, CheckCircle2, FileText, Loader2, AlertCircle } from "lucide-react";
+import { Upload, X, FileText, Loader2 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { saveMitraDocumentAction, deleteMitraDocumentAction } from "@/features/mitra_documents/actions";
+import type { UploadDocumentInput } from "@/features/mitra_documents/schema";
 import { toast } from "@/utils/toast";
+
+export type MitraDocumentRow = { id: string; document_type?: string | null; file_url?: string | null; verification_status?: string | null; rejection_reason?: string | null };
 
 interface DocumentFormProps {
   mitraId: string;
   userId: string;
-  documents: any[];
+  documents: MitraDocumentRow[];
   onRefresh: () => void;
 }
 
@@ -19,11 +22,11 @@ export default function DocumentForm({ mitraId, userId, documents, onRefresh }: 
 
   const documentConfig = [
     { type: 'ktp', label: 'Kartu Tanda Penduduk (KTP)', desc: 'Format: JPG/PNG/PDF. Maks 5MB' },
-    { type: 'sertifikat', label: 'Sertifikat Keahlian / Ijazah', desc: 'Format: JPG/PNG/PDF. Maks 5MB' },
-    { type: 'skck', label: 'SKCK Aktif', desc: 'Format: JPG/PNG/PDF. Maks 5MB' },
-  ];
+    { type: 'certificate', label: 'Sertifikat Keahlian / Ijazah', desc: 'Format: JPG/PNG/PDF. Maks 5MB' },
+    { type: 'medical_license', label: 'Surat Keterangan / Lisensi Medis', desc: 'Format: JPG/PNG/PDF. Maks 5MB' },
+  ] as const;
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: string) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: UploadDocumentInput["documentType"]) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -44,23 +47,20 @@ export default function DocumentForm({ mitraId, userId, documents, onRefresh }: 
       
       // Upload to storage
       const fileExt = file.name.split('.').pop();
-      const fileName = `${userId}/${type}-${Date.now()}.${fileExt}`;
-      const { data: uploadData, error: uploadError } = await supabase.storage
+      const fileName = `${userId}/${type}-${crypto.randomUUID()}.${fileExt}`;
+      const { error: uploadError } = await supabase.storage
         .from('mitra_documents')
         .upload(fileName, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
-      const { data: publicUrlData } = supabase.storage
-        .from('mitra_documents')
-        .getPublicUrl(fileName);
-
-      const fileUrl = publicUrlData.publicUrl;
+      // Bucket privat: simpan object path, URL ditandatangani server saat dibaca.
+      const fileUrl = fileName;
 
       // Save to database
       const res = await saveMitraDocumentAction({
         mitraId,
-        documentType: type as any,
+        documentType: type,
         fileUrl
       });
 
@@ -68,8 +68,8 @@ export default function DocumentForm({ mitraId, userId, documents, onRefresh }: 
 
       toast.success("Dokumen berhasil diunggah!");
       onRefresh();
-    } catch (err: any) {
-      toast.error(err.message || "Gagal mengunggah dokumen");
+    } catch (err) {
+      toast.error((err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengunggah dokumen");
     } finally {
       setUploading(null);
       // Reset input
@@ -88,8 +88,8 @@ export default function DocumentForm({ mitraId, userId, documents, onRefresh }: 
       
       toast.success("Dokumen berhasil dihapus");
       onRefresh();
-    } catch (err: any) {
-      toast.error(err.message || "Gagal menghapus dokumen");
+    } catch (err) {
+      toast.error((err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghapus dokumen");
     } finally {
       setDeleting(null);
     }
@@ -97,7 +97,7 @@ export default function DocumentForm({ mitraId, userId, documents, onRefresh }: 
 
   const getStatusBadge = (status: string, reason?: string) => {
     switch (status) {
-      case 'verified':
+      case 'approved':
         return <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-1 bg-emerald-50 text-emerald-600 rounded">Terverifikasi</span>;
       case 'rejected':
         return (
@@ -131,11 +131,11 @@ export default function DocumentForm({ mitraId, userId, documents, onRefresh }: 
             <div className="flex items-center gap-3 self-end md:self-auto">
               {existingDoc ? (
                 <>
-                  {getStatusBadge(existingDoc.status, existingDoc.rejection_reason)}
-                  <a href={existingDoc.file_url} target="_blank" rel="noreferrer" className="text-xs font-bold text-blue-600 hover:underline">
+                  {getStatusBadge((existingDoc.verification_status ?? ""), existingDoc.rejection_reason ?? undefined)}
+                  <a href={existingDoc.file_url ?? undefined} target="_blank" rel="noreferrer" className="text-xs font-bold text-blue-600 hover:underline">
                     Lihat
                   </a>
-                  {existingDoc.status !== 'verified' && (
+                  {(existingDoc.verification_status ?? "") !== 'approved' && (
                     <button 
                       onClick={() => handleDelete(existingDoc.id)}
                       disabled={deleting === existingDoc.id}
@@ -173,3 +173,13 @@ export default function DocumentForm({ mitraId, userId, documents, onRefresh }: 
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+

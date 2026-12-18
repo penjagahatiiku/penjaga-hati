@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -53,9 +53,9 @@ export async function getUserProfileAction() {
         auth_email: user.email
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get User Profile Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -87,7 +87,7 @@ export async function updateUserProfileAction(data: {
     }
 
     // Prepare update data
-    const updateData: any = {}
+    const updateData: Record<string, unknown> = {}
     if (data.full_name !== undefined) updateData.full_name = data.full_name.trim()
     if (data.phone !== undefined) updateData.phone = data.phone.trim()
     if (data.avatar_url !== undefined) updateData.avatar_url = data.avatar_url
@@ -109,9 +109,9 @@ export async function updateUserProfileAction(data: {
     revalidatePath('/user/dashboard')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update User Profile Error:', err)
-    return { success: false, error: err.message || 'Gagal memperbarui profil.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui profil.' }
   }
 }
 
@@ -167,9 +167,9 @@ export async function updateUserPreferencesAction(data: {
     revalidatePath('/user/profile')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Update User Preferences Error:', err)
-    return { success: false, error: err.message || 'Gagal memperbarui preferensi.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal memperbarui preferensi.' }
   }
 }
 
@@ -218,9 +218,9 @@ export async function getUserFavoritesAction(limit: number = 10, offset: number 
         offset
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Get User Favorites Error:', err)
-    return { success: false, data: null, error: err.message }
+    return { success: false, data: null, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
   }
 }
 
@@ -271,9 +271,9 @@ export async function addFavoriteMitraAction(mitraId: string, notes?: string) {
     revalidatePath('/user/profile')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Add Favorite Mitra Error:', err)
-    return { success: false, error: err.message || 'Gagal menambahkan favorit.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menambahkan favorit.' }
   }
 }
 
@@ -302,9 +302,9 @@ export async function removeFavoriteMitraAction(mitraId: string) {
     revalidatePath('/user/profile')
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Remove Favorite Mitra Error:', err)
-    return { success: false, error: err.message || 'Gagal menghapus favorit.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menghapus favorit.' }
   }
 }
 
@@ -347,9 +347,9 @@ export async function deleteUserAccountAction(password: string) {
     await supabase.auth.signOut()
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Delete User Account Error:', err)
-    return { success: false, error: err.message || 'Gagal menghapus akun.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menghapus akun.' }
   }
 }
 
@@ -377,9 +377,9 @@ export async function changePasswordAction(newPassword: string) {
     if (updateError) throw updateError
 
     return { success: true }
-  } catch (err: any) {
+  } catch (err) {
     console.error('Change Password Error:', err)
-    return { success: false, error: err.message || 'Gagal mengubah password.' }
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengubah password.' }
   }
 }
 
@@ -401,8 +401,20 @@ export async function uploadAvatarAction(formData: FormData) {
     }
 
     const adminClient = createAdminClient();
-    const fileExt = file.name.split('.').pop() || 'png';
-    const fileName = `${user.id}-${Date.now()}.${fileExt}`;
+    const MIME_EXT: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/gif': 'gif',
+      'image/webp': 'webp',
+    };
+    const fileExt = MIME_EXT[file.type];
+    if (!fileExt) {
+      return { success: false, error: "Format gambar tidak didukung." };
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      return { success: false, error: "Ukuran gambar maksimal 2MB." };
+    }
+    const fileName = `${user.id}/avatar.${fileExt}`;
 
     // Convert File object to Buffer
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -431,9 +443,11 @@ export async function uploadAvatarAction(formData: FormData) {
     if (updateError) throw updateError;
 
     return { success: true, publicUrl };
-  } catch (err: any) {
+  } catch (err) {
     console.error("uploadAvatarAction error:", err);
-    return { success: false, error: err.message || "Gagal mengunggah foto profil." };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengunggah foto profil." };
   }
 }
+
+
 

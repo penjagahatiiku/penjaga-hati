@@ -4,7 +4,9 @@ import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { revalidatePath } from "next/cache";
 
-export async function checkAndAutoCompleteOrders(adminClient: any) {
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
   try {
     const limitTime = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString();
     
@@ -95,14 +97,33 @@ export async function assignMitraAction(orderId: string, mitraId: string) {
       .eq('id', orderId)
       .single();
 
+    if (!oldOrder) return { success: false, error: "Pesanan tidak ditemukan" };
+    const TERMINAL = ['completed', 'cancelled', 'rejected'];
+    if (TERMINAL.includes(oldOrder.status) || ['in_progress', 'in_transit', 'arrived', 'service_done'].includes(oldOrder.status)) {
+      return { success: false, error: "Pesanan sudah berjalan/selesai dan tidak dapat diubah mitranya." };
+    }
+
+    const { data: mitra } = await adminClient
+      .from('mitras')
+      .select('id, is_verified, is_available')
+      .eq('id', mitraId)
+      .maybeSingle();
+    if (!mitra) return { success: false, error: "Mitra tidak ditemukan." };
+    if (!mitra.is_verified || !mitra.is_available) return { success: false, error: "Mitra belum aktif/terverifikasi." };
+
     // Update order: assign mitra and set status to 'waiting_mitra'
-    const { error } = await adminClient
+    const { data: updatedRows, error } = await adminClient
       .from('orders')
       .update({ 
         mitra_id: mitraId, 
         status: 'waiting_mitra'
       })
-      .eq('id', orderId);
+      .eq('id', orderId)
+      .eq('status', oldOrder.status)
+      .select('id');
+    if (!error && (!updatedRows || updatedRows.length === 0)) {
+      return { success: false, error: "Status pesanan berubah. Muat ulang lalu coba lagi." };
+    }
 
     if (error) throw error;
 
@@ -131,9 +152,9 @@ export async function assignMitraAction(orderId: string, mitraId: string) {
     revalidatePath('/admin/pesanan');
     revalidatePath('/admin/dashboard');
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     console.error("Assign Mitra Error:", err);
-    return { success: false, error: err.message || "Gagal menetapkan mitra." };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menetapkan mitra." };
   }
 }
 
@@ -162,7 +183,7 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
     // Get old order data for audit & checks
     const { data: oldOrder } = await adminClient
       .from('orders')
-      .select('status, mitra_id')
+      .select('status, mitra_id, total_amount')
       .eq('id', orderId)
       .single();
 
@@ -171,16 +192,32 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
     }
 
     // Enforce logic: Admin can only mark order as completed if it is currently 'service_done'
+    if (!['completed', 'cancelled'].includes(status)) {
+      return { success: false, error: "Status tidak diizinkan." };
+    }
+    if (status === 'cancelled' && ['completed', 'cancelled'].includes(oldOrder.status)) {
+      return { success: false, error: "Pesanan sudah selesai/dibatalkan." };
+    }
     if (status === 'completed' && oldOrder.status !== 'service_done') {
       return { success: false, error: "Pesanan hanya dapat diselesaikan jika mitra sudah menandainya selesai terlebih dahulu." };
     }
 
-    const { error } = await adminClient
-      .from('orders')
-      .update({ status })
-      .eq('id', orderId);
+    if (status === 'completed') {
+      // Penyelesaian wajib lewat RPC: mengubah status + menambah saldo mitra
+      // secara atomik (sama seperti cron auto-complete). Update langsung dulu
+      // akan membuat RPC menolak karena status sudah 'completed'.
+      const { error: rpcError } = await adminClient.rpc('complete_order_transaction', {
+        p_order_id: orderId,
+      });
+      if (rpcError) throw rpcError;
+    } else {
+      const { error } = await adminClient
+        .from('orders')
+        .update({ status })
+        .eq('id', orderId);
 
-    if (error) throw error;
+      if (error) throw error;
+    }
 
     // Increment Mitra's total_orders_completed count on completion
     if (status === 'completed' && oldOrder.mitra_id) {
@@ -197,6 +234,25 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
           .update({ total_orders_completed: currentCount + 1 })
           .eq('id', oldOrder.mitra_id);
       }
+    }
+
+    // Catat pembatalan + refund pending (proses manual via Midtrans).
+    if (status === 'cancelled') {
+      const { data: setting } = await adminClient
+        .from('system_settings')
+        .select('setting_value')
+        .eq('setting_key', 'cancellation_refund_percentage')
+        .maybeSingle();
+      const pct = Math.min(100, Math.max(0, Number(setting?.setting_value ?? 100) || 0));
+      const refundAmount = Math.round(Number(oldOrder.total_amount ?? 0) * (pct / 100) * 100) / 100;
+      await adminClient.from('order_cancellations').upsert({
+        order_id: orderId,
+        cancelled_by: 'admin',
+        reason: `Dibatalkan admin (status sebelumnya: ${oldOrder.status})`,
+        refund_status: 'pending',
+        refund_amount: refundAmount,
+        cancelled_at: new Date().toISOString(),
+      }, { onConflict: 'order_id' });
     }
 
     // Log to audit trail
@@ -224,9 +280,9 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
     revalidatePath('/admin/pesanan');
     revalidatePath('/admin/dashboard');
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     console.error("Update Order Status Error:", err);
-    return { success: false, error: err.message || "Gagal memperbarui status pesanan." };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memperbarui status pesanan." };
   }
 }
 
@@ -266,16 +322,16 @@ export async function fetchAdminOrdersAction() {
         users:user_id (full_name, phone),
         mitras:mitra_id (id, user_id, users!mitras_user_id_fkey(full_name)),
         hospitals:hospital_id (name),
-        payments (id, status, method, amount)
+        payments (id, status, method, amount, proof_of_transfer_url, created_at)
       `)
       .order('created_at', { ascending: false });
 
     if (error) throw error;
 
     return { success: true, data };
-  } catch (err: any) {
+  } catch (err) {
     console.error("Fetch Admin Orders Error:", err);
-    return { success: false, error: err.message || "Gagal mengambil data pesanan." };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil data pesanan." };
   }
 }
 
@@ -327,9 +383,9 @@ export async function fetchAdminOrderDetailAction(orderId: string) {
     if (error) throw error;
 
     return { success: true, data };
-  } catch (err: any) {
+  } catch (err) {
     console.error("Fetch Admin Order Detail Error:", err);
-    return { success: false, error: err.message || "Gagal mengambil detail pesanan." };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil detail pesanan." };
   }
 }
 
@@ -363,9 +419,9 @@ export async function fetchAvailableMitrasAction() {
     if (error) throw error;
 
     return { success: true, data: data };
-  } catch (err: any) {
+  } catch (err) {
     console.error("Fetch Available Mitras Error:", err);
-    return { success: false, error: err.message || "Gagal mengambil data mitra." };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil data mitra." };
   }
 }
 
@@ -400,11 +456,12 @@ export async function getAdminSidebarStatsAction() {
 
     if (err1) throw err1;
 
-    // Fetch payments that are pending AND have uploaded transfer proof
+    // Fetch payments that need verification AND have uploaded transfer proof.
+    // Samakan definisi dengan halaman verifikasi: pending + submitted.
     const { count: pendingPaymentsCount, error: err2 } = await adminClient
       .from('payments')
       .select('*', { count: 'exact', head: true })
-      .eq('status', 'pending')
+      .in('status', ['pending', 'submitted'])
       .not('proof_of_transfer_url', 'is', null);
 
     if (err2) throw err2;
@@ -416,17 +473,25 @@ export async function getAdminSidebarStatsAction() {
 
     if (err3) throw err3;
 
+    const { count: pendingWithdrawalsCount, error: err4 } = await adminClient
+      .from('mitra_withdrawals')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'pending');
+
+    if (err4) throw err4;
+
     return {
       success: true,
       data: {
         pendingOrders: pendingOrdersCount || 0,
         pendingPayments: pendingPaymentsCount || 0,
-        pendingMitra: pendingMitraCount || 0
+        pendingMitra: pendingMitraCount || 0,
+        pendingWithdrawals: pendingWithdrawalsCount || 0
       }
     };
-  } catch (err: any) {
+  } catch (err) {
     console.error("Get Admin Sidebar Stats Error:", err);
-    return { success: false, error: err.message || "Gagal mengambil statistik sidebar." };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil statistik sidebar." };
   }
 }
 
@@ -514,9 +579,9 @@ export async function getAdminDashboardDataAction() {
         recentOrders: recentOrdersData || []
       }
     };
-  } catch (err: any) {
+  } catch (err) {
     console.error("Get Admin Dashboard Data Error:", err);
-    return { success: false, error: err.message || "Gagal mengambil data dashboard." };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil data dashboard." };
   }
 }
 
@@ -550,8 +615,9 @@ export async function markOrderAsViewedAction(orderId: string) {
     if (error) throw error;
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     console.error("Mark Order As Viewed Error:", err);
-    return { success: false, error: err.message || "Gagal menandai pesanan dibaca." };
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menandai pesanan dibaca." };
   }
 }
+

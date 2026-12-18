@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { ShieldAlert, Loader2 } from "lucide-react";
@@ -36,8 +36,8 @@ export default function RejectMitraButton({
       } else {
         toast.error("Gagal Menolak Mitra", result.error || "Terjadi kesalahan.");
       }
-    } catch (err: any) {
-      toast.error("Error Sistem", err.message || "Gagal menghubungi server.");
+    } catch (err) {
+      toast.error("Error Sistem", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
     } finally {
       setIsPending(false);
     }
@@ -104,3 +104,4 @@ export default function RejectMitraButton({
     </>
   );
 }
+

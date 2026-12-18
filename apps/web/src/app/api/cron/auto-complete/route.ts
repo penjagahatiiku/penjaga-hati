@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import * as Sentry from '@sentry/nextjs';
+import { timingSafeEqual } from 'crypto';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { checkAndAutoCompleteOrders } from '@/app/admin/pesanan/actions';
 
@@ -11,8 +13,10 @@ export async function GET(request: Request) {
       return new NextResponse('Server misconfigured', { status: 500 });
     }
 
-    const authHeader = request.headers.get('authorization');
-    if (authHeader !== `Bearer ${cronSecret}`) {
+    const authHeader = request.headers.get('authorization') ?? '';
+    const expected = `Bearer ${cronSecret}`;
+    const ok = authHeader.length === expected.length && timingSafeEqual(Buffer.from(authHeader), Buffer.from(expected));
+    if (!ok) {
       return new NextResponse('Unauthorized', { status: 401 });
     }
 
@@ -20,8 +24,10 @@ export async function GET(request: Request) {
     await checkAndAutoCompleteOrders(adminClient);
 
     return NextResponse.json({ success: true, message: 'Auto-complete executed successfully' });
-  } catch (error: any) {
+  } catch (error) {
     console.error('Cron auto-complete error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    Sentry.captureException(error, { tags: { route: 'cron-auto-complete' } });
+    return NextResponse.json({ success: false, error: (error instanceof Error ? error.message : "Terjadi kesalahan.") }, { status: 500 });
   }
 }
+

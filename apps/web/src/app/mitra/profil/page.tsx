@@ -1,12 +1,12 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
-import { Camera, Edit3, ShieldCheck, Mail, MapPin, Phone, Building2, CreditCard, Lock, Loader2, X, CheckCircle, Upload } from "lucide-react";
+import Image from "next/image";
+import { Camera, Clock, Edit3, FileText, ShieldCheck, Mail, MapPin, Phone, Building2, CreditCard, Lock, Loader2, X, CheckCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
 import {
-  updateMitraProfileAction,
   updateBankDetailsAction,
   updateMitraNameAction,
   updateMitraPhoneAction,
@@ -19,16 +19,23 @@ import {
 import GeneralInfoForm from "./components/GeneralInfoForm";
 import FinancialForm from "./components/FinancialForm";
 import SecurityForm from "./components/SecurityForm";
+import AvailabilityForm from "../jadwal/AvailabilityForm";
+import DocumentForm from "./components/DocumentForm";
+import { getMitraDocumentsAction } from "@/features/mitra_documents/actions";
+
+type MitraProfile = { id: string; user_id?: string; is_available?: boolean | null; is_verified?: boolean | null; bank_name?: string | null; bank_account_number?: string | null; bank_account_name?: string | null; specializations?: string[] | null; password_changed_at?: string | null; email?: string | null; user?: { full_name?: string | null; phone?: string | null; avatar_url?: string | null; created_at?: string | null } | null };
+type MitraDocumentRow = { id: string; document_type?: string | null; file_url?: string | null; verification_status?: string | null; rejection_reason?: string | null };
 
 export default function MitraProfilPage() {
   const [loading, setLoading] = useState(true);
-  const [mitra, setMitra] = useState<any>(null);
+  const [mitra, setMitra] = useState<MitraProfile | null>(null);
 
   // Modal states
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [togglingStatus, setTogglingStatus] = useState(false);
+  const [documents, setDocuments] = useState<MitraDocumentRow[]>([]);
 
   // Form states
   const [formData, setFormData] = useState({
@@ -54,7 +61,9 @@ export default function MitraProfilPage() {
       const userData = data.user;
       const avatarUrlFallback = userData?.avatar_url || "";
 
-      setMitra(data);
+      setMitra(data as MitraProfile);
+      const docRes = await getMitraDocumentsAction(data.id);
+      if (docRes.success && docRes.data) setDocuments(docRes.data);
       setFormData({
         full_name: userData.full_name || "",
         phone: userData.phone || "",
@@ -66,18 +75,20 @@ export default function MitraProfilPage() {
         confirm_password: "",
         avatar_url: avatarUrlFallback
       });
-    } catch (error: any) {
-      toast.error("Gagal memuat profil: " + error?.message);
+    } catch (error) {
+      toast.error("Gagal memuat profil: " + (error instanceof Error ? error.message : "tidak diketahui"));
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
     fetchProfile();
   }, []);
 
   const handleUpdateProfil = async (e: React.FormEvent) => {
+    if (!mitra?.user) return;
     e.preventDefault();
     setIsSubmitting(true);
 
@@ -96,14 +107,15 @@ export default function MitraProfilPage() {
       toast.success("Profil berhasil diperbarui!");
       setActiveModal(null);
       fetchProfile();
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err) {
+      toast.error((err instanceof Error ? err.message : "Terjadi kesalahan."));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleUpdateRekening = async (e: React.FormEvent) => {
+    if (!mitra) return;
     e.preventDefault();
     setIsSubmitting(true);
     try {
@@ -117,8 +129,8 @@ export default function MitraProfilPage() {
       toast.success("Rekening berhasil diperbarui!");
       setActiveModal(null);
       fetchProfile();
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (err) {
+      toast.error((err instanceof Error ? err.message : "Terjadi kesalahan."));
     } finally {
       setIsSubmitting(false);
     }
@@ -143,8 +155,8 @@ export default function MitraProfilPage() {
       setFormData({ ...formData, password: "", confirm_password: "" });
       setActiveModal(null);
       fetchProfile();
-    } catch (err: any) {
-      toast.error("Gagal merubah password: " + err.message);
+    } catch (err) {
+      toast.error("Gagal merubah password: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
     } finally {
       setIsSubmitting(false);
     }
@@ -152,6 +164,7 @@ export default function MitraProfilPage() {
 
   // Upload foto profil ke bucket 'avatars'
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!mitra) return;
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
@@ -178,8 +191,8 @@ export default function MitraProfilPage() {
 
       toast.success("Foto profil berhasil diperbarui!");
       fetchProfile();
-    } catch (err: any) {
-      toast.error("Gagal mengunggah foto: " + err.message);
+    } catch (err) {
+      toast.error("Gagal mengunggah foto: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
     } finally {
       setUploadingAvatar(false);
     }
@@ -194,6 +207,7 @@ export default function MitraProfilPage() {
 
   // Aktif/Nonaktif: mitra aktif akan muncul di pilihan customer
   const handleToggleActive = async () => {
+    if (!mitra) return;
     const next = !mitra.is_available;
     if (next && !hasBankDetails) {
       toast.error("Lengkapi rekening dulu", "Anda wajib melengkapi data rekening bank sebelum mengaktifkan status mitra.");
@@ -209,8 +223,8 @@ export default function MitraProfilPage() {
       if (!res.success) throw new Error(res.error);
       toast.success(next ? "Mitra Diaktifkan" : "Mitra Dinonaktifkan", next ? "Anda kini muncul di pilihan customer." : "Anda tidak akan muncul di pilihan customer.");
       fetchProfile();
-    } catch (err: any) {
-      toast.error("Gagal mengubah status: " + err.message);
+    } catch (err) {
+      toast.error("Gagal mengubah status: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
     } finally {
       setTogglingStatus(false);
     }
@@ -240,7 +254,7 @@ export default function MitraProfilPage() {
         <div className="relative z-10 shrink-0 group">
           <label className="block w-36 h-36 rounded-[2rem] bg-gray-100 border-4 border-white shadow-xl overflow-hidden relative rotate-3 transition-transform duration-300 group-hover:rotate-0 group-hover:scale-105 cursor-pointer">
             {mitra.user?.avatar_url ? (
-              <img src={mitra.user.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+              <Image src={mitra.user.avatar_url} alt="Profile" fill sizes="144px" className="object-cover" />
             ) : (
               <div className="w-full h-full bg-gradient-to-br from-[#1A2332] to-[#2A374A] text-white flex items-center justify-center text-5xl font-black">
                 {mitra.user?.full_name ? mitra.user.full_name.substring(0, 2).toUpperCase() : 'M'}
@@ -279,7 +293,7 @@ export default function MitraProfilPage() {
                 <ShieldCheck size={16} /> {mitra.is_verified ? "TERVERIFIKASI" : "MENUNGGU VERIFIKASI"}
               </div>
               <span className="text-gray-400 text-sm font-medium bg-gray-50 px-3 py-1.5 rounded-full border border-gray-100">
-                Gabung {new Date(mitra.user?.created_at).toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}
+                Gabung {new Date(mitra.user?.created_at ?? "").toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}
               </span>
             </div>
           </div>
@@ -453,6 +467,29 @@ export default function MitraProfilPage() {
           )}
         </motion.div>
 
+        {/* Jadwal & Dokumen */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.28 }}
+          className="md:col-span-2 bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-5"
+        >
+          <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+            <h2 className="font-bold text-[#1A2332] text-xl flex items-center gap-2">
+              <Clock className="text-brand-evergreen" /> Jadwal & Dokumen
+            </h2>
+            <div className="flex gap-2">
+              <button onClick={() => setActiveModal('jadwal')} className="text-brand-evergreen font-bold text-sm bg-emerald-50 px-4 py-1.5 rounded-full hover:bg-emerald-100 transition-colors">Atur Jadwal</button>
+              <button onClick={() => setActiveModal('dokumen')} className="text-brand-navy font-bold text-sm bg-gray-100 px-4 py-1.5 rounded-full hover:bg-gray-200 transition-colors flex items-center gap-1"><FileText size={14} /> Dokumen</button>
+            </div>
+          </div>
+          <p className="text-sm text-gray-500 leading-relaxed">
+            Jadwal mingguan dan dokumen verifikasi dipakai admin saat menugaskan pesanan dan memeriksa kelayakan akun.
+            Dokumen yang sudah ditolak akan menampilkan alasannya.
+          </p>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="font-semibold text-gray-600">Dokumen terunggah:</span>
+            <span className="font-bold text-brand-navy">{documents.length} berkas</span>
+          </div>
+        </motion.div>
         {/* Keamanan */}
         <motion.div
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
@@ -492,11 +529,11 @@ export default function MitraProfilPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-[2rem] w-full max-w-lg relative z-10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+              className="bg-white rounded-[2rem] w-full max-w-2xl relative z-10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
             >
               <div className="flex items-center justify-between p-6 border-b border-gray-100 bg-gray-50/50">
                 <h3 className="text-xl font-bold text-brand-navy">
-                  {activeModal === 'profil' ? 'Edit Profil Pribadi' :
+                  {activeModal === 'jadwal' ? 'Jadwal Ketersediaan' : activeModal === 'dokumen' ? 'Dokumen Verifikasi' : activeModal === 'profil' ? 'Edit Profil Pribadi' :
                     activeModal === 'rekening' ? 'Edit Rekening' : 'Ubah Password'}
                 </h3>
                 <button onClick={() => !isSubmitting && setActiveModal(null)} className="p-2 bg-white rounded-full text-gray-400 hover:text-red-500 shadow-sm transition-colors border border-gray-200">
@@ -509,7 +546,7 @@ export default function MitraProfilPage() {
                   <GeneralInfoForm
                     fullName={formData.full_name}
                     phone={formData.phone}
-                    email={mitra.email}
+                    email={mitra.email ?? ""}
                     onFullNameChange={val => setFormData({ ...formData, full_name: val })}
                     onPhoneChange={val => setFormData({ ...formData, phone: val })}
                     onSubmit={handleUpdateProfil}
@@ -530,6 +567,8 @@ export default function MitraProfilPage() {
                   />
                 )}
 
+                {activeModal === 'jadwal' && (<AvailabilityForm onSaved={() => setActiveModal(null)} />)}
+                {activeModal === 'dokumen' && (<DocumentForm mitraId={mitra.id} userId={mitra.user_id ?? ""} documents={documents} onRefresh={fetchProfile} />)}
                 {activeModal === 'password' && (
                   <SecurityForm
                     password={formData.password}
@@ -548,3 +587,22 @@ export default function MitraProfilPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

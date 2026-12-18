@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Search, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -13,7 +13,6 @@ function CountdownCell({ status, actualCompletionTime }: { status: string; actua
 
   useEffect(() => {
     if (status !== 'service_done' || !actualCompletionTime) {
-      setTimeLeft("—");
       return;
     }
 
@@ -42,13 +41,15 @@ function CountdownCell({ status, actualCompletionTime }: { status: string; actua
   if (status === 'service_done') {
     return (
       <span className="font-mono text-red-500 font-bold text-xs bg-red-50 border border-red-100 rounded-md px-2.5 py-1">
-        ⏳ {timeLeft}
+        â³ {timeLeft}
       </span>
     );
   }
 
-  return <span className="text-gray-400 text-xs">—</span>;
+  return <span className="text-gray-400 text-xs">â€”</span>;
 }
+
+type RecentOrder = { id: string; patient_name?: string | null; status: string; actual_completion_time?: string | null; users?: { full_name?: string | null } | { full_name?: string | null }[] | null };
 
 export default function AdminDashboardPage() {
   const supabase = createClient();
@@ -63,7 +64,8 @@ export default function AdminDashboardPage() {
   });
 
   // Recent Orders
-  const [recentOrders, setRecentOrders] = useState<any[]>([]);
+  const [recentOrders, setRecentOrders] = useState<RecentOrder[]>([]);
+  const [search, setSearch] = useState("");
 
   // Pulse States for Real-time Feedback
   const [pulse, setPulse] = useState({
@@ -114,7 +116,7 @@ export default function AdminDashboardPage() {
         triggerPulse('totalRevenue');
         triggerPulse('pendingVerification');
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, (payload: any) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, (payload: { new?: Record<string, unknown>; old?: Record<string, unknown> }) => {
         if (payload.new?.role === 'mitra' || payload.old?.role === 'mitra') {
           fetchDashboardData();
           triggerPulse('activeMitras');
@@ -125,6 +127,7 @@ export default function AdminDashboardPage() {
     return () => {
       supabase.removeChannel(channel);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch sekali saat mount
   }, []);
 
   // Format currency
@@ -135,6 +138,18 @@ export default function AdminDashboardPage() {
       minimumFractionDigits: 0
     }).format(amount);
   };
+
+  // Pesanan terbaru yang lolos pencarian di header.
+  const filteredOrders = recentOrders.filter((o) => {
+    const term = search.trim().toLowerCase();
+    if (!term) return true;
+    return (
+      o.id?.toLowerCase().includes(term) ||
+      (Array.isArray(o.users) ? o.users[0]?.full_name : o.users?.full_name)?.toLowerCase().includes(term) ||
+      o.patient_name?.toLowerCase().includes(term) ||
+      o.status?.toLowerCase().includes(term)
+    );
+  });
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -178,6 +193,8 @@ export default function AdminDashboardPage() {
             <input
               type="text"
               placeholder="Search..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
               className="bg-transparent outline-none text-sm text-brand-navy placeholder:text-gray-400 w-full sm:w-40 ml-2"
             />
           </div>
@@ -220,7 +237,7 @@ export default function AdminDashboardPage() {
         <div className="flex items-center justify-between py-3 px-4 border-b border-slate-200">
           <h2 className="font-serif font-bold text-brand-navy text-lg">Pesanan Terbaru</h2>
           <Link href="/admin/pesanan" className="font-medium text-blue-600 hover:text-blue-800 text-sm transition-colors">
-            Lihat Semua →
+            Lihat Semua â†’
           </Link>
         </div>
 
@@ -239,21 +256,23 @@ export default function AdminDashboardPage() {
 
             {/* Table Rows */}
             <div className="divide-y divide-slate-200">
-              {recentOrders.length === 0 ? (
-                <div className="py-8 text-center text-gray-500 text-sm">Belum ada pesanan terbaru.</div>
+              {filteredOrders.length === 0 ? (
+                <div className="py-8 text-center text-gray-500 text-sm">
+                  {recentOrders.length === 0 ? "Belum ada pesanan terbaru." : "Tidak ada pesanan yang cocok dengan pencarian."}
+                </div>
               ) : (
-                recentOrders.map((order) => (
+                filteredOrders.map((order) => (
                    <div key={order.id} className="grid grid-cols-12 items-center py-2 px-4 hover:bg-slate-50 transition-colors gap-4 h-12">
                     <div className="col-span-2 font-mono text-brand-navy text-xs">#{order.id.slice(0, 8).toUpperCase()}</div>
                     <div className="col-span-2 flex flex-col justify-center">
-                      <span className="font-medium text-brand-navy text-xs truncate">{order.users?.full_name || 'Tanpa Nama'}</span>
+                      <span className="font-medium text-brand-navy text-xs truncate">{(Array.isArray(order.users) ? order.users[0]?.full_name : order.users?.full_name) || 'Tanpa Nama'}</span>
                     </div>
                     <div className="col-span-2 text-gray-600 text-xs truncate">{order.patient_name}</div>
                     <div className="col-span-2">
                       {getStatusBadge(order.status)}
                     </div>
                     <div className="col-span-2">
-                      <CountdownCell status={order.status} actualCompletionTime={order.actual_completion_time} />
+                      <CountdownCell status={order.status} actualCompletionTime={order.actual_completion_time ?? null} />
                     </div>
                     <div className="col-span-2 flex gap-2">
                       <Link href={`/admin/pesanan/${order.id}`} className="rounded border border-slate-300 text-brand-navy font-medium text-xs px-3 py-1 bg-white hover:bg-slate-100 transition-colors">
@@ -270,3 +289,10 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
+
+
+
+
+
+
+

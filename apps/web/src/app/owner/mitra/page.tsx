@@ -1,21 +1,27 @@
 import { createAdminClient } from "@/utils/supabase/admin";
-import { createClient } from "@/utils/supabase/server";
+import { redirect } from "next/navigation";
+import { requireOwner } from "@/utils/auth/admin";
 import MitraActionButtons from "./MitraActionButtons";
 import { Star, ShieldAlert, ShieldCheck, CheckCircle2, UserCircle2, Clock } from "lucide-react";
 
 export const revalidate = 0;
+
+type OwnerMitraRow = {
+  id: string; is_verified: boolean | null; bio: string | null; experience: string | null;
+  specialization: string | null; rating: number | null; total_orders_completed: number | null;
+  users: { id: string; full_name: string | null; email: string | null; phone: string | null; is_active: boolean | null } | { id: string; full_name: string | null; email: string | null; phone: string | null; is_active: boolean | null }[] | null;
+};
 
 export default async function OwnerMitraPage({
   searchParams,
 }: {
   searchParams: Promise<{ query?: string; filter?: string }>;
 }) {
-  const adminClient = createAdminClient();
-  const supabase = await createClient();
+  const auth = await requireOwner();
+  if ("error" in auth) redirect(auth.error === "Unauthorized" ? "/user/dashboard" : "/auth/login");
+  const ownerId = auth.userId;
 
-  // Get current owner ID for logs
-  const { data: { user: owner } } = await supabase.auth.getUser();
-  const ownerId = owner?.id || '';
+  const adminClient = createAdminClient();
 
   // Get parameters
   const resolvedParams = await searchParams;
@@ -33,8 +39,9 @@ export default async function OwnerMitraPage({
   }
 
   // Filter and search mitras in memory
-  const filteredMitras = (mitras || []).filter((m: any) => {
-    const user = m.users;
+  const allMitras = (mitras || []) as unknown as OwnerMitraRow[];
+  const filteredMitras = allMitras.filter((m) => {
+    const user = Array.isArray(m.users) ? m.users[0] : m.users;
     if (!user) return false;
 
     // Search query match
@@ -122,8 +129,9 @@ export default async function OwnerMitraPage({
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {filteredMitras.length > 0 ? (
-                filteredMitras.map((m: any) => {
-                  const user = m.users;
+                filteredMitras.map((m) => {
+                  const user = Array.isArray(m.users) ? m.users[0] : m.users;
+                  if (!user) return null;
                   return (
                     <tr key={m.id} className="hover:bg-slate-50/30 transition-colors">
                       {/* Name & Contact */}
@@ -187,7 +195,7 @@ export default async function OwnerMitraPage({
 
                       {/* Bio */}
                       <td className="px-6 py-4 max-w-xs">
-                        <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed" title={m.bio}>
+                        <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed" title={m.bio ?? undefined}>
                           {m.bio || 'Tidak ada deskripsi biografi.'}
                         </p>
                       </td>
@@ -198,8 +206,8 @@ export default async function OwnerMitraPage({
                           <MitraActionButtons
                             mitraId={m.id}
                             userId={user.id}
-                            isVerified={m.is_verified}
-                            isActive={user.is_active}
+                            isVerified={m.is_verified ?? false}
+                            isActive={user.is_active ?? false}
                             ownerId={ownerId}
                           />
                         </div>

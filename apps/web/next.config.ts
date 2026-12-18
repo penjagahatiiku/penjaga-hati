@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-        { key: "Content-Security-Policy", value: "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests; script-src 'self' 'unsafe-inline' https://ycywlgkzxbfplnceqqxr.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://ycywlgkzxbfplnceqqxr.supabase.co https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://ycywlgkzxbfplnceqqxr.supabase.co wss://ycywlgkzxbfplnceqqxr.supabase.co" },
+        { key: "Content-Security-Policy", value: "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests; script-src 'self' 'unsafe-inline' https://ycywlgkzxbfplnceqqxr.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://ycywlgkzxbfplnceqqxr.supabase.co https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://ycywlgkzxbfplnceqqxr.supabase.co wss://ycywlgkzxbfplnceqqxr.supabase.co https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io" },
       ],
     }];
   },

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { Star, Loader2, CheckCircle2 } from "lucide-react";
@@ -59,8 +59,8 @@ export default function ReviewForm({ orderId, mitraId, userId }: ReviewFormProps
 
       setIsSuccess(true);
       router.refresh();
-    } catch (err: any) {
-      alert("Terjadi kesalahan: " + err.message);
+    } catch (err) {
+      alert("Terjadi kesalahan: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
     } finally {
       setIsSubmitting(false);
     }
@@ -121,3 +121,4 @@ export default function ReviewForm({ orderId, mitraId, userId }: ReviewFormProps
     </div>
   );
 }
+

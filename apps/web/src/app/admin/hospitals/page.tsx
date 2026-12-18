@@ -1,14 +1,16 @@
-"use client";
+﻿"use client";
 
-import { Search, Plus, MapPin, Edit, Trash2, Hospital, Loader2, X, CheckCircle2 } from "lucide-react";
+import { Plus, MapPin, Edit, Trash2, Hospital, Loader2, X, CheckCircle2 } from "lucide-react";
 import { useState, useEffect } from "react";
-import { createClient } from "@/utils/supabase/client";
+
 import { toast } from "@/utils/toast";
 import { addHospitalAction, updateHospitalAction, deleteHospitalAction, getHospitalsAction } from "./actions";
 
+type HospitalRow = { id: string; name?: string | null; city?: string | null; address?: string | null };
+
 export default function AdminHospitalsPage() {
-  const supabase = createClient();
-  const [hospitals, setHospitals] = useState<any[]>([]);
+
+  const [hospitals, setHospitals] = useState<HospitalRow[]>([]);
   const [loading, setLoading] = useState(true);
   
   // Modal State
@@ -33,12 +35,13 @@ export default function AdminHospitalsPage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
     fetchHospitals();
   }, []);
 
   // Handle Form Input
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value, type } = e.target;
+    const { name, value } = e.target;
     setFormData({
       ...formData,
       [name]: value
@@ -53,10 +56,10 @@ export default function AdminHospitalsPage() {
   };
 
   // Open Edit Modal
-  const handleOpenEdit = (rs: any) => {
+  const handleOpenEdit = (rs: HospitalRow) => {
     setEditingId(rs.id);
     setFormData({
-      name: rs.name,
+      name: rs.name || "",
       address: rs.address || "",
       city: rs.city || ""
     });
@@ -73,9 +76,9 @@ export default function AdminHospitalsPage() {
         toast.success("Rumah sakit berhasil dihapus");
         fetchHospitals();
       } else {
-        toast.error(result.error);
+        toast.error(result.error ?? "Terjadi kesalahan.");
       }
-    } catch (err: any) {
+    } catch {
       toast.error("Terjadi kesalahan sistem.");
     }
   };
@@ -93,7 +96,7 @@ export default function AdminHospitalsPage() {
           setIsModalOpen(false);
           fetchHospitals();
         } else {
-          toast.error(result.error);
+          toast.error(result.error ?? "Terjadi kesalahan.");
         }
       } else {
         // Insert
@@ -103,10 +106,10 @@ export default function AdminHospitalsPage() {
           setIsModalOpen(false);
           fetchHospitals();
         } else {
-          toast.error(result.error);
+          toast.error(result.error ?? "Terjadi kesalahan.");
         }
       }
-    } catch (err: any) {
+    } catch {
       toast.error("Terjadi kesalahan sistem.");
     } finally {
       setIsSubmitting(false);
@@ -140,7 +143,7 @@ export default function AdminHospitalsPage() {
           <div className="flex flex-col items-center justify-center h-full text-gray-400">
             <Hospital size={48} className="mb-4 opacity-50" />
             <p className="font-medium text-brand-navy">Belum ada data Rumah Sakit</p>
-            <p className="text-sm">Klik "Tambah RS" untuk memasukkan data master.</p>
+            <p className="text-sm">Klik &quot;Tambah RS&quot; untuk memasukkan data master.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pb-8">
@@ -231,3 +234,14 @@ export default function AdminHospitalsPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+

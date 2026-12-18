@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import {
   AlertCircle,
+  AlertTriangle,
   Check,
   CheckCircle2,
   Clock3,
@@ -14,7 +16,6 @@ import {
   X,
 } from "lucide-react";
 import { adminFetch } from "@/utils/admin/api";
-import { toast } from "@/utils/toast";
 import VerifyPaymentButton from "@/components/actions/admin/VerifyPaymentButton";
 import RejectPaymentButton from "@/components/actions/admin/RejectPaymentButton";
 
@@ -27,6 +28,10 @@ type PaymentRow = {
   proof_of_transfer_url: string | null;
   created_at: string;
   verified_at: string | null;
+  bank_name_from: string | null;
+  bank_account_name_from: string | null;
+  reference_number: string | null;
+  duplicate_flag?: boolean;
   orders: {
     id: string;
     order_number: string | null;
@@ -44,7 +49,7 @@ const APPROVED = ["verified", "completed"];
 const isPending = (p: PaymentRow) => PENDING.includes(p.status);
 const isApproved = (p: PaymentRow) => APPROVED.includes(p.status);
 const shortId = (id?: string | null) => `#${(id || "").slice(0, 8).toUpperCase()}`;
-const nameOf = (value: any) => (Array.isArray(value) ? value[0]?.full_name : value?.full_name);
+const nameOf = (value: { full_name?: string | null; name?: string | null } | { full_name?: string | null; name?: string | null }[] | null | undefined) => (Array.isArray(value) ? (value[0]?.full_name ?? value[0]?.name) : (value?.full_name ?? value?.name));
 
 function StatusBadge({ status }: { status: string }) {
   const pending = isPending({ status } as PaymentRow);
@@ -62,10 +67,11 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function ProofImage({ payment }: { payment: PaymentRow }) {
-  const [failed, setFailed] = useState(false);
+  // key pada elemen membuat state 'failed' ter-reset saat pembayaran berganti,
+  // tanpa perlu setState di dalam effect.
+  const [failedId, setFailedId] = useState<string | null>(null);
+  const failed = failedId === payment.id;
   const path = `/api/payments/${payment.id}/proof`;
-
-  useEffect(() => setFailed(false), [payment.id]);
 
   if (!payment.proof_of_transfer_url) {
     return (
@@ -88,13 +94,13 @@ function ProofImage({ payment }: { payment: PaymentRow }) {
 
   return (
     <div className="flex min-h-48 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-      <img
+      <Image
         key={payment.id}
         src={path}
+        width={1200}
+        height={900}
         alt={`Bukti transfer ${shortId(payment.order_id)}`}
-        loading="eager"
-        decoding="async"
-        onError={() => setFailed(true)}
+        onError={() => setFailedId(payment.id)}
         className="max-h-[420px] w-full object-contain p-2"
       />
     </div>
@@ -128,17 +134,21 @@ export default function AdminVerifikasiPage() {
     if (preferred) {
       setFilter("all");
       setSelectedId(preferred.id);
-    } else if (!selectedId || !data.some((p) => p.id === selectedId)) {
-      setSelectedId(data.find((p) => isPending(p))?.id ?? data[0]?.id ?? null);
+    } else {
+      // Pertahankan pilihan yang masih ada; jika tidak, pilih pending pertama.
+      setSelectedId((prev) =>
+        prev && data.some((p) => p.id === prev)
+          ? prev
+          : data.find((p) => isPending(p))?.id ?? data[0]?.id ?? null
+      );
     }
     loadedOnce.current = true;
     setLoading(false);
-  }, [selectedId]);
+  }, []);
 
   useEffect(() => {
     if (!loadedOnce.current) void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [load]);
 
   const counts = useMemo(() => ({
     pending: payments.filter(isPending).length,
@@ -160,12 +170,9 @@ export default function AdminVerifikasiPage() {
       .sort((a, b) => Number(isPending(b)) - Number(isPending(a)) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [payments, filter, search]);
 
-  useEffect(() => {
-    if (loading || visible.length === 0) return;
-    if (!visible.some((p) => p.id === selectedId)) setSelectedId(visible[0].id);
-  }, [visible, selectedId, loading]);
 
-  const selected = payments.find((p) => p.id === selectedId) ?? null;
+  const effectiveId = visible.some((p) => p.id === selectedId) ? selectedId : visible[0]?.id ?? null;
+  const selected = payments.find((p) => p.id === effectiveId) ?? null;
 
   const handleSelect = (id: string) => {
     setSelectedId(id);
@@ -252,7 +259,7 @@ export default function AdminVerifikasiPage() {
             ) : (
               <ul className="divide-y divide-slate-100">
                 {visible.map((p) => {
-                  const active = p.id === selectedId;
+                  const active = p.id === effectiveId;
                   return (
                     <li key={p.id}>
                       <button
@@ -268,8 +275,9 @@ export default function AdminVerifikasiPage() {
                           </div>
                           <p className="mt-1 truncate text-[13px] font-medium text-brand-navy">{nameOf(p.orders?.users) || "Tanpa Nama"}</p>
                           <p className="mt-0.5 text-[11px] text-slate-500">
-                            Rp {Number(p.amount || 0).toLocaleString("id-ID")} · {new Date(p.created_at).toLocaleDateString("id-ID")}
+                            Rp {Number(p.amount || 0).toLocaleString("id-ID")} Ã‚Â· {new Date(p.created_at).toLocaleDateString("id-ID")}
                           </p>
+                          {p.duplicate_flag && <span className="mt-1 inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600"><AlertTriangle size={10} /> Bukti/nominal sama</span>}
                         </div>
                       </button>
                     </li>
@@ -294,7 +302,7 @@ export default function AdminVerifikasiPage() {
                     Pesanan <span className="font-mono">{shortId(selected.orders?.id || selected.order_id)}</span>
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    Diunggah {new Date(selected.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })} WIB
+                    Diunggah {new Date(selected.created_at).toLocaleString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB
                   </p>
                 </div>
                 <div className="text-left sm:text-right">
@@ -317,6 +325,9 @@ export default function AdminVerifikasiPage() {
                   <dl className="space-y-2 text-sm">
                     <div className="flex justify-between gap-3"><dt className="text-slate-500">Metode</dt><dd className="text-right font-medium text-brand-navy">{selected.method?.toUpperCase() || "Transfer Bank"}</dd></div>
                     <div className="flex justify-between gap-3"><dt className="text-slate-500">Status</dt><dd className="text-right"><StatusBadge status={selected.status} /></dd></div>
+                    {selected.bank_name_from && <div className="flex justify-between gap-3"><dt className="text-slate-500">Bank Pengirim</dt><dd className="text-right font-medium text-brand-navy">{selected.bank_name_from}</dd></div>}
+                    {selected.bank_account_name_from && <div className="flex justify-between gap-3"><dt className="text-slate-500">Nama Pengirim</dt><dd className="text-right font-medium text-brand-navy">{selected.bank_account_name_from}</dd></div>}
+                    {selected.reference_number && <div className="flex justify-between gap-3"><dt className="text-slate-500">Referensi</dt><dd className="text-right font-medium text-brand-navy">{selected.reference_number}</dd></div>}
                     {selected.verified_at && <div className="flex justify-between gap-3"><dt className="text-slate-500">Diverifikasi</dt><dd className="text-right font-medium text-brand-navy">{new Date(selected.verified_at).toLocaleDateString("id-ID")}</dd></div>}
                   </dl>
                 </div>
@@ -328,6 +339,11 @@ export default function AdminVerifikasiPage() {
                   <a href={`/api/payments/${selected.id}/proof`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand-evergreen hover:underline">Buka gambar</a>
                 </div>
                 <ProofImage payment={selected} />
+                {selected.duplicate_flag && (
+                  <p className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700" role="alert">
+                    <AlertTriangle size={16} /> Kemungkinan bukti duplikat: referensi/bukti atau nominal+pengirim yang sama dipakai pembayaran lain. Cek mutasi bank sebelum menyetujui.
+                  </p>
+                )}
               </div>
 
               {isPending(selected) ? (
@@ -347,3 +363,6 @@ export default function AdminVerifikasiPage() {
     </div>
   );
 }
+
+
+
