@@ -7,7 +7,7 @@ export type LaporanChartPoint = { date: string; pesanan: number; pendapatan: num
 
 export default function LaporanChart({ chartData }: { chartData: LaporanChartPoint[] }) {
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height={340}>
       <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
         <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6B7B8D' }} dy={10} />

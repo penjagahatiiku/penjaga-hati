@@ -142,13 +142,13 @@ export default function AdminLaporanPage() {
             <Loader2 className="w-8 h-8 animate-spin text-brand-evergreen mb-2" />
             <span className="text-gray-500 text-sm">Memuat data grafik...</span>
           </div>
-        ) : chartData.length === 0 ? (
+        ) : chartData.length === 0 || chartData.every((d) => d.pesanan === 0 && d.pendapatan === 0) ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center">
             <BarChart2 size={48} className="text-gray-200 mb-4" />
-            <p className="text-gray-500 text-sm">Tidak ada data untuk ditampilkan</p>
+            <p className="text-gray-500 text-sm">Tidak ada transaksi pada periode ini. Coba periode lain (7 Hari Terakhir / Bulan Ini).</p>
           </div>
         ) : (
-          <div className="flex-1 w-full h-full min-h-[300px]">
+          <div className="w-full" style={{ height: 340 }}>
             <LaporanChart chartData={chartData} />
           </div>
         )}
