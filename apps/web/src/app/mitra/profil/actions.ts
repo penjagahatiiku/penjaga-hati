@@ -72,8 +72,7 @@ export async function getMitraProfileAction(mitraId: string) {
         bio,
         experience,
         average_rating,
-        total_reviews,
-        is_verified,
+                is_verified,
         is_available,
         bank_name,
         bank_account_number,
@@ -401,7 +400,7 @@ async function getMitraRatingActionUnsafe(mitraId: string) {
 
     const { data: mitra, error } = await adminClient
       .from('mitras')
-      .select('id, average_rating, total_reviews')
+      .select('id, average_rating')
       .eq('id', mitraId)
       .single()
 
@@ -423,11 +422,19 @@ async function getMitraRatingActionUnsafe(mitraId: string) {
       .order('created_at', { ascending: false })
       .limit(10)
 
+    // Kolom mitras.total_reviews tidak ada di DB; hitung dari tabel reviews.
+    const { count: totalReviews } = await adminClient
+      .from('reviews')
+      .select('id', { count: 'exact', head: true })
+      .eq('mitra_id', mitraId)
+      .eq('reviewer_role', 'user')
+      .neq('status', 'hidden')
+
     return {
       success: true,
       data: {
         average_rating: mitra.average_rating || 0,
-        total_reviews: mitra.total_reviews || 0,
+        total_reviews: totalReviews ?? 0,
         recent_reviews: reviews || []
       }
     }

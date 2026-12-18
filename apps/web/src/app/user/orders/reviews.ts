@@ -73,8 +73,10 @@ export async function submitReviewAction(
         order_id: orderId,
         user_id: user.id,
         mitra_id: mitraId,
+        reviewer_role: 'user',
         rating: data.rating,
-        comment: data.comment.trim()
+        comment: data.comment.trim(),
+        status: 'published'
       })
       .select()
       .single()
@@ -91,13 +93,11 @@ export async function submitReviewAction(
 
     if (reviews) {
       const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-      const totalReviews = reviews.length
 
       await adminClient
         .from('mitras')
         .update({
-          average_rating: Math.round(avgRating * 100) / 100,
-          total_reviews: totalReviews
+          average_rating: Math.round(avgRating * 100) / 100
         })
         .eq('id', mitraId)
     }
@@ -185,13 +185,11 @@ export async function updateReviewAction(
 
     if (reviews) {
       const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-      const totalReviews = reviews.length
 
       await adminClient
         .from('mitras')
         .update({
-          average_rating: Math.round(avgRating * 100) / 100,
-          total_reviews: totalReviews
+          average_rating: Math.round(avgRating * 100) / 100
         })
         .eq('id', review.mitra_id)
     }
@@ -249,13 +247,11 @@ export async function deleteReviewAction(reviewId: string) {
 
     if (reviews && reviews.length > 0) {
       const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-      const totalReviews = reviews.length
 
       await adminClient
         .from('mitras')
         .update({
-          average_rating: Math.round(avgRating * 100) / 100,
-          total_reviews: totalReviews
+          average_rating: Math.round(avgRating * 100) / 100
         })
         .eq('id', review.mitra_id)
     } else {
@@ -263,8 +259,7 @@ export async function deleteReviewAction(reviewId: string) {
       await adminClient
         .from('mitras')
         .update({
-          average_rating: 0,
-          total_reviews: 0
+          average_rating: 0
         })
         .eq('id', review.mitra_id)
     }

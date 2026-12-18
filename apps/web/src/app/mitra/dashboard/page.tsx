@@ -101,7 +101,7 @@ export default async function MitraDashboardPage() {
         <div className="flex items-center rounded-xl py-2 px-3.5 gap-2 bg-[#EFF8F4] border border-emerald-100 self-start md:self-auto shadow-sm">
           <Star size={16} className="text-brand-alpine fill-brand-alpine" />
           <span className="font-bold text-brand-evergreen text-[13px]">
-            {mitra.average_rating > 0 ? `${Number(mitra.average_rating).toFixed(1)} (${mitra.total_reviews || 0} Ulasan)` : 'Belum ada ulasan'}
+            {mitra.average_rating > 0 ? `${Number(mitra.average_rating).toFixed(1)}` : 'Belum ada ulasan'}
           </span>
         </div>
       </div>
