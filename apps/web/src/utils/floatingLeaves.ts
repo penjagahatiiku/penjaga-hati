@@ -1,72 +1,63 @@
+const LEAF_CHARS = ['\uD83C\uDF43', '\uD83C\uDF3F', '\uD83C\uDF42', '\uD83C\uDF31'];
+
+/**
+ * Daun jatuh: elemen statis terbatas + animasi CSS murni.
+ * ponytail: versi lama membuat elemen DOM baru tiap 500ms selamanya
+ * (churn layout terus-menerus = patah-patah). Sekarang maks 8 daun,
+ * animasi GPU-only (transform/opacity), nol interval.
+ */
 export function initFloatingLeaves(containerId: string) {
   const container = document.getElementById(containerId);
   if (!container) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const leaves = ['🍃', '🌿', '🍂', '🌱'];
-  
-  const interval = setInterval(() => {
+  for (let i = 0; i < 8; i++) {
     const leaf = document.createElement('div');
-    const leafChar = leaves[Math.floor(Math.random() * leaves.length)];
-    const startX = Math.random() * 100;
-    const delay = Math.random() * 0.5;
-    const duration = 8 + Math.random() * 4;
-    
-    leaf.textContent = leafChar;
+    leaf.textContent = LEAF_CHARS[i % LEAF_CHARS.length];
     leaf.style.position = 'absolute';
-    leaf.style.left = startX + '%';
-    leaf.style.top = '-20px';
+    leaf.style.left = `${(i * 13) % 100}%`;
+    leaf.style.top = '-24px';
     leaf.style.fontSize = '24px';
     leaf.style.opacity = '0';
     leaf.style.pointerEvents = 'none';
-    leaf.style.animation = `floatLeaf ${duration}s linear ${delay}s forwards`;
-    
+    leaf.style.animation = `floatLeaf ${8 + (i % 4)}s linear ${(i * 1.3).toFixed(1)}s infinite`;
     container.appendChild(leaf);
-    
-    setTimeout(() => {
-      leaf.remove();
-    }, (duration + delay) * 1000);
-  }, 500);
+  }
 
-  return () => clearInterval(interval);
+  return () => {
+    container.replaceChildren();
+  };
 }
 
-export function initParticles(containerId: string, particleCount = 5) {
+/**
+ * Partikel naik: elemen statis terbatas + animasi CSS murni.
+ * ponytail: versi lama membuat 15 elemen/detik lewat interval.
+ * Sekarang maks 6 titik, nol interval, hormati reduced-motion.
+ */
+export function initParticles(containerId: string, particleCount = 6) {
   const container = document.getElementById(containerId);
   if (!container) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  function createParticle() {
+  const count = Math.min(Math.max(particleCount, 0), 6);
+  for (let i = 0; i < count; i++) {
     const particle = document.createElement('div');
-    const startX = Math.random() * 100;
-    const size = 4 + Math.random() * 8;
-    const delay = Math.random() * 0.5;
-    const duration = 3 + Math.random() * 2;
-    
+    const size = 4 + ((i * 7) % 9);
     particle.style.position = 'absolute';
-    particle.style.left = startX + '%';
+    particle.style.left = `${(i * 17 + 5) % 100}%`;
     particle.style.bottom = '0';
     particle.style.width = size + 'px';
     particle.style.height = size + 'px';
     particle.style.borderRadius = '50%';
     particle.style.backgroundColor = 'rgba(88, 80, 236, 0.25)';
     particle.style.pointerEvents = 'none';
-    particle.style.animation = `particleRise ${duration}s ease-out ${delay}s forwards`;
-    
-    if (container) {
-      container.appendChild(particle);
-    }
-    
-    setTimeout(() => {
-      particle.remove();
-    }, (duration + delay) * 1000);
+    particle.style.animation = `particleRise ${3 + (i % 3)}s ease-out ${(i * 0.7).toFixed(1)}s infinite`;
+    container.appendChild(particle);
   }
 
-  const interval = setInterval(() => {
-    for (let i = 0; i < particleCount; i++) {
-      setTimeout(createParticle, i * 100);
-    }
-  }, 1000);
-
-  return () => clearInterval(interval);
+  return () => {
+    container.replaceChildren();
+  };
 }
 
 export function animateCounter(
