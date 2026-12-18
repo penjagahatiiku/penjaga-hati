@@ -48,3 +48,9 @@ backups/
 .open-next/
 .wrangler/
 .env.local
+
+# pentest evidence & clutter (token bukti tidak boleh masuk git)
+pentest-*/
+admin-db-refs.txt
+patch_profil.js
+threads_*.html
