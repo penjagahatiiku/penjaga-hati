@@ -49,7 +49,7 @@ export async function updateSession(request: NextRequest) {
   const isOwnerPath = pathname.startsWith('/owner')
   const isAdminPath = pathname.startsWith('/admin')
   const isMitraPath = pathname.startsWith('/mitra')
-  const isUserPath = pathname.startsWith('/user') || pathname.startsWith('/booking') || pathname.startsWith('/diagnose')
+  const isUserPath = pathname.startsWith('/user') || pathname.startsWith('/booking')
   const isAuthPath = pathname.startsWith('/auth/login') || pathname.startsWith('/auth/register')
 
   // Hapus cookie sesi supabase lalu redirect (dipakai untuk logout paksa suspend).
