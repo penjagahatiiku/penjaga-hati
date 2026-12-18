@@ -30,9 +30,11 @@ export default function MitraPesananPage() {
   const [activeTab, setActiveTab] = useState<MitraTab>('baru');
   const [searchQuery, setSearchQuery] = useState('');
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const fetchOrders = async () => {
-    setLoading(true);
+  const fetchOrders = async (offset = 0) => {
+    if (offset === 0) setLoading(true); else setLoadingMore(true);
     try {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
@@ -43,14 +45,16 @@ export default function MitraPesananPage() {
 
       setMitra(mitraData);
       
-      const res = await getMitraOrdersAction(mitraData.id, 'all');
+      const res = await getMitraOrdersAction(mitraData.id, 'all', 50, offset);
       if (res.success) {
-        setOrders(res.data);
+        setTotalOrders(res.total ?? res.data.length);
+        setOrders((prev) => (offset === 0 ? res.data : [...prev, ...res.data]));
       }
     } catch {
       toast.error("Gagal memuat pesanan.");
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   };
 
@@ -281,6 +285,14 @@ export default function MitraPesananPage() {
               </MotionDiv>
             ))}
           </MotionPresence>
+        )}
+        {!loading && orders.length < totalOrders && (
+          <div className="pt-2 text-center">
+            <button type="button" disabled={loadingMore} onClick={() => mitra && void fetchOrders(orders.length)} className="inline-flex items-center gap-2 rounded-xl border-2 border-brand-evergreen/30 bg-white px-5 py-2.5 text-sm font-bold text-brand-evergreen hover:bg-emerald-50 disabled:opacity-50">
+              {loadingMore && <Loader2 size={16} className="animate-spin" />}
+              Muat Lebih Banyak ({orders.length}/{totalOrders})
+            </button>
+          </div>
         )}
       </div>
     </div>

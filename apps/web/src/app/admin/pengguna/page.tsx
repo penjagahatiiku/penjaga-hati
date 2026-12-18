@@ -14,19 +14,24 @@ export default function AdminPenggunaPage() {
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showSuspended, setShowSuspended] = useState(false);
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const fetchUsers = async () => {
-    setLoading(true);
+  const fetchUsers = async (offset = 0) => {
+    if (offset === 0) setLoading(true); else setLoadingMore(true);
     setErrorMsg(null);
     try {
-      const result = await getPenggunaAction();
+      const result = await getPenggunaAction(50, offset);
       if (!result.success) throw new Error(result.error);
-      setUsers(result.data as UserRow[]);
+      const rows = result.data as UserRow[];
+      setTotalUsers(result.total ?? rows.length);
+      setUsers((prev) => (offset === 0 ? rows : [...prev, ...rows]));
     } catch (error) {
       console.error("Gagal mengambil data pengguna:", error);
       setErrorMsg(error instanceof Error ? (error instanceof Error ? error.message : "Terjadi kesalahan.") : "Gagal memuat data pengguna.");
     }
     setLoading(false);
+    setLoadingMore(false);
   };
 
   // Akun disuspend di luar daftar aktif (getPenggunaAction memfilter
@@ -181,7 +186,7 @@ export default function AdminPenggunaPage() {
                 <tr>
                   <td colSpan={6} className="py-12 text-center">
                     <p className="text-sm text-red-600">{errorMsg}</p>
-                    <button type="button" onClick={fetchUsers} className="mt-2 text-sm font-bold text-brand-navy underline">Coba Lagi</button>
+                    <button type="button" onClick={() => void fetchUsers()} className="mt-2 text-sm font-bold text-brand-navy underline">Coba Lagi</button>
                   </td>
                 </tr>
               ) : loading ? (
@@ -245,6 +250,14 @@ export default function AdminPenggunaPage() {
             </tbody>
           </table>
         </div>
+        {!showSuspended && !loading && users.length < totalUsers && (
+          <div className="border-t border-slate-200 p-3 text-center">
+            <button type="button" disabled={loadingMore} onClick={() => void fetchUsers(users.length)} className="inline-flex items-center gap-2 rounded border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-brand-navy hover:bg-slate-50 disabled:opacity-50">
+              {loadingMore && <Loader2 size={14} className="animate-spin" />}
+              Muat Lebih Banyak ({users.length}/{totalUsers})
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

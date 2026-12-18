@@ -67,7 +67,9 @@ async function assertOrderOwnedByCurrentMitra(
  */
 export async function getMitraOrdersAction(
   mitraId: string,
-  statusFilter?: string
+  statusFilter?: string,
+  limit: number = 50,
+  offset: number = 0
 ) {
   try {
     const auth = await resolveMitraId(mitraId)
@@ -75,6 +77,9 @@ export async function getMitraOrdersAction(
     mitraId = auth.mitraId
 
     const adminClient = createAdminClient()
+
+    const safeLimit = Math.min(Math.max(limit, 1), 200)
+    const safeOffset = Math.max(offset, 0)
 
     let query = adminClient
       .from('orders')
@@ -90,22 +95,21 @@ export async function getMitraOrdersAction(
         service_packages:package_id (id, name, duration_hours, base_price),
         users:user_id (id, full_name, phone),
         payments (id, status, amount)
-      `)
+      `, { count: 'exact' })
       .eq('mitra_id', mitraId)
       .order('created_at', { ascending: false })
-      // ponytail: hard limit anti query-raksasa; pagination range penuh menyusul bila volume mitra besar
-      .limit(500)
+      .range(safeOffset, safeOffset + safeLimit - 1)
 
     // Apply status filter if provided
     if (statusFilter && statusFilter !== 'all') {
       query = query.eq('status', statusFilter)
     }
 
-    const { data, error } = await query
+    const { data, count, error } = await query
 
     if (error) throw error
 
-    return { success: true, data: data || [] }
+    return { success: true, data: data || [], total: count ?? 0, limit: safeLimit, offset: safeOffset }
   } catch (err) {
     console.error('Get Mitra Orders Error:', err)
     return { success: false, data: [], error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengambil daftar pesanan.' }

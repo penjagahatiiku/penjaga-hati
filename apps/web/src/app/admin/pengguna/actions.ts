@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache'
 /**
  * Get all active users
  */
-export async function getPenggunaAction() {
+export async function getPenggunaAction(limit: number = 50, offset: number = 0) {
   try {
     const supabase = await createClient()
     const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -18,16 +18,18 @@ export async function getPenggunaAction() {
     if (roleError) throw roleError
     if (adminUser?.role !== 'admin' && adminUser?.role !== 'owner') return { success: false, data: [], error: 'Unauthorized' }
 
-    const { data, error } = await adminClient
+    const safeLimit = Math.min(Math.max(limit, 1), 200)
+    const safeOffset = Math.max(offset, 0)
+
+    const { data, count, error } = await adminClient
       .from('users')
-      .select(`id, full_name, phone, email, created_at, is_active, deleted_at, orders!orders_user_id_fkey(id)`)
+      .select(`id, full_name, phone, email, created_at, is_active, deleted_at, orders!orders_user_id_fkey(id)`, { count: 'exact' })
       .eq('role', 'user')
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
-      // ponytail: hard limit anti query-raksasa; pagination server penuh = kontrak UI terpisah (pola admin/audit)
-      .limit(500)
+      .range(safeOffset, safeOffset + safeLimit - 1)
     if (error) throw error
-    return { success: true, data: (data ?? []).map((item) => ({ ...item, total_orders: Array.isArray(item.orders) ? item.orders.length : 0 })) }
+    return { success: true, data: (data ?? []).map((item) => ({ ...item, total_orders: Array.isArray(item.orders) ? item.orders.length : 0 })), total: count ?? 0, limit: safeLimit, offset: safeOffset }
   } catch (err) {
     console.error('Server Action getPengguna Error:', err)
     return { success: false, data: [], error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengambil data pengguna.' }

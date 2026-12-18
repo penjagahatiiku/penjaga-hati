@@ -217,7 +217,7 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
   }
 }
 
-export async function fetchAdminOrdersAction() {
+export async function fetchAdminOrdersAction(limit: number = 50, offset: number = 0) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -239,7 +239,10 @@ export async function fetchAdminOrdersAction() {
       return { success: false, error: "Unauthorized" };
     }
 
-    const { data, error } = await adminClient
+    const safeLimit = Math.min(Math.max(limit, 1), 200)
+    const safeOffset = Math.max(offset, 0)
+
+    const { data, count, error } = await adminClient
       .from('orders')
       .select(`
         id,
@@ -254,15 +257,13 @@ export async function fetchAdminOrdersAction() {
         mitras:mitra_id (id, user_id, users!mitras_user_id_fkey(full_name)),
         hospitals:hospital_id (name),
         payments (id, status, method, amount, proof_of_transfer_url, created_at)
-      `)
+      `, { count: 'exact' })
       .order('created_at', { ascending: false })
-      // ponytail: hard limit anti query-raksasa. Pagination server penuh
-      // (range + count) = pekerjaan kontrak UI terpisah, pola admin/audit.
-      .limit(500);
+      .range(safeOffset, safeOffset + safeLimit - 1);
 
     if (error) throw error;
 
-    return { success: true, data };
+    return { success: true, data, total: count ?? 0, limit: safeLimit, offset: safeOffset };
   } catch (err) {
     console.error("Fetch Admin Orders Error:", err);
     return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil data pesanan." };
