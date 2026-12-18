@@ -353,17 +353,16 @@ export async function ownerUpdateOrderStatus(orderId: string, status: string, ow
     if (status === 'completed') {
       const { error: rpcError } = await adminClient.rpc('complete_order_transaction', { p_order_id: orderId })
       if (rpcError) throw rpcError
-      if (oldOrder.mitra_id) {
-        const { data: m } = await adminClient.from('mitras').select('total_orders_completed').eq('id', oldOrder.mitra_id).single()
-        if (m) await adminClient.from('mitras').update({ total_orders_completed: (m.total_orders_completed || 0) + 1 }).eq('id', oldOrder.mitra_id)
-      }
+      // total_orders_completed di-increment atomik di dalam RPC complete_order_transaction.
     } else {
-      const { error } = await adminClient
+      const { data: cancelledRows, error } = await adminClient
         .from('orders')
         .update({ status })
         .eq('id', orderId)
         .eq('status', oldOrder.status)
+        .select('id')
       if (error) throw error
+      if (!cancelledRows?.length) return { success: false, error: 'Status pesanan sudah berubah, coba lagi.' }
     }
 
     // Log to activity log

@@ -165,22 +165,7 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
       }
     }
 
-    // Increment Mitra's total_orders_completed count on completion
-    if (status === 'completed' && oldOrder.mitra_id) {
-      const { data: mitraData, error: mitraFetchError } = await adminClient
-        .from('mitras')
-        .select('total_orders_completed')
-        .eq('id', oldOrder.mitra_id)
-        .single();
-
-      if (!mitraFetchError && mitraData) {
-        const currentCount = mitraData.total_orders_completed || 0;
-        await adminClient
-          .from('mitras')
-          .update({ total_orders_completed: currentCount + 1 })
-          .eq('id', oldOrder.mitra_id);
-      }
-    }
+    // total_orders_completed di-increment atomik di dalam RPC complete_order_transaction.
 
     // Catat pembatalan + refund pending (proses manual via Midtrans).
     if (status === 'cancelled') {

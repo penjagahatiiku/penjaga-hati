@@ -43,22 +43,7 @@ export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
           continue
         }
 
-        // 2. Increment Mitra's total_orders_completed count
-        if (order.mitra_id) {
-          const { data: mitraData } = await adminClient
-            .from('mitras')
-            .select('total_orders_completed')
-            .eq('id', order.mitra_id)
-            .single()
-
-          if (mitraData) {
-            const currentCount = mitraData.total_orders_completed || 0
-            await adminClient
-              .from('mitras')
-              .update({ total_orders_completed: currentCount + 1 })
-              .eq('id', order.mitra_id)
-          }
-        }
+        // total_orders_completed di-increment atomik di dalam RPC (migrasi 20261218220000).
 
         // 3. Log to order timeline
         await adminClient.from('order_timeline').insert({
