@@ -19,11 +19,8 @@ import {
   MessageSquare,
   Settings,
   History,
-  Wallet,
   Package,
-  Loader2,
-  Scale,
-  Landmark
+  Loader2
 } from "lucide-react";
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
@@ -40,8 +37,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [stats, setStats] = useState({
     pendingOrders: 0,
     pendingPayments: 0,
-    pendingMitra: 0,
-    pendingWithdrawals: 0
+    pendingMitra: 0
   });
 
   useEffect(() => {
@@ -72,13 +68,12 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       }
 
       // Fetch sidebar badge counts via API (bukan Server Action, aman dari version skew)
-      const res = await adminFetch<{ pendingOrders: number; pendingPayments: number; pendingMitra: number; pendingWithdrawals?: number }>('/api/admin/orders/stats');
+      const res = await adminFetch<{ pendingOrders: number; pendingPayments: number; pendingMitra: number }>('/api/admin/orders/stats');
       if (res.success && res.data) {
         setStats({
           pendingOrders: res.data.pendingOrders,
           pendingPayments: res.data.pendingPayments,
-          pendingMitra: res.data.pendingMitra,
-          pendingWithdrawals: res.data.pendingWithdrawals ?? 0
+          pendingMitra: res.data.pendingMitra
         });
       }
     };
@@ -137,7 +132,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       ]
     },
     {
-      title: "Feedback & Analitik",
+      title: "Ulasan & Analitik",
       items: [
         { name: "Ulasan", href: "/admin/reviews", icon: MessageSquare },
         { name: "Laporan", href: "/admin/laporan", icon: BarChart2 },
@@ -147,9 +142,6 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       title: "Sistem",
       items: [
         { name: "Pengaturan", href: "/admin/settings", icon: Settings },
-        { name: "Rekening Bank", href: "/admin/bank-accounts", icon: Landmark },
-        { name: "Penarikan Mitra", href: "/admin/penarikan", icon: Wallet, badge: stats.pendingWithdrawals, badgeColor: "bg-amber-500" },
-        { name: "Sengketa", href: "/admin/sengketa", icon: Scale },
         { name: "Log Aktivitas", href: "/admin/audit", icon: History },
       ]
     }

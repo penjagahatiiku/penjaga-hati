@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Flag, Loader2 } from "lucide-react";
-import { createDisputeAction } from "@/app/admin/sengketa/actions";
+import { createDisputeAction } from "@/utils/server/disputes";
 import { toast } from "@/utils/toast";
 
 export default function ReportProblemButton({ orderId }: { orderId: string }) {
