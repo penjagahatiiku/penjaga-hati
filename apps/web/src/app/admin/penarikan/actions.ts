@@ -1,4 +1,4 @@
-﻿'use server'
+'use server'
 
 import { requireAdmin } from '@/utils/auth/admin'
 import { createAdminClient } from '@/utils/supabase/admin'

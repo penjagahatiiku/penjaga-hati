@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { ReactNode, useState, useEffect } from "react";
 import Link from "next/link";
@@ -223,7 +223,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                           {item.name}
                         </span>
 
-                        {/* Badge â€” tanpa animate-pulse */}
+                        {/* Badge — tanpa animate-pulse */}
                         {item.badge !== undefined && item.badge > 0 && showText && (
                           <span className={`rounded-full py-0.5 px-2 text-[10px] font-black ${
                             isActive ? "bg-white text-brand-evergreen" : `${item.badgeColor} text-white`

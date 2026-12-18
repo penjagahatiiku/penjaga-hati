@@ -1,4 +1,4 @@
-﻿import { createAdminClient } from "@/utils/supabase/admin";
+import { createAdminClient } from "@/utils/supabase/admin";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/utils/auth/admin";
 import Link from "next/link";
@@ -263,7 +263,7 @@ export default async function OwnerDashboardPage() {
               <span className="text-[10px] text-slate-500 font-medium truncate">{item.sub}</span>
               {item.link && (
                 <Link href={item.link} className="text-[10px] font-bold text-brand-evergreen hover:underline flex items-center gap-0.5">
-                  Detail â†’
+                  Detail →
                 </Link>
               )}
             </div>
@@ -351,7 +351,7 @@ export default async function OwnerDashboardPage() {
               <p className="text-slate-500 text-xs mt-0.5">Transaksi masuk terbaru dari pelanggan.</p>
             </div>
             <Link href="/owner/keuangan" className="text-xs font-bold text-brand-evergreen hover:underline">
-              Semua â†’
+              Semua →
             </Link>
           </div>
 

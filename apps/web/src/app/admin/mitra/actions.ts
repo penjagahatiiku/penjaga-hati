@@ -1,4 +1,4 @@
-﻿'use server'
+'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -39,7 +39,7 @@ export async function registerMitraAction(formData: FormData) {
       user_metadata: {
         full_name: fullName
       },
-      // B1/M3: role disimpan di app_metadata â€” hanya service_role yang bisa
+      // B1/M3: role disimpan di app_metadata — hanya service_role yang bisa
       // menulisnya, jadi tidak bisa dipalsukan klien (user_metadata bisa).
       app_metadata: { role: 'mitra', is_active: true }
     })

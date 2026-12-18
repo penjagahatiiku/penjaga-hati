@@ -1,4 +1,4 @@
-﻿'use server'
+'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -272,7 +272,7 @@ export async function getWithdrawalHistoryAction(
   }
 }
 
-// Input keuangan masuk dari client â€” divalidasi ketat di trust boundary.
+// Input keuangan masuk dari client — divalidasi ketat di trust boundary.
 const withdrawalSchema = z.object({
   amount: z
     .number()
@@ -298,7 +298,7 @@ export async function requestWithdrawalAction(
   data: z.infer<typeof withdrawalSchema>
 ) {
   try {
-    // Validate input (amount, bank details) â€” trust boundary.
+    // Validate input (amount, bank details) — trust boundary.
     const parsed = withdrawalSchema.safeParse(data)
     if (!parsed.success) {
       return { success: false, error: parsed.error.issues[0]?.message ?? 'Input tidak valid.' }

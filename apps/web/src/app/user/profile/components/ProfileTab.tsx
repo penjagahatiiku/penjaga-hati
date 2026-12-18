@@ -1,4 +1,4 @@
-﻿import { Camera, Loader2, Save, CheckCircle2 } from "lucide-react";
+import { Camera, Loader2, Save, CheckCircle2 } from "lucide-react";
 import React from "react";
 import Image from "next/image";
 

@@ -275,7 +275,7 @@ export default function AdminVerifikasiPage() {
                           </div>
                           <p className="mt-1 truncate text-[13px] font-medium text-brand-navy">{nameOf(p.orders?.users) || "Tanpa Nama"}</p>
                           <p className="mt-0.5 text-[11px] text-slate-500">
-                            Rp {Number(p.amount || 0).toLocaleString("id-ID")} Ã‚Â· {new Date(p.created_at).toLocaleDateString("id-ID")}
+                            Rp {Number(p.amount || 0).toLocaleString("id-ID")} · {new Date(p.created_at).toLocaleDateString("id-ID")}
                           </p>
                           {p.duplicate_flag && <span className="mt-1 inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600"><AlertTriangle size={10} /> Bukti/nominal sama</span>}
                         </div>

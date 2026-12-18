@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { BarChart2, Download, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -51,7 +51,7 @@ export default function AdminLaporanPage() {
       ["Selesai", stats.completedOrders, ""],
       ["Dibatalkan", stats.cancelledOrders, ""],
     ];
-    const csv = "ï»¿" + rows.map((r) => r.map(esc).join(";")).join("\r\n");
+    const csv = "﻿" + rows.map((r) => r.map(esc).join(";")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;

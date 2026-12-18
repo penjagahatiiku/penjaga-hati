@@ -13,7 +13,7 @@ import midtransClient from 'midtrans-client'
  *
  * FIX 2026-09-12 (jalur pembayaran):
  * - Tolak pesanan berstatus final (cancelled/rejected/completed).
- * - Tolak jika pembayaran sudah `verified` â€” upsert sebelumnya menimpa status
+ * - Tolak jika pembayaran sudah `verified` — upsert sebelumnya menimpa status
  *   lunas menjadi `pending` (reset riwayat bayar).
  * - Nominal pakai order.total_amount (bukan harga paket saat ini) supaya
  *   cocok dengan verifikasi `gross_amount` di webhook & tidak pecah untuk

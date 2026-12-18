@@ -58,7 +58,7 @@ export async function verifyPaymentAction(paymentId: string) {
 
     // 2. Advance order status FIRST (trigger timeline menulis catatan;
     // kegagalan di sini tidak menyisakan payment verified yatim).
-    // Hanya dari pending_payment/verifying_payment â€” jangan hidupkan ulang
+    // Hanya dari pending_payment/verifying_payment — jangan hidupkan ulang
     // order cancelled/completed/berjalan.
     const { data: advancedRows, error: updateOrderError } = await adminClient
       .from('orders')
@@ -109,7 +109,7 @@ export async function verifyPaymentAction(paymentId: string) {
     });
     if (timelineError) console.error('Timeline pembayaran gagal:', timelineError.message);
 
-    // ðŸ” Send WhatsApp Notifications (Client & Mitra)
+    // 🔐 Send WhatsApp Notifications (Client & Mitra)
     try {
       const { data: orderDetails } = await adminClient
         .from('orders')

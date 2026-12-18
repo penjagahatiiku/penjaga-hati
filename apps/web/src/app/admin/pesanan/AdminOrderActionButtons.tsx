@@ -124,10 +124,10 @@ export default function AdminOrderActionButtons({
                       const user = Array.isArray(m.users) ? m.users[0] : m.users;
                       const d = m.dispatch;
                       const avail = d?.availableToday === true ? "Tersedia hari ini" : d?.availableToday === false ? "Tidak tersedia hari ini" : "Jadwal belum diatur";
-                      const load = d?.activeLoad ? ` Â· ${d.activeLoad} aktif` : "";
+                      const load = d?.activeLoad ? ` · ${d.activeLoad} aktif` : "";
                       return (
                         <option key={m.id} value={m.id}>
-                          {user?.full_name || "Tanpa Nama"} â€” {avail}{load}
+                          {user?.full_name || "Tanpa Nama"} — {avail}{load}
                         </option>
                       );
                     })}

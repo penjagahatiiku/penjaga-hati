@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { History, Loader2, AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
@@ -87,7 +87,7 @@ export default function AdminAuditPage() {
                   const summary = [log.changes, log.new_values]
                     .filter(Boolean)
                     .map((v) => (typeof v === "object" ? JSON.stringify(v) : String(v)))
-                    .join(" â†’ ");
+                    .join(" → ");
                   return (
                     <tr key={log.id} className="hover:bg-slate-50">
                       <td className="py-3 px-4 text-xs text-gray-500 whitespace-nowrap">
@@ -95,16 +95,16 @@ export default function AdminAuditPage() {
                           day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
                         })}
                       </td>
-                      <td className="py-3 px-4 text-sm text-brand-navy font-medium">{admin?.full_name || admin?.email || "â€”"}</td>
+                      <td className="py-3 px-4 text-sm text-brand-navy font-medium">{admin?.full_name || admin?.email || "—"}</td>
                       <td className="py-3 px-4">
                         <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">{log.action}</span>
                       </td>
                       <td className="py-3 px-4 text-xs text-gray-600">
-                        {log.resource_type || "â€”"}
+                        {log.resource_type || "—"}
                         {log.resource_id ? <span className="block font-mono text-[10px] text-gray-400">{String(log.resource_id).slice(0, 8)}</span> : null}
                       </td>
                       <td className="py-3 px-4 text-[11px] text-gray-500 max-w-[320px] truncate" title={summary || undefined}>
-                        {summary || "â€”"}
+                        {summary || "—"}
                       </td>
                     </tr>
                   );

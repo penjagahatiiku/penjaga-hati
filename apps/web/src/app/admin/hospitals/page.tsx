@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Plus, MapPin, Edit, Trash2, Hospital, Loader2, X, CheckCircle2 } from "lucide-react";
 import { useState, useEffect } from "react";

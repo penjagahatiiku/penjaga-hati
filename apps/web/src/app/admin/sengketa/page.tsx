@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { Scale } from "lucide-react";
@@ -50,7 +50,7 @@ export default function AdminSengketaPage() {
         <Scale className="w-6 h-6 text-emerald-600" />
         <h1 className="text-2xl font-bold">Sengketa Pesanan</h1>
       </div>
-      {loading && <p className="text-sm text-slate-500">Memuatâ€¦</p>}
+      {loading && <p className="text-sm text-slate-500">Memuat…</p>}
       {errorMsg && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {errorMsg}
@@ -63,12 +63,12 @@ export default function AdminSengketaPage() {
           <div key={d.id} className="rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex flex-wrap items-center gap-2 justify-between">
               <div className="font-semibold text-sm">
-                {d.orders?.order_no ?? d.order_id} Â· {d.reason}
+                {d.orders?.order_no ?? d.order_id} · {d.reason}
               </div>
               <span className="text-xs px-2 py-1 rounded-full bg-slate-100">{STATUS_LABEL[d.status] ?? d.status}</span>
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Dilaporkan {d.raised_by_role} Â· {new Date(d.created_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} Â· Status pesanan: {d.orders?.status ?? "-"}
+              Dilaporkan {d.raised_by_role} · {new Date(d.created_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} · Status pesanan: {d.orders?.status ?? "-"}
             </p>
             {d.description && <p className="text-sm mt-2">{d.description}</p>}
             {d.resolution && <p className="text-sm mt-2 text-slate-600"><span className="font-semibold">Penyelesaian:</span> {d.resolution}</p>}

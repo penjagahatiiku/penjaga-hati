@@ -142,7 +142,7 @@ export default function PaymentConfirmationStep({
 
         <div className="bg-indigo-50/60 rounded-xl p-4 mb-5 border border-indigo-100">
           <p className="text-xs text-slate-600 mb-2">Silakan lakukan transfer sesuai nominal tagihan ke rekening resmi Penjaga Hati:</p>
-          <div className="font-mono font-black text-xl text-indigo-950">BCA â€” 8830 1928 44</div>
+          <div className="font-mono font-black text-xl text-indigo-950">BCA — 8830 1928 44</div>
           <p className="text-xs text-indigo-600 font-bold mt-1">a.n. PT Penjaga Hati Indonesia</p>
         </div>
 

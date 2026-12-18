@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { Star, Loader2, CheckCircle2 } from "lucide-react";

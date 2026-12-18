@@ -308,9 +308,9 @@ export default function MitraDetailPage() {
                     <span className="text-sm font-semibold text-brand-navy capitalize">{doc.document_type}</span>
                     <span className="text-[11px] text-gray-500">
                       {doc.verification_status || 'pending'}
-                      {doc.expires_at ? ` Ã‚Â· Berlaku s.d. ${new Date(doc.expires_at).toLocaleDateString('id-ID')}` : ''}
-                      {doc.expires_at && new Date(doc.expires_at).getTime() < docNowMs ? ' Ã‚Â· Sudah kedaluwarsa' : doc.expires_at && new Date(doc.expires_at).getTime() - docNowMs < 90 * 86400000 ? ' Ã‚Â· Kedaluwarsa < 90 hari' : ''}
-                      {doc.rejection_reason ? ` Ã‚Â· ${doc.rejection_reason}` : ''}
+                      {doc.expires_at ? ` · Berlaku s.d. ${new Date(doc.expires_at).toLocaleDateString('id-ID')}` : ''}
+                      {doc.expires_at && new Date(doc.expires_at).getTime() < docNowMs ? ' · Sudah kedaluwarsa' : doc.expires_at && new Date(doc.expires_at).getTime() - docNowMs < 90 * 86400000 ? ' · Kedaluwarsa < 90 hari' : ''}
+                      {doc.rejection_reason ? ` · ${doc.rejection_reason}` : ''}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

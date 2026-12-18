@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Search, Star, Loader2, CheckCircle, Users, Plus, X } from "lucide-react";
 import { useState, useEffect } from "react";

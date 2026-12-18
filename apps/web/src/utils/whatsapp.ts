@@ -1,4 +1,4 @@
-﻿import { WHATSAPP_CONTACTS } from "@/config/whatsapp";
+import { WHATSAPP_CONTACTS } from "@/config/whatsapp";
 
 /**
  * Sends a WhatsApp notification using Fonnte API.
@@ -34,7 +34,7 @@ export async function sendWhatsAppNotification(
       // dan jangan pura-pura sukses.
       if (process.env.NODE_ENV === "development") {
         console.log(`\n==================================================`);
-        console.log(`ðŸ“± [WA NOTIFICATION MOCK (FONNTE_TOKEN NOT SET)]`);
+        console.log(`📱 [WA NOTIFICATION MOCK (FONNTE_TOKEN NOT SET)]`);
         console.log(`To: ${targets}`);
         console.log(`Message:\n${message}`);
         console.log(`==================================================\n`);

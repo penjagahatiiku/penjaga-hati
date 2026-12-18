@@ -25,7 +25,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderNumber);
 
-  // 2. Fetch Data Order â€” menggunakan admin client untuk bypass RLS (terutama service_packages dan mitras)
+  // 2. Fetch Data Order — menggunakan admin client untuk bypass RLS (terutama service_packages dan mitras)
   const { data: order, error } = await adminSupabase
     .from('orders')
     .select(`
@@ -75,7 +75,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   // Status antara setelah pembayaran diverifikasi (mitra sudah ditugaskan & bergerak)
   const postVerifiedStatuses = ['waiting_mitra', 'accepted', 'in_transit', 'arrived', 'in_progress', 'service_done', 'completed'];
 
-  // Jika status pending_payment tapi bukti sudah ada â†’ anggap sudah bayar (menunggu verifikasi)
+  // Jika status pending_payment tapi bukti sudah ada → anggap sudah bayar (menunggu verifikasi)
   const isPaid = postVerifiedStatuses.includes(order.status) || (order.status === 'pending_payment' && hasProof);
   const isVerified = postVerifiedStatuses.includes(order.status); // sudah diverifikasi admin
   const isCompleted = order.status === 'completed';
@@ -275,7 +275,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                         </div>
                       </div>
                       <span className="text-[#6B7B8D] text-[13px]">
-                        Rating {mitras.average_rating || '5.0'} â­
+                        Rating {mitras.average_rating || '5.0'} ⭐
                       </span>
                     </div>
                   </div>

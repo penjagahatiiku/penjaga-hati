@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Search, CalendarCheck, MapPin, Star, UserCircle, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";

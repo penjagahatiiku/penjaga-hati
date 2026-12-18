@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Plus, Edit, Trash2, Package, Loader2, X, CheckCircle2, Clock, Award } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -8,9 +8,9 @@ import { toast } from "@/utils/toast";
 const formatDuration = (hours: number) => `${hours || 0} Jam`;
 
 const TIER_CONFIG: Record<string, { label: string; badge: string; color: string; bg: string; border: string; icon: string }> = {
-  bronze: { label: "Bronze", badge: "BRONZE", color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", icon: "ðŸ¥‰" },
-  silver: { label: "Silver", badge: "SILVER", color: "text-gray-600", bg: "bg-gray-100", border: "border-gray-300", icon: "ðŸ¥ˆ" },
-  gold: { label: "Gold", badge: "GOLD", color: "text-yellow-600", bg: "bg-yellow-50", border: "border-yellow-300", icon: "ðŸ¥‡" },
+  bronze: { label: "Bronze", badge: "BRONZE", color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", icon: "🥉" },
+  silver: { label: "Silver", badge: "SILVER", color: "text-gray-600", bg: "bg-gray-100", border: "border-gray-300", icon: "🥈" },
+  gold: { label: "Gold", badge: "GOLD", color: "text-yellow-600", bg: "bg-yellow-50", border: "border-yellow-300", icon: "🥇" },
 };
 
 type PackageRow = { id?: string; price_per_hour?: number | null; name?: string | null; tier?: string | null; base_price?: number | null; price_per_unit?: number | null; duration_hours?: number | null; description?: string | null; [key: string]: unknown };
@@ -305,9 +305,9 @@ export default function AdminPackagesPage() {
                   required name="tier" value={formData.tier} onChange={handleChange}
                   className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm"
                 >
-                  <option value="bronze">ðŸ¥‰ Bronze (12-24 Jam)</option>
-                  <option value="silver">ðŸ¥ˆ Silver (1-7 Hari)</option>
-                  <option value="gold">ðŸ¥‡ Gold (1-4 Minggu)</option>
+                  <option value="bronze">🥉 Bronze (12-24 Jam)</option>
+                  <option value="silver">🥈 Silver (1-7 Hari)</option>
+                  <option value="gold">🥇 Gold (1-4 Minggu)</option>
                 </select>
               </div>
 

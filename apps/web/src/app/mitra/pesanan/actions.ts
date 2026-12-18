@@ -1,4 +1,4 @@
-﻿'use server'
+'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -316,7 +316,7 @@ export async function updateOrderStatusAction(
       }
     }
 
-    // ðŸ“¸ Simpan foto bukti + catatan ke order_photos (jika ada)
+    // 📸 Simpan foto bukti + catatan ke order_photos (jika ada)
     if (proof?.photoUrl || proof?.notes) {
       // Map status transisi ke step foto (accepted/arrived/started/completed)
       const stepMap: Record<string, string> = {
@@ -356,7 +356,7 @@ export async function updateOrderStatusAction(
       }
     }
 
-    // ðŸ” Send WhatsApp Notifications for Status Transitions (Mitra -> Client)
+    // 🔐 Send WhatsApp Notifications for Status Transitions (Mitra -> Client)
     try {
       const { data: orderDetails } = await adminClient
         .from('orders')
@@ -388,19 +388,19 @@ export async function updateOrderStatusAction(
 
           switch (newStatus) {
             case 'accepted':
-              clientMessage = `ðŸ¤ *PESANAN DITERIMA MITRA* ðŸ¤\n\nHalo *${clientProfile.full_name}*,\nKabar baik! Pesanan pendampingan Anda *#${orderDetails.order_number}* telah diterima oleh mitra *${mitraName}*.\n\nMitra kami akan segera mempersiapkan diri untuk mendampingi pasien pada jadwal yang ditentukan.`;
+              clientMessage = `🤝 *PESANAN DITERIMA MITRA* 🤝\n\nHalo *${clientProfile.full_name}*,\nKabar baik! Pesanan pendampingan Anda *#${orderDetails.order_number}* telah diterima oleh mitra *${mitraName}*.\n\nMitra kami akan segera mempersiapkan diri untuk mendampingi pasien pada jadwal yang ditentukan.`;
               break;
             case 'in_transit':
-              clientMessage = `ðŸš— *MITRA DALAM PERJALANAN* ðŸš—\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping Anda, *${mitraName}*, saat ini sedang dalam perjalanan menuju *${hospitalName}* untuk bertugas.`;
+              clientMessage = `🚗 *MITRA DALAM PERJALANAN* 🚗\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping Anda, *${mitraName}*, saat ini sedang dalam perjalanan menuju *${hospitalName}* untuk bertugas.`;
               break;
             case 'arrived':
-              clientMessage = `ðŸ“ *MITRA TIBA DI LOKASI* ðŸ“\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping Anda, *${mitraName}*, telah tiba di *${hospitalName}* dan siap mendampingi pasien *${orderDetails.patient_name}*.`;
+              clientMessage = `📍 *MITRA TIBA DI LOKASI* 📍\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping Anda, *${mitraName}*, telah tiba di *${hospitalName}* dan siap mendampingi pasien *${orderDetails.patient_name}*.`;
               break;
             case 'in_progress':
-              clientMessage = `ðŸ’¼ *PENDAMPINGAN DIMULAI* ðŸ’¼\n\nHalo *${clientProfile.full_name}*,\nPendampingan pasien *${orderDetails.patient_name}* di *${hospitalName}* oleh mitra *${mitraName}* telah resmi dimulai.`;
+              clientMessage = `💼 *PENDAMPINGAN DIMULAI* 💼\n\nHalo *${clientProfile.full_name}*,\nPendampingan pasien *${orderDetails.patient_name}* di *${hospitalName}* oleh mitra *${mitraName}* telah resmi dimulai.`;
               break;
             case 'service_done':
-              clientMessage = `ðŸŽ‰ *PENDAMPINGAN SELESAI* ðŸŽ‰\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping *${mitraName}* telah menyatakan bahwa tugas pendampingan untuk *${orderDetails.patient_name}* telah selesai dilaksanakan.\n\nMohon buka dasbor aplikasi Penjaga Hati Anda dan berikan Konfirmasi Selesai serta review Anda. Terima kasih!`;
+              clientMessage = `🎉 *PENDAMPINGAN SELESAI* 🎉\n\nHalo *${clientProfile.full_name}*,\nMitra pendamping *${mitraName}* telah menyatakan bahwa tugas pendampingan untuk *${orderDetails.patient_name}* telah selesai dilaksanakan.\n\nMohon buka dasbor aplikasi Penjaga Hati Anda dan berikan Konfirmasi Selesai serta review Anda. Terima kasih!`;
               break;
           }
 

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Search, User, Calendar, ShieldCheck, Loader2, Ban, RotateCcw } from "lucide-react";
 import { useState, useEffect } from "react";

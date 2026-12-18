@@ -94,7 +94,7 @@ export default function MitraPendapatanPage() {
       });
 
       if (res.success) {
-        toast.success("ðŸŽ‰ Permintaan tarik dana berhasil dikirim! Admin akan memproses dalam 1Ã—24 jam.");
+        toast.success("🎉 Permintaan tarik dana berhasil dikirim! Admin akan memproses dalam 1×24 jam.");
         setShowWithdrawModal(false);
         setWithdrawAmount("");
         fetchData();
@@ -231,7 +231,7 @@ export default function MitraPendapatanPage() {
         {[
           { id: "pendapatan", label: "Riwayat Pendapatan" },
           { id: "penarikan", label: "Riwayat Penarikan" },
-          { id: "alur", label: "ðŸ’¡ Cara Kerja" },
+          { id: "alur", label: "💡 Cara Kerja" },
         ].map(tab => (
           <button
             key={tab.id}
@@ -279,7 +279,7 @@ export default function MitraPendapatanPage() {
                             Layanan: {(Array.isArray(order.service_packages) ? order.service_packages[0]?.name : order.service_packages?.name) || "-"}
                           </span>
                           <span className="text-xs text-gray-400 font-medium">
-                            Pasien: {order.patient_name} â€¢{" "}
+                            Pasien: {order.patient_name} •{" "}
                             {new Date(order.created_at ?? "").toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
                           </span>
                         </div>
@@ -305,7 +305,7 @@ export default function MitraPendapatanPage() {
                     <div key={l.id} className="py-2.5 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-[13px] font-semibold text-brand-navy truncate">{l.note || l.entry_type}</p>
-                        <p className="text-[11px] text-gray-400">{new Date(l.created_at ?? "").toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} Â· Saldo {formatRp(Number(l.balance_after))}</p>
+                        <p className="text-[11px] text-gray-400">{new Date(l.created_at ?? "").toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · Saldo {formatRp(Number(l.balance_after))}</p>
                       </div>
                       <span className={`font-black text-sm shrink-0 ${Number(l.amount) < 0 ? "text-orange-600" : "text-brand-evergreen"}`}>
                         {Number(l.amount) < 0 ? "- " : "+ "}{formatRp(Math.abs(Number(l.amount)))}
@@ -348,7 +348,7 @@ export default function MitraPendapatanPage() {
                         <div className="flex flex-col gap-0.5">
                           <span className="font-bold text-brand-navy text-[14px]">Penarikan ke {w.bank_name}</span>
                           <span className="text-xs text-gray-400 font-medium">
-                            {w.bank_account_number} â€¢{" "}
+                            {w.bank_account_number} •{" "}
                             {new Date(w.created_at || w.requested_at || "").toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
                           </span>
                         </div>
@@ -369,7 +369,7 @@ export default function MitraPendapatanPage() {
 
         {activeTab === "alur" && (
           <MotionDiv key="alur" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-6">
-            {/* Payment Flow â€” User */}
+            {/* Payment Flow — User */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col gap-5">
               <h3 className="font-black text-brand-navy text-lg flex items-center gap-2">
                 <CreditCard className="text-brand-alpine" /> Alur Pembayaran User (via Midtrans)
@@ -395,7 +395,7 @@ export default function MitraPendapatanPage() {
               </div>
             </div>
 
-            {/* Withdrawal Flow â€” Mitra */}
+            {/* Withdrawal Flow — Mitra */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col gap-5">
               <h3 className="font-black text-brand-navy text-lg flex items-center gap-2">
                 <Wallet className="text-brand-evergreen" /> Alur Tarik Dana Mitra
@@ -406,7 +406,7 @@ export default function MitraPendapatanPage() {
                   { step: "2", label: "Klik tombol Tarik Dana", desc: "Masukkan jumlah yang ingin ditarik. Minimum penarikan Rp 50.000." },
                   { step: "3", label: "Permintaan dikirim ke Admin", desc: "Admin menerima notifikasi dan akan memverifikasi permintaan penarikan Anda." },
                   { step: "4", label: "Admin mentransfer dana", desc: "Admin mentransfer ke rekening bank yang terdaftar di profil Anda (BCA/Mandiri/BRI/BNI)." },
-                  { step: "5", label: "Dana masuk ke rekening", desc: "Proses 1Ã—24 jam di hari kerja. Anda akan mendapat konfirmasi setelah berhasil." },
+                  { step: "5", label: "Dana masuk ke rekening", desc: "Proses 1×24 jam di hari kerja. Anda akan mendapat konfirmasi setelah berhasil." },
                 ].map((item, i) => (
                   <div key={i} className="flex gap-4 items-start">
                     <div className="w-8 h-8 rounded-full bg-brand-evergreen text-white flex items-center justify-center shrink-0 font-black text-sm shadow-md">
@@ -473,7 +473,7 @@ export default function MitraPendapatanPage() {
                       <Building2 size={20} />
                     </div>
                     <div className="flex flex-col">
-                      <span className="font-black text-brand-navy">{mitra.bank_name} â€” {mitra.bank_account_number}</span>
+                      <span className="font-black text-brand-navy">{mitra.bank_name} — {mitra.bank_account_number}</span>
                       <span className="text-xs text-gray-500 font-medium uppercase tracking-wide">{mitra.bank_account_name}</span>
                     </div>
                     <CheckCircle2 size={20} className="text-brand-evergreen ml-auto shrink-0" />
@@ -511,7 +511,7 @@ export default function MitraPendapatanPage() {
                       </button>
                     ))}
                   </div>
-                  <p className="text-[11px] text-gray-400 font-medium">Minimum penarikan Rp 50.000 â€¢ Proses 1Ã—24 jam kerja</p>
+                  <p className="text-[11px] text-gray-400 font-medium">Minimum penarikan Rp 50.000 • Proses 1×24 jam kerja</p>
                 </div>
 
                 <button

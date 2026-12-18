@@ -30,7 +30,7 @@ export default function MitraNotifikasiPage() {
         <h1 className="text-2xl font-black text-brand-navy tracking-tight">Notifikasi</h1>
       </div>
       <p className="text-sm text-slate-500">Perubahan status pesanan dan pengingat tugas untuk Anda.</p>
-      {loading && <p className="text-sm text-slate-500">Memuatâ€¦</p>}
+      {loading && <p className="text-sm text-slate-500">Memuat…</p>}
       {errorMsg && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {errorMsg}

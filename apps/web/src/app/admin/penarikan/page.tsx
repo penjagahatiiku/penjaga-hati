@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { Wallet, Loader2, AlertCircle, CheckCircle2, XCircle } from "lucide-react";
@@ -67,7 +67,7 @@ export default function AdminPenarikanPage() {
       </td>
       <td className="py-3 px-4 font-bold text-brand-navy">Rp {Number(r.amount).toLocaleString("id-ID")}</td>
       <td className="py-3 px-4 text-sm text-gray-600">
-        {r.bank_name} Â· <span className="font-mono">{r.bank_account_number}</span>
+        {r.bank_name} · <span className="font-mono">{r.bank_account_number}</span>
         <span className="block text-[11px] text-gray-500">a.n. {r.bank_account_name}</span>
       </td>
       <td className="py-3 px-4 text-xs text-gray-500 whitespace-nowrap">
@@ -93,7 +93,7 @@ export default function AdminPenarikanPage() {
             </button>
           </div>
         ) : (
-          <span className="text-[11px] text-gray-400">{r.rejection_reason || "â€”"}</span>
+          <span className="text-[11px] text-gray-400">{r.rejection_reason || "—"}</span>
         )}
       </td>
     </tr>

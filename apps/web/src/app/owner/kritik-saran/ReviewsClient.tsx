@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { Star, MessageSquare, Search, Filter, Quote, Sparkles } from "lucide-react";
@@ -141,7 +141,7 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
                     : "bg-slate-50 text-slate-500 border-slate-200 hover:border-slate-300"
                 }`}
               >
-                {rating === "all" ? "Semua" : `${rating} â˜…`}
+                {rating === "all" ? "Semua" : `${rating} ★`}
               </button>
             ))}
           </div>

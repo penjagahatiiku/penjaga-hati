@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Search, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -41,12 +41,12 @@ function CountdownCell({ status, actualCompletionTime }: { status: string; actua
   if (status === 'service_done') {
     return (
       <span className="font-mono text-red-500 font-bold text-xs bg-red-50 border border-red-100 rounded-md px-2.5 py-1">
-        â³ {timeLeft}
+        ⏳ {timeLeft}
       </span>
     );
   }
 
-  return <span className="text-gray-400 text-xs">â€”</span>;
+  return <span className="text-gray-400 text-xs">—</span>;
 }
 
 type RecentOrder = { id: string; patient_name?: string | null; status: string; actual_completion_time?: string | null; users?: { full_name?: string | null } | { full_name?: string | null }[] | null };
@@ -237,7 +237,7 @@ export default function AdminDashboardPage() {
         <div className="flex items-center justify-between py-3 px-4 border-b border-slate-200">
           <h2 className="font-serif font-bold text-brand-navy text-lg">Pesanan Terbaru</h2>
           <Link href="/admin/pesanan" className="font-medium text-blue-600 hover:text-blue-800 text-sm transition-colors">
-            Lihat Semua â†’
+            Lihat Semua →
           </Link>
         </div>
 

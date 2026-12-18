@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -43,19 +43,19 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex font-sans antialiased">
 
-      {/* ============ LEFT PANEL â€” HERO BRANDING ============ */}
+      {/* ============ LEFT PANEL — HERO BRANDING ============ */}
       <div
         className="hidden lg:flex flex-col justify-between w-5/12 max-w-[580px] h-screen overflow-hidden relative shrink-0 p-12 text-white bg-cover bg-center bg-fixed"
         style={{ backgroundImage: 'linear-gradient(rgba(10, 31, 24, 0.82), rgba(10, 31, 24, 0.92)), url("/dashboard.png")' }}
       >
-        {/* Gradient mesh blobs â€” sama persis dengan hero section */}
+        {/* Gradient mesh blobs — sama persis dengan hero section */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-emerald-700/30 rounded-full blur-3xl opacity-50" />
           <div className="absolute top-1/3 right-1/4 w-48 h-48 bg-teal-600/20 rounded-full blur-3xl opacity-40" />
           <div className="absolute bottom-1/4 left-1/3 w-56 h-56 bg-emerald-500/20 rounded-full blur-3xl opacity-30" />
         </div>
 
-        {/* Animated badge â€” persis seperti di hero */}
+        {/* Animated badge — persis seperti di hero */}
         <div className="relative z-10 flex items-center w-fit rounded-full py-2 px-4 gap-2 bg-emerald-500/15 border border-emerald-500/30 animate-pulse">
           <div className="w-2 h-2 rounded-full bg-emerald-400" />
           <span className="tracking-[0.08em] font-semibold text-emerald-400 text-[12px] uppercase">
@@ -75,7 +75,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          {/* Feature items â€” styled seperti elemen glassmorphic hero */}
+          {/* Feature items — styled seperti elemen glassmorphic hero */}
           <div className="flex flex-col gap-3">
             {[
               { icon: ShieldCheck, label: "Aman & Terverifikasi", desc: "Semua mitra telah diverifikasi ketat", color: "text-emerald-400", bg: "bg-emerald-500/15", border: "border-emerald-500/30" },
@@ -97,12 +97,12 @@ export default function LoginPage() {
             ))}
           </div>
 
-          {/* Stats â€” seperti hero section stats */}
+          {/* Stats — seperti hero section stats */}
           <div className="flex items-center gap-8 pt-2">
             {[
               { value: "2400+", label: "Pasien Terlayani" },
               { value: "350+", label: "Tenaga Profesional" },
-              { value: "4.9â˜…", label: "Rating" },
+              { value: "4.9★", label: "Rating" },
             ].map((stat, i) => (
               <div key={i} className="flex flex-col items-center">
                 <span className="font-bold text-emerald-400 text-2xl">{stat.value}</span>
@@ -119,12 +119,12 @@ export default function LoginPage() {
           </div>
           <div className="flex flex-col">
             <span className="font-bold text-white text-base">Penjaga Hati</span>
-            <span className="text-white/40 text-[10px]">Â© {new Date().getFullYear()} Seluruh hak dilindungi.</span>
+            <span className="text-white/40 text-[10px]">© {new Date().getFullYear()} Seluruh hak dilindungi.</span>
           </div>
         </Link>
       </div>
 
-      {/* ============ RIGHT PANEL â€” FORM ============ */}
+      {/* ============ RIGHT PANEL — FORM ============ */}
       <div className="flex flex-col items-center justify-center flex-1 py-12 px-6 sm:px-12 lg:px-16 relative overflow-y-auto">
         {/* Frosted glass overlay sesuai tema */}
         <div className="absolute inset-0 bg-[#0a1f18]/80 backdrop-blur-2xl pointer-events-none lg:bg-white/90 lg:backdrop-blur-xl" />
@@ -142,13 +142,13 @@ export default function LoginPage() {
           href="/"
           className="absolute top-8 right-6 flex items-center gap-2 text-white/60 lg:text-gray-500 hover:text-emerald-400 transition-colors text-sm font-semibold z-10 bg-white/10 lg:bg-white/80 backdrop-blur-sm px-4 py-2 rounded-full border border-white/20 lg:border-gray-200 shadow-sm"
         >
-          â† <span className="hidden sm:inline">Kembali</span>
+          ← <span className="hidden sm:inline">Kembali</span>
         </Link>
 
         <div className="flex flex-col w-full max-w-sm gap-8 relative z-10">
           {/* Header */}
           <div className="flex flex-col gap-3">
-            {/* Emerald badge â€” konsisten dg dashboard */}
+            {/* Emerald badge — konsisten dg dashboard */}
             <div className="flex items-center w-fit rounded-full py-1.5 px-4 gap-2 bg-emerald-500/15 border border-emerald-500/30">
               <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               <span className="tracking-[0.08em] font-semibold text-emerald-400 text-[11px] uppercase">
@@ -156,7 +156,7 @@ export default function LoginPage() {
               </span>
             </div>
             <h2 className="tracking-tight font-bold text-white lg:text-brand-navy text-[28px]">
-              Selamat Datang ðŸ‘‹
+              Selamat Datang 👋
             </h2>
             <p className="text-white/60 lg:text-[#6B7B8D] text-[14px]">
               Masuk untuk melanjutkan layanan Anda
@@ -207,7 +207,7 @@ export default function LoginPage() {
                   name="password"
                   required
                   autoComplete="current-password"
-                  placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                  placeholder="••••••••"
                   className="bg-transparent w-full outline-none text-white lg:text-brand-navy text-[15px] placeholder:text-white/30 lg:placeholder:text-gray-400 font-medium"
                 />
               </div>

@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Shield, Info, Lock, EyeOff, Eye, Loader2, Save } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";

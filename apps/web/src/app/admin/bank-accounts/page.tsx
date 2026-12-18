@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { Landmark, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
@@ -117,10 +117,10 @@ export default function BankAccountsPage() {
           {items.map((b) => (
             <div key={b.id} className="bg-white rounded border border-slate-200 shadow-sm p-4 flex items-start justify-between gap-3">
               <div>
-                <p className="font-bold text-brand-navy text-sm">{b.bank_name} â€” {b.account_number}</p>
-                <p className="text-xs text-gray-500">{b.account_name} Â· a.n. {b.account_holder_name}</p>
+                <p className="font-bold text-brand-navy text-sm">{b.bank_name} — {b.account_number}</p>
+                <p className="text-xs text-gray-500">{b.account_name} · a.n. {b.account_holder_name}</p>
                 <p className="text-[11px] mt-1 text-slate-500">
-                  {b.is_default ? "Default Â· " : ""}{b.usage_type} Â· {b.is_active ? "Aktif" : "Nonaktif"}
+                  {b.is_default ? "Default · " : ""}{b.usage_type} · {b.is_active ? "Aktif" : "Nonaktif"}
                 </p>
               </div>
               <div className="flex gap-1 shrink-0">

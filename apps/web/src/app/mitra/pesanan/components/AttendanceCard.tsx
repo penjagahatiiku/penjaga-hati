@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -241,7 +241,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
                   rel="noopener noreferrer"
                   className="self-start text-[11px] font-bold text-emerald-700 underline hover:text-emerald-800"
                 >
-                  Lihat di Google Maps â†’
+                  Lihat di Google Maps →
                 </a>
               </div>
             )}

@@ -1,4 +1,4 @@
-﻿import { Star, Clock, CheckCircle2, Wallet, UserCircle, MapPin, FileText, MessageSquare, Quote } from "lucide-react";
+import { Star, Clock, CheckCircle2, Wallet, UserCircle, MapPin, FileText, MessageSquare, Quote } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -203,7 +203,7 @@ export default async function MitraDashboardPage() {
                          </div>
                          <div className="flex items-center gap-2 text-[#6B7B8D] text-[13px]">
                             <Clock size={14} className="text-gray-400" />
-                            <span>{new Date(order.created_at).toLocaleDateString('id-ID')} â€¢ {pkg?.name} ({pkg?.duration_hours} Jam)</span>
+                            <span>{new Date(order.created_at).toLocaleDateString('id-ID')} • {pkg?.name} ({pkg?.duration_hours} Jam)</span>
                          </div>
                       </div>
                     </div>
@@ -259,7 +259,7 @@ export default async function MitraDashboardPage() {
                       </div>
                       <div className="flex items-center gap-2 text-[#6B7B8D] text-[13px] mt-1">
                          <MapPin size={14} className="text-gray-400" />
-                         <span>{hospital?.name || 'Lokasi tidak tersedia'} â€¢ {pkg?.name}</span>
+                         <span>{hospital?.name || 'Lokasi tidak tersedia'} • {pkg?.name}</span>
                       </div>
                     </div>
 

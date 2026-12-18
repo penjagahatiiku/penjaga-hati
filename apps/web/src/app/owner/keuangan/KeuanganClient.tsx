@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { 
@@ -130,7 +130,7 @@ export default function KeuanganClient({
           ["ID", "Pelanggan", "Metode", "Nominal", "Status", "Tanggal"],
           ...filteredPayments.map((p) => [p.id, p.users?.[0]?.full_name ?? "-", p.method ?? "-", Number(p.amount ?? 0), p.status ?? "-", p.created_at ?? "-"]),
         ];
-    const csv = "Ã¯Â»Â¿" + rows.map((r: unknown[]) => r.map(esc).join(";")).join("\r\n");
+    const csv = "﻿" + rows.map((r: unknown[]) => r.map(esc).join(";")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;

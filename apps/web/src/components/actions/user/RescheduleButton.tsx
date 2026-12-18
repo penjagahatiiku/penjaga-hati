@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { CalendarClock, Loader2 } from "lucide-react";
@@ -34,7 +34,7 @@ export default function RescheduleButton({ orderId, currentStart }: { orderId: s
         className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-brand-navy shadow-sm hover:bg-slate-50"
       >
         <CalendarClock size={16} /> Jadwal Ulang
-        {currentStart ? <span className="font-medium text-slate-400">Â· {new Date(currentStart).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span> : null}
+        {currentStart ? <span className="font-medium text-slate-400">· {new Date(currentStart).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span> : null}
       </button>
     );
   }

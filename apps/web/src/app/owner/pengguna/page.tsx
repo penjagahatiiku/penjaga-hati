@@ -1,4 +1,4 @@
-﻿import { createAdminClient } from "@/utils/supabase/admin";
+import { createAdminClient } from "@/utils/supabase/admin";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/utils/auth/admin";
 import UserActionButtons from "./UserActionButtons";

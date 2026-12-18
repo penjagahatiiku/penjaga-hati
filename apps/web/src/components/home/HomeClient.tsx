@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect } from "react";
 import Footer from "@/components/layout/Footer";
@@ -273,7 +273,7 @@ export default function Home() {
               Pilih Tier Pendampingan Terbaik
             </h2>
             <p className="text-gray-600 text-base sm:text-[17px] leading-relaxed max-w-2xl">
-              Tiga level paket dengan fitur lengkap â€” dari kunjungan singkat hingga perawatan intensif berminggu-minggu.
+              Tiga level paket dengan fitur lengkap — dari kunjungan singkat hingga perawatan intensif berminggu-minggu.
             </p>
           </div>
 
@@ -298,7 +298,7 @@ export default function Home() {
                   {featured && (
                     <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap">
                       <div className="rounded-full py-1.5 px-4 bg-amber-400 shadow-lg">
-                        <div className="font-bold text-emerald-900 text-[11px] tracking-wider">â­ PALING DIMINATI</div>
+                        <div className="font-bold text-emerald-900 text-[11px] tracking-wider">⭐ PALING DIMINATI</div>
                       </div>
                     </div>
                   )}
@@ -358,7 +358,7 @@ export default function Home() {
           </div>
 
           <Link href="/booking" className="inline-flex items-center gap-2 text-emerald-600 font-semibold hover:gap-3 transition-all">
-            Lihat semua paket â†’
+            Lihat semua paket →
           </Link>
         </section>
 
@@ -380,13 +380,13 @@ export default function Home() {
                 </button>
               </div>
               <div className="hidden md:block absolute top-8 left-8 bg-white/12 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white font-medium whitespace-nowrap animate-float">
-                ðŸ‘©â€âš•ï¸ Perawat Profesional
+                👩‍⚕️ Perawat Profesional
               </div>
               <div className="hidden md:block absolute top-1/2 right-8 bg-white/12 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white font-medium whitespace-nowrap animate-float">
-                ðŸ’š Pendampingan Penuh Hati
+                💚 Pendampingan Penuh Hati
               </div>
               <div className="hidden md:block absolute bottom-8 left-1/4 bg-white/12 backdrop-blur-md border border-white/20 rounded-2xl px-4 py-2.5 text-xs text-white font-medium whitespace-nowrap animate-float">
-                â­ Rating 4.9 / 5
+                ⭐ Rating 4.9 / 5
               </div>
             </div>
           </div>

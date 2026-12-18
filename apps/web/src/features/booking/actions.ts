@@ -1,4 +1,4 @@
-﻿'use server'
+'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -182,13 +182,13 @@ export async function submitBookingAction(
       const clientName = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Klien Penjaga Hati';
       const clientPhone = user.user_metadata?.phone || user.phone || '-';
 
-      const csMessage = `ðŸ”” *PESANAN BARU MASUK* ðŸ””\n\nHalo Admin Penjaga Hati,\nAda pesanan pendampingan baru:\n\n*No. Pesanan:* ${orderNumber}\n*Pasien:* ${validatedData.patientName} (${validatedData.patientAge} th)\n*RS:* ${hospitalName}\n*Klien:* ${clientName} (${clientPhone})\n*Total:* Rp ${totalAmount.toLocaleString('id-ID')}\n\nSilakan periksa dashboard Admin.`;
+      const csMessage = `🔔 *PESANAN BARU MASUK* 🔔\n\nHalo Admin Penjaga Hati,\nAda pesanan pendampingan baru:\n\n*No. Pesanan:* ${orderNumber}\n*Pasien:* ${validatedData.patientName} (${validatedData.patientAge} th)\n*RS:* ${hospitalName}\n*Klien:* ${clientName} (${clientPhone})\n*Total:* Rp ${totalAmount.toLocaleString('id-ID')}\n\nSilakan periksa dashboard Admin.`;
       
       const { sendWhatsAppNotification, WHATSAPP_CONTACTS } = await import('@/utils/whatsapp');
       await sendWhatsAppNotification(WHATSAPP_CONTACTS.CS_NUMBERS, csMessage);
 
       if (mitraProfile?.phone) {
-        const mitraMessage = `ðŸ‘‹ *TAWARAN TUGAS PENDAMPINGAN* ðŸ‘‹\n\nHalo *${mitraProfile.full_name}*,\nAnda menerima pesanan pendampingan baru:\n\n*No. Pesanan:* ${orderNumber}\n*Pasien:* ${validatedData.patientName} (${validatedData.patientAge} th)\n*RS:* ${hospitalName}\n*Waktu:* ${validatedData.startDate} jam ${validatedData.startTime}\n\nSilakan buka Portal Mitra Penjaga Hati untuk merespon tugas ini.`;
+        const mitraMessage = `👋 *TAWARAN TUGAS PENDAMPINGAN* 👋\n\nHalo *${mitraProfile.full_name}*,\nAnda menerima pesanan pendampingan baru:\n\n*No. Pesanan:* ${orderNumber}\n*Pasien:* ${validatedData.patientName} (${validatedData.patientAge} th)\n*RS:* ${hospitalName}\n*Waktu:* ${validatedData.startDate} jam ${validatedData.startTime}\n\nSilakan buka Portal Mitra Penjaga Hati untuk merespon tugas ini.`;
         await sendWhatsAppNotification(mitraProfile.phone, mitraMessage);
       }
     } catch (notifyErr) {
