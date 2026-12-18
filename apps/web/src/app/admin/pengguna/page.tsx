@@ -230,11 +230,11 @@ export default function AdminPenggunaPage() {
                       {processingId === user.id ? (
                         <Loader2 size={16} className="animate-spin text-brand-evergreen inline" />
                       ) : user.is_active === false ? (
-                        <button onClick={() => handleReactivate(user.id)} className="inline-flex items-center gap-1 rounded border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-medium text-green-700 hover:bg-green-100 transition-colors">
+                        <button disabled={processingId !== null} onClick={() => handleReactivate(user.id)} className="inline-flex items-center gap-1 rounded border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-medium text-green-700 hover:bg-green-100 transition-colors disabled:opacity-50">
                           <RotateCcw size={12} /> Aktifkan
                         </button>
                       ) : (
-                        <button onClick={() => handleSuspend(user.id, user.full_name || user.email || "")} className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 transition-colors">
+                        <button disabled={processingId !== null} onClick={() => handleSuspend(user.id, user.full_name || user.email || "")} className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 transition-colors disabled:opacity-50">
                           <Ban size={12} /> Suspend
                         </button>
                       )}

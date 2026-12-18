@@ -24,6 +24,7 @@ export default function AdminSengketaPage() {
   const [items, setItems] = useState<Dispute[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,11 +38,17 @@ export default function AdminSengketaPage() {
   useEffect(() => { load(); }, [load]);
 
   const handle = async (id: string, outcome: "resolved" | "rejected") => {
+    if (processingId) return;
     const note = window.prompt(outcome === "resolved" ? "Catatan penyelesaian:" : "Alasan menolak laporan:");
     if (!note || note.trim().length < 5) { if (note !== null) toast.error("Catatan terlalu pendek", "Minimal 5 karakter"); return; }
-    const res = await resolveDisputeAction(id, outcome, note);
-    if (res.success) { toast.success("Sengketa diperbarui"); load(); }
-    else toast.error("Gagal", res.error || "Terjadi kesalahan");
+    setProcessingId(id);
+    try {
+      const res = await resolveDisputeAction(id, outcome, note);
+      if (res.success) { toast.success("Sengketa diperbarui"); load(); }
+      else toast.error("Gagal", res.error || "Terjadi kesalahan");
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   return (
@@ -74,8 +81,8 @@ export default function AdminSengketaPage() {
             {d.resolution && <p className="text-sm mt-2 text-slate-600"><span className="font-semibold">Penyelesaian:</span> {d.resolution}</p>}
             {d.status === "open" && (
               <div className="flex gap-2 mt-3">
-                <button onClick={() => handle(d.id, "resolved")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Selesaikan</button>
-                <button onClick={() => handle(d.id, "rejected")} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold">Tolak Laporan</button>
+                <button disabled={processingId !== null} onClick={() => handle(d.id, "resolved")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold disabled:opacity-50">Selesaikan</button>
+                <button disabled={processingId !== null} onClick={() => handle(d.id, "rejected")} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold disabled:opacity-50">Tolak Laporan</button>
               </div>
             )}
           </div>

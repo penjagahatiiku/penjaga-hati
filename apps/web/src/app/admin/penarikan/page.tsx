@@ -49,14 +49,15 @@ export default function AdminPenarikanPage() {
   };
 
   const badge = (s: string) => {
-    const map: Record<string, string> = {
-      pending: "bg-amber-100 text-amber-800 border-amber-200",
-      completed: "bg-emerald-100 text-emerald-800 border-emerald-200",
-      approved: "bg-blue-100 text-blue-800 border-blue-200",
-      rejected: "bg-red-100 text-red-800 border-red-200",
-      failed: "bg-red-100 text-red-800 border-red-200",
+    const map: Record<string, { cls: string; label: string }> = {
+      pending: { cls: "bg-amber-100 text-amber-800 border-amber-200", label: "Menunggu" },
+      completed: { cls: "bg-emerald-100 text-emerald-800 border-emerald-200", label: "Selesai" },
+      approved: { cls: "bg-blue-100 text-blue-800 border-blue-200", label: "Disetujui" },
+      rejected: { cls: "bg-red-100 text-red-800 border-red-200", label: "Ditolak" },
+      failed: { cls: "bg-red-100 text-red-800 border-red-200", label: "Gagal" },
     };
-    return <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${map[s] ?? "bg-gray-100 text-gray-700 border-gray-200"}`}>{s}</span>;
+    const b = map[s];
+    return <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${b?.cls ?? "bg-gray-100 text-gray-700 border-gray-200"}`}>{b?.label ?? s}</span>;
   };
 
   const renderRow = (r: WithdrawalRow) => (

@@ -3,6 +3,7 @@
 import { BarChart2, Download, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { getLaporanStatsAction } from "./actions";
+import { toast } from "@/utils/toast";
 import dynamic from "next/dynamic";
 
 const LaporanChart = dynamic(() => import("./LaporanChart"), { ssr: false });
@@ -27,12 +28,20 @@ export default function AdminLaporanPage() {
   useEffect(() => {
     const fetchReport = async () => {
       setLoading(true);
-      const res = await getLaporanStatsAction(period);
-      if (res.success && res.data) {
-        setStats(res.data.stats);
-        setChartData(res.data.chartData);
+      try {
+        const res = await getLaporanStatsAction(period);
+        if (res.success && res.data) {
+          setStats(res.data.stats);
+          setChartData(res.data.chartData);
+        } else {
+          toast.error("Gagal memuat laporan", res.error || "Coba lagi");
+        }
+      } catch (err) {
+        console.error("Fetch laporan error:", err);
+        toast.error("Gagal memuat laporan", "Koneksi bermasalah. Coba lagi.");
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
 
     fetchReport();
@@ -51,7 +60,7 @@ export default function AdminLaporanPage() {
       ["Selesai", stats.completedOrders, ""],
       ["Dibatalkan", stats.cancelledOrders, ""],
     ];
-    const csv = "﻿" + rows.map((r) => r.map(esc).join(";")).join("\r\n");
+    const csv = "\uFEFF" + rows.map((r) => r.map(esc).join(";")).join("\r\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;

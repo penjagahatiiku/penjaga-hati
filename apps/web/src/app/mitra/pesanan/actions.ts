@@ -93,6 +93,8 @@ export async function getMitraOrdersAction(
       `)
       .eq('mitra_id', mitraId)
       .order('created_at', { ascending: false })
+      // ponytail: hard limit anti query-raksasa; pagination range penuh menyusul bila volume mitra besar
+      .limit(500)
 
     // Apply status filter if provided
     if (statusFilter && statusFilter !== 'all') {

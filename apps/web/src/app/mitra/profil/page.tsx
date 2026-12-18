@@ -538,7 +538,7 @@ export default function MitraProfilPage() {
                   {activeModal === 'jadwal' ? 'Jadwal Ketersediaan' : activeModal === 'dokumen' ? 'Dokumen Verifikasi' : activeModal === 'profil' ? 'Edit Profil Pribadi' :
                     activeModal === 'rekening' ? 'Edit Rekening' : 'Ubah Password'}
                 </h3>
-                <button onClick={() => !isSubmitting && setActiveModal(null)} className="p-2 bg-white rounded-full text-gray-400 hover:text-red-500 shadow-sm transition-colors border border-gray-200">
+                <button onClick={() => !isSubmitting && setActiveModal(null)} aria-label="Tutup modal" className="p-2 bg-white rounded-full text-gray-400 hover:text-red-500 shadow-sm transition-colors border border-gray-200">
                   <X size={20} />
                 </button>
               </div>

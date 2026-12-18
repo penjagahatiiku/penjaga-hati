@@ -31,6 +31,7 @@ export default function MitraPendapatanPage() {
   const [showWithdrawModal, setShowWithdrawModal] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const fetchData = async () => {
     setLoading(true);
@@ -130,7 +131,10 @@ export default function MitraPendapatanPage() {
   };
 
   const exportCsv = async () => {
-    const stamp = new Date().toISOString().slice(0, 10);
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
     if (!mitra?.id) { toast.error("Data mitra belum termuat"); return; }
     const res = await getMitraExportDataAction(mitra.id);
     if (!res.success || !res.data) { toast.error("Gagal menyiapkan ekspor", res.error || "Coba lagi"); return; }
@@ -147,7 +151,10 @@ export default function MitraPendapatanPage() {
         const payment = o.payments ? (Array.isArray(o.payments) ? o.payments[0] : o.payments) : null;
         return [o.id, ((Array.isArray(o.service_packages) ? o.service_packages[0]?.name : o.service_packages?.name) ?? "-"), o.patient_name ?? "-", Number(o.mitra_earnings ?? payment?.amount ?? 0), payment?.status ?? "-", o.created_at ?? "-"];
       }));
-    toast.success("CSV pendapatan diunduh");
+      toast.success("CSV pendapatan diunduh");
+    } finally {
+      setExporting(false);
+    }
   };
 
   if (loading) {
@@ -167,7 +174,7 @@ export default function MitraPendapatanPage() {
           <h1 className="font-bold text-[#1A2332] text-[22px]">Saldo & Pendapatan</h1>
           <p className="text-[#6B7B8D] text-[13px]">Kelola saldo aktif dan riwayat penarikan dana Anda.</p>
         </div>
-        <button onClick={fetchData} className="p-2 rounded-xl border border-gray-200 text-gray-400 hover:text-brand-evergreen hover:border-brand-evergreen transition-all bg-white shadow-sm">
+        <button onClick={fetchData} aria-label="Muat ulang data" className="p-2 rounded-xl border border-gray-200 text-gray-400 hover:text-brand-evergreen hover:border-brand-evergreen transition-all bg-white shadow-sm">
           <RefreshCw size={18} />
         </button>
       </div>
@@ -247,7 +254,7 @@ export default function MitraPendapatanPage() {
         ))}
         </div>
         {activeTab !== "alur" && (
-          <button type="button" onClick={exportCsv} className="flex items-center gap-2 px-4 py-2 mb-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-brand-navy hover:bg-slate-50">
+          <button type="button" disabled={exporting} onClick={exportCsv} className="flex items-center gap-2 px-4 py-2 mb-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-brand-navy hover:bg-slate-50 disabled:opacity-50">
             <Download size={16} /> Ekspor CSV
           </button>
         )}
@@ -460,7 +467,7 @@ export default function MitraPendapatanPage() {
                     <p className="text-white/50 text-xs">Saldo tersedia: {formatRp(summary.available_balance)}</p>
                   </div>
                 </div>
-                <button onClick={() => !isWithdrawing && setShowWithdrawModal(false)} className="p-2 rounded-full bg-white/10 text-white/70 hover:bg-white/20 transition-colors">
+                <button onClick={() => !isWithdrawing && setShowWithdrawModal(false)} aria-label="Tutup modal tarik dana" className="p-2 rounded-full bg-white/10 text-white/70 hover:bg-white/20 transition-colors">
                   <X size={18} />
                 </button>
               </div>

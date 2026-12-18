@@ -141,7 +141,7 @@ export default function SecurityTab({
                 placeholder="Masukkan password lama Anda"
                 className="w-full rounded-xl py-3 px-4 bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none transition-all text-sm pr-10"
               />
-              <button type="button" onClick={() => setShowCurrentPassword(!showCurrentPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none">
+              <button type="button" aria-label={showCurrentPassword ? "Sembunyikan password saat ini" : "Tampilkan password saat ini"} aria-pressed={showCurrentPassword} onClick={() => setShowCurrentPassword(!showCurrentPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none">
                 {showCurrentPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
@@ -159,7 +159,7 @@ export default function SecurityTab({
               placeholder="Minimal 6 karakter"
               className="w-full rounded-xl py-3 px-4 bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none transition-all text-sm pr-10"
             />
-            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none">
+            <button type="button" aria-label={showPassword ? "Sembunyikan password baru" : "Tampilkan password baru"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none">
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>
@@ -175,7 +175,7 @@ export default function SecurityTab({
               placeholder="Ulangi password baru"
               className="w-full rounded-xl py-3 px-4 bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none transition-all text-sm pr-10"
             />
-            <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none">
+            <button type="button" aria-label={showConfirmPassword ? "Sembunyikan konfirmasi password" : "Tampilkan konfirmasi password"} aria-pressed={showConfirmPassword} onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none">
               {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
           </div>

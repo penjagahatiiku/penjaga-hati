@@ -285,7 +285,7 @@ export default function AdminPackagesPage() {
               <h2 className="font-serif font-bold text-brand-navy text-lg">
                 {editingId ? "Edit Paket" : "Tambah Paket"}
               </h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600 rounded p-1 hover:bg-slate-200 cursor-pointer">
+              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="text-gray-400 hover:text-gray-600 rounded p-1 hover:bg-slate-200 cursor-pointer">
                 <X size={18} />
               </button>
             </div>

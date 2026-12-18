@@ -243,7 +243,7 @@ export default function AdminMitraPage() {
           <div className="bg-white rounded shadow-xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200 border border-slate-200">
             <div className="flex items-center justify-between p-5 border-b border-slate-200 bg-slate-50">
               <h2 className="font-serif font-bold text-brand-navy text-lg">Daftar Mitra Internal</h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600 rounded p-1 hover:bg-slate-200 cursor-pointer">
+              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="text-gray-400 hover:text-gray-600 rounded p-1 hover:bg-slate-200 cursor-pointer">
                 <X size={18} />
               </button>
             </div>

@@ -153,11 +153,11 @@ export default function AdminHospitalsPage() {
                   <div className="w-10 h-10 rounded flex items-center justify-center bg-slate-50 text-brand-navy border border-slate-200">
                     <Hospital size={20} />
                   </div>
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => handleOpenEdit(rs)} className="p-1.5 text-gray-400 hover:text-brand-navy transition-colors cursor-pointer rounded hover:bg-slate-50 border border-transparent hover:border-slate-200">
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                    <button onClick={() => handleOpenEdit(rs)} aria-label={`Edit ${rs.name}`} className="p-1.5 text-gray-400 hover:text-brand-navy transition-colors cursor-pointer rounded hover:bg-slate-50 border border-transparent hover:border-slate-200">
                       <Edit size={16} />
                     </button>
-                    <button onClick={() => handleDelete(rs.id)} className="p-1.5 text-gray-400 hover:text-red-600 transition-colors cursor-pointer rounded hover:bg-red-50 border border-transparent hover:border-red-200">
+                    <button onClick={() => handleDelete(rs.id)} aria-label={`Hapus ${rs.name}`} className="p-1.5 text-gray-400 hover:text-red-600 transition-colors cursor-pointer rounded hover:bg-red-50 border border-transparent hover:border-red-200">
                       <Trash2 size={16} />
                     </button>
                   </div>
@@ -188,7 +188,7 @@ export default function AdminHospitalsPage() {
           <div className="bg-white rounded shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-slate-200">
             <div className="flex items-center justify-between p-5 border-b border-slate-200 bg-slate-50">
               <h2 className="font-serif font-bold text-brand-navy text-lg">{editingId ? 'Edit Rumah Sakit' : 'Tambah Rumah Sakit'}</h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600 rounded p-1 cursor-pointer hover:bg-slate-200">
+              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="text-gray-400 hover:text-gray-600 rounded p-1 cursor-pointer hover:bg-slate-200">
                 <X size={18} />
               </button>
             </div>

@@ -270,7 +270,10 @@ export async function fetchAdminOrdersAction() {
         hospitals:hospital_id (name),
         payments (id, status, method, amount, proof_of_transfer_url, created_at)
       `)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      // ponytail: hard limit anti query-raksasa. Pagination server penuh
+      // (range + count) = pekerjaan kontrak UI terpisah, pola admin/audit.
+      .limit(500);
 
     if (error) throw error;
 

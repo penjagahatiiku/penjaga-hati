@@ -24,6 +24,8 @@ export async function getPenggunaAction() {
       .eq('role', 'user')
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
+      // ponytail: hard limit anti query-raksasa; pagination server penuh = kontrak UI terpisah (pola admin/audit)
+      .limit(500)
     if (error) throw error
     return { success: true, data: (data ?? []).map((item) => ({ ...item, total_orders: Array.isArray(item.orders) ? item.orders.length : 0 })) }
   } catch (err) {
