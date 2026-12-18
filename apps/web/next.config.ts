@@ -10,6 +10,15 @@ const nextConfig: NextConfig = {
         { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
       ],
     }, {
+      // Halaman statis publik (landing, auth): TTL pendek eksplisit.
+      // Tanpa ini, OpenNext/Cloudflare memakai s-maxage=31536000 (1 tahun)
+      // untuk HTML prerender — tab lama menahan Server Action ID basi
+      // pasca-deploy dan jatuh ke error boundary. Aset statis tetap immutable.
+      source: "/:path((?!api/|_next/static|_next/image).*)",
+      headers: [
+        { key: "Cache-Control", value: "public, max-age=0, s-maxage=60, stale-while-revalidate=300" },
+      ],
+    }, {
       source: "/:path*",
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },

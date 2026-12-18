@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import * as Sentry from "@sentry/nextjs";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
 import Link from "next/link";
 
@@ -11,9 +12,16 @@ interface ErrorProps {
 
 export default function Error({ error, reset }: ErrorProps) {
   useEffect(() => {
-    // Log the error to an error reporting service
+    // Sebelumnya hanya console.error: error user (termasuk skew Server Action
+    // saat tab lama pasca-deploy) tak pernah sampai ke Sentry. Lapor selalu.
+    Sentry.captureException(error, { tags: { boundary: "app-error" } });
     console.error("Global app error caught:", error);
   }, [error]);
+
+  // Skew build: klien lama mengirim Server Action ID ke build baru.
+  // reset() tidak cukup — halaman harus dimuat ulang penuh dari server.
+  const isStaleAction =
+    /Server Action/i.test(error.message) || Boolean(error.digest);
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden font-sans bg-[#F7FAFA]">
@@ -36,16 +44,18 @@ export default function Error({ error, reset }: ErrorProps) {
         </h1>
         
         <p className="text-gray-500 text-sm leading-relaxed mb-8">
-          Maaf, terjadi gangguan sementara di server kami. Silakan klik tombol di bawah untuk memuat ulang rute atau kembali ke Beranda.
+          {isStaleAction
+            ? "Halaman ini memakai versi lama setelah pembaruan situs. Muat ulang halaman untuk memakai versi terbaru, lalu coba lagi."
+            : "Maaf, terjadi gangguan sementara di server kami. Silakan klik tombol di bawah untuk memuat ulang rute atau kembali ke Beranda."}
         </p>
 
         <div className="flex flex-col sm:flex-row gap-3 w-full">
           <button
-            onClick={() => reset()}
+            onClick={() => (isStaleAction ? window.location.reload() : reset())}
             className="flex-1 flex items-center justify-center gap-2 rounded-2xl py-3.5 px-6 bg-[#1B6B4A] text-white font-bold text-sm hover:bg-emerald-700 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-emerald-100"
           >
             <RefreshCw size={16} />
-            <span>Coba Lagi</span>
+            <span>{isStaleAction ? "Muat Ulang Halaman" : "Coba Lagi"}</span>
           </button>
           
           <Link
