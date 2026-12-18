@@ -451,71 +451,73 @@ export async function getAdminDashboardDataAction() {
       return { success: false, error: "Unauthorized" };
     }
 
-    // 1. Fetch Total Revenue (Payments that are verified)
-    const { data: payments, error: err1 } = await adminClient
-      .from('payments')
-      .select('amount, status')
-      .eq('status', 'verified');
+    // Statistik via satu RPC agregasi (dulu: 4 query sekuensial + semua baris
+    // payments verified ditarik untuk dijumlah di JS). Recent orders paralel.
+    // ponytail: fallback query lama dipertahankan satu rilis bila RPC belum
+    // terapan di environment tertentu; hapus setelah semua env punya RPC.
+    const [statsRes, recentRes] = await Promise.all([
+      adminClient.rpc('get_admin_dashboard_stats'),
+      adminClient
+        .from('orders')
+        .select(`
+          id,
+          status,
+          patient_name,
+          created_at,
+          actual_completion_time,
+          users:user_id (full_name, email)
+        `)
+        .order('created_at', { ascending: false })
+        .limit(5),
+    ]);
 
-    if (err1) throw err1;
-      
-    const totalRevenue = payments?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
+    if (recentRes.error) throw recentRes.error;
 
-    // 2. Fetch New Orders (status = pending_payment or waiting_mitra)
-    const { count: newOrders, error: err2 } = await adminClient
-      .from('orders')
-      .select('*', { count: 'exact', head: true })
-      .in('status', ['pending_payment', 'waiting_mitra']);
+    let stats: {
+      totalRevenue: number; newOrders: number; activeMitras: number; pendingVerification: number;
+    };
 
-    if (err2) throw err2;
+    const rpcStats = statsRes.data as {
+      totalRevenue?: number; newOrders?: number; activeMitras?: number; pendingVerification?: number;
+    } | null;
 
-    // 3. Fetch Active Mitras (users with role = mitra)
-    const { count: activeMitras, error: err3 } = await adminClient
-      .from('users')
-      .select('*', { count: 'exact', head: true })
-      .eq('role', 'mitra');
-
-    if (err3) throw err3;
-
-    // 4. Fetch Pending Verification payments
-    const { count: pendingVerification, error: err4 } = await adminClient
-      .from('payments')
-      .select('*', { count: 'exact', head: true })
-      .eq('status', 'pending');
-
-    if (err4) throw err4;
-
-    // 5. Fetch Recent Orders
-    const { data: recentOrdersData, error: err5 } = await adminClient
-      .from('orders')
-      .select(`
-        id,
-        status,
-        patient_name,
-        created_at,
-        actual_completion_time,
-        users:user_id (full_name, email)
-      `)
-      .order('created_at', { ascending: false })
-      .limit(5);
-
-    if (err5) throw err5;
+    if (!statsRes.error && rpcStats) {
+      stats = {
+        totalRevenue: Number(rpcStats.totalRevenue ?? 0),
+        newOrders: Number(rpcStats.newOrders ?? 0),
+        activeMitras: Number(rpcStats.activeMitras ?? 0),
+        pendingVerification: Number(rpcStats.pendingVerification ?? 0),
+      };
+    } else {
+      // Fallback: hitung paralel (bukan sekuensial seperti dulu).
+      const [payRes, ordRes, mitraRes, pendRes] = await Promise.all([
+        adminClient.from('payments').select('amount').eq('status', 'verified'),
+        adminClient.from('orders').select('id', { count: 'exact', head: true }).in('status', ['pending_payment', 'waiting_mitra']),
+        adminClient.from('users').select('id', { count: 'exact', head: true }).eq('role', 'mitra'),
+        adminClient.from('payments').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      ]);
+      if (payRes.error) throw payRes.error;
+      if (ordRes.error) throw ordRes.error;
+      if (mitraRes.error) throw mitraRes.error;
+      if (pendRes.error) throw pendRes.error;
+      stats = {
+        totalRevenue: payRes.data?.reduce((sum, p) => sum + Number(p.amount), 0) || 0,
+        newOrders: ordRes.count || 0,
+        activeMitras: mitraRes.count || 0,
+        pendingVerification: pendRes.count || 0,
+      };
+    }
 
     return {
       success: true,
       data: {
-        stats: {
-          totalRevenue,
-          newOrders: newOrders || 0,
-          activeMitras: activeMitras || 0,
-          pendingVerification: pendingVerification || 0
-        },
-        recentOrders: recentOrdersData || []
+        stats,
+        recentOrders: recentRes.data || []
       }
     };
   } catch (err) {
     console.error("Get Admin Dashboard Data Error:", err);
-    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil data dashboard." };
+    return { success: false, error: "Gagal mengambil data dashboard." };
   }
 }
 

@@ -4,7 +4,6 @@ import { ReactNode, useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { verifyAndGetUserRole } from "@/app/auth/actions";
 import { toast } from "@/utils/toast";
-import { useLoading } from "@/components/ui/GlobalLoadingOverlay";
 
 interface RoleGuardProps {
   children: ReactNode;
@@ -17,7 +16,6 @@ export default function RoleGuard({ children, allowedRoles, fallbackUrl }: RoleG
   const [authError, setAuthError] = useState<string | null>(null);
   const router = useRouter();
   const pathname = usePathname();
-  const { startLoading, stopLoading } = useLoading();
 
   // Stabilkan dependency: gabungkan roles jadi string agar useEffect tidak
   // dipicu ulang oleh array literal baru setiap render (penyebab loop verifikasi).
@@ -25,7 +23,6 @@ export default function RoleGuard({ children, allowedRoles, fallbackUrl }: RoleG
 
   useEffect(() => {
     let isMounted = true;
-    startLoading("Memverifikasi akses...");
 
     const validateRole = async () => {
       try {
@@ -74,10 +71,6 @@ export default function RoleGuard({ children, allowedRoles, fallbackUrl }: RoleG
           toast.error("Error Sistem", "Terjadi kesalahan saat memvalidasi otorisasi.");
           router.push("/auth/login");
         }
-      } finally {
-        // Selalu hentikan overlay setelah verifikasi selesai (sukses/gagal),
-        // agar tidak menggantung di layar.
-        stopLoading();
       }
     };
 
@@ -85,15 +78,14 @@ export default function RoleGuard({ children, allowedRoles, fallbackUrl }: RoleG
 
     return () => {
       isMounted = false;
-      stopLoading();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rolesKey, pathname]);
 
-  return (
-    <>
-      {isAuthorized ? children : null}
-      {!isAuthorized && authError && null}
-    </>
-  );
+  // Non-blocking: proxy server sudah memverifikasi role per request.
+  // Guard ini tetap memverifikasi di latar dan redirect bila salah peran,
+  // tetapi tidak lagi menahan konten sampai verify selesai.
+  void isAuthorized;
+  void authError;
+  return <>{children}</>;
 }
