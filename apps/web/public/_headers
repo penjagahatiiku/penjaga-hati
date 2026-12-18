@@ -1,2 +1,7 @@
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
+
+# HTML/RSC: TTL pendek agar tab lama tidak menahan Server Action ID basi
+# pasca-deploy (akar layar "Terjadi Gangguan Sistem" di login). Aset tetap immutable di atas.
+/*
+  Cache-Control: public, max-age=0, s-maxage=60, stale-while-revalidate=300
