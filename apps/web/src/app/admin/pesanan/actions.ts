@@ -50,6 +50,14 @@ export async function assignMitraAction(orderId: string, mitraId: string) {
     if (!mitra) return { success: false, error: "Mitra tidak ditemukan." };
     if (!mitra.is_verified || !mitra.is_available) return { success: false, error: "Mitra belum aktif/terverifikasi." };
 
+    // Alur uang: jangan menugaskan mitra sebelum pembayaran diverifikasi.
+    const { count: verifiedPayments } = await adminClient
+      .from('payments')
+      .select('id', { count: 'exact', head: true })
+      .eq('order_id', orderId)
+      .eq('status', 'verified');
+    if (!verifiedPayments) return { success: false, error: "Pembayaran belum diverifikasi, mitra belum dapat ditugaskan." };
+
     // Update order: assign mitra and set status to 'waiting_mitra'
     const { data: updatedRows, error } = await adminClient
       .from('orders')

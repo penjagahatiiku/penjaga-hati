@@ -274,6 +274,15 @@ export async function ownerAssignMitra(orderId: string, mitraId: string, ownerId
       .maybeSingle()
     if (!mitraCheck) return { success: false, error: 'Mitra tidak ditemukan.' }
 
+    // Alur uang: jangan menugaskan mitra sebelum pembayaran diverifikasi
+    // (sama seperti guard RPC complete_order_transaction).
+    const { count: verifiedPayments } = await adminClient
+      .from('payments')
+      .select('id', { count: 'exact', head: true })
+      .eq('order_id', orderId)
+      .eq('status', 'verified')
+    if (!verifiedPayments) return { success: false, error: 'Pembayaran belum diverifikasi, mitra belum dapat ditugaskan.' }
+
     // Update order: assign mitra dan set status ke 'waiting_mitra' (CAS status lama).
     const { data: assignedRows, error } = await adminClient
       .from('orders')

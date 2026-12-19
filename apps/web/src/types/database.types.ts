@@ -704,6 +704,7 @@ export type Database = {
         Row: {
           actual_completion_time: string | null
           attendance_count: number | null
+          commission_rate: number | null
           created_at: string | null
           current_step: string | null
           expected_completion_time: string | null
@@ -728,6 +729,7 @@ export type Database = {
         Insert: {
           actual_completion_time?: string | null
           attendance_count?: number | null
+          commission_rate?: number | null
           created_at?: string | null
           current_step?: string | null
           expected_completion_time?: string | null
@@ -752,6 +754,7 @@ export type Database = {
         Update: {
           actual_completion_time?: string | null
           attendance_count?: number | null
+          commission_rate?: number | null
           created_at?: string | null
           current_step?: string | null
           expected_completion_time?: string | null
