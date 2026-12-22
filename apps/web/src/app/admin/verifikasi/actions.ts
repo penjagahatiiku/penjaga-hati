@@ -207,17 +207,23 @@ export async function rejectPaymentAction(
       return { success: false, error: 'Pembayaran sudah diproses sebelumnya.' };
     }
 
-    // 1. Update payment: status = 'rejected'
-    const { error: updatePaymentError } = await adminClient
+    // 1. Update payment: status = 'rejected' (CAS: jangan menimpa payment yang
+    // sudah diverifikasi/ditolak admin lain di antara baca dan tulis).
+    const { data: rejectedRows, error: updatePaymentError } = await adminClient
       .from('payments')
       .update({
         status: 'rejected',
         verified_by_admin_id: user.id,
         verified_at: new Date().toISOString(),
       })
-      .eq('id', payment.id);
+      .eq('id', payment.id)
+      .in('status', ['pending', 'submitted'])
+      .select('id');
 
     if (updatePaymentError) throw updatePaymentError;
+    if (!rejectedRows?.length) {
+      return { success: false, error: 'Pembayaran sudah diproses sebelumnya.' };
+    }
 
     // 2. Reset order status back to pending_payment (allow retry),
     // hanya bila order belum maju dari tahap pembayaran.

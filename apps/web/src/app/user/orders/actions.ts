@@ -366,6 +366,10 @@ export async function requestRefundAction(orderId: string, reason: string) {
     // Get refund amount (should be full for post-completion refunds, but limited by policy)
     const paymentData = order.payments
     const payment = paymentData ? (Array.isArray(paymentData) ? paymentData[0] : paymentData) : null
+    // Hanya pembayaran yang benar-benar masuk yang boleh di-refund.
+    if (payment?.status !== 'verified') {
+      return { success: false, error: 'Pembayaran pesanan ini belum terverifikasi, refund tidak dapat diajukan.' }
+    }
     const refundAmount = Number(payment?.amount) || 0
 
     // Create refund request record
