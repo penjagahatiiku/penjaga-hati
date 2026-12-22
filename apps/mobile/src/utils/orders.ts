@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { completeOrderViaServer } from './mobileApi';
 
 /**
  * Helper query pesanan untuk aplikasi mobile.
@@ -86,7 +87,8 @@ export async function fetchOrderPhotos(orderId: string) {
 
 /**
  * Konfirmasi penyelesaian pesanan (service_done -> completed).
- * Mengikuti confirmOrderCompletionAction web: update status + timeline.
+ * Lewat server web: RPC `complete_order_transaction` mengkredit saldo
+ * mitra, counter, dan ledger secara atomik. Jangan update status langsung.
  */
 export async function confirmCompletion(orderId: string, userId: string) {
   const { data: order, error: orderError } = await supabase
@@ -105,24 +107,8 @@ export async function confirmCompletion(orderId: string, userId: string) {
     return { success: false, error: 'Pesanan belum dapat dikonfirmasi selesai.' };
   }
 
-  const { error: updateError } = await supabase
-    .from('orders')
-    .update({ status: 'completed' })
-    .eq('id', orderId);
-  if (updateError) {
-    return { success: false, error: updateError.message };
-  }
-
-  // Catat timeline (best-effort)
-  await supabase.from('order_timeline').insert({
-    order_id: orderId,
-    event_type: 'completed',
-    status_before: 'service_done',
-    status_after: 'completed',
-    triggered_by: 'user',
-    created_by: userId,
-  });
-
+  const res = await completeOrderViaServer(orderId);
+  if (!res.success) return { success: false, error: res.error };
   return { success: true };
 }
 

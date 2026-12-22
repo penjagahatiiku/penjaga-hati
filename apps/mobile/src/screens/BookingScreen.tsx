@@ -20,6 +20,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { colors } from '../theme/colors';
 import Button from '../components/Button';
 import { supabase } from '../utils/supabase';
+import { createOrderViaServer } from '../utils/mobileApi';
 
 interface BookingScreenProps {
   userId: string;
@@ -318,12 +319,7 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
     return data.publicUrl;
   };
 
-  const buildStartDatetime = (): string | null => {
-    if (!startDate || !startTime) return null;
-    const d = new Date(startDate);
-    d.setHours(startTime.getHours(), startTime.getMinutes(), 0, 0);
-    return d.toISOString();
-  };
+  const pad2 = (n: number) => String(n).padStart(2, '0');
 
   const handleFinalSubmit = async () => {
     if (!proofUploaded) {
@@ -338,52 +334,31 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
     setIsSubmitting(true);
     try {
       const proofUrl = await uploadProof();
-      const totalAmount = selectedPackage.price;
-      if (totalAmount <= 0) throw new Error('Harga paket tidak valid. Silakan pilih paket lain.');
 
-      const orderNumber = `PGH-${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`;
-      const patientCondition = [diagnosis.trim(), roomNumber.trim() ? `Ruangan: ${roomNumber.trim()}` : '']
-        .filter(Boolean)
-        .join(' | ');
-      const orderNotes =
-        [
-          selectedPackage.durationHours ? `Durasi: ${selectedPackage.durationHours} jam` : '',
-          conditionNotes.trim() ? `Catatan: ${conditionNotes.trim()}` : '',
-        ]
-          .filter(Boolean)
-          .join(' | ') || null;
-      const startDatetime = buildStartDatetime();
+      // Order dibuat di server web: harga, snapshot komisi, dan guard mitra
+      // dihitung di sana agar sama persis dengan web. Mobile tidak lagi
+      // menghitung uang (dulu: mitra_earnings = total * 0.85 hardcoded).
+      const toDateString = (d: Date) =>
+        `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      const toTimeString = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 
-      const { data: newOrder, error: orderError } = await supabase
-        .from('orders')
-        .insert({
-          order_number: orderNumber,
-          user_id: userId,
-          mitra_id: selectedMitraId,
-          hospital_id: selectedHospitalId,
-          package_id: selectedPackage.id,
-          patient_name: patientName,
-          patient_age: parseInt(patientAge, 10) || 0,
-          patient_condition: patientCondition,
-          status: 'pending_payment',
-          total_amount: totalAmount,
-          mitra_earnings: totalAmount * 0.85,
-          start_datetime: startDatetime,
-          order_notes: orderNotes,
-        })
-        .select()
-        .single();
-
-      if (orderError) throw new Error(orderError.message);
-
-      const { error: paymentError } = await supabase.from('payments').insert({
-        order_id: newOrder.id,
-        amount: totalAmount,
-        proof_of_transfer_url: proofUrl,
-        status: 'pending',
+      const res = await createOrderViaServer({
+        mitraId: selectedMitraId,
+        hospitalId: selectedHospitalId,
+        packageId: selectedPackage.id,
+        patientName: patientName.trim(),
+        patientAge: parseInt(patientAge, 10) || 0,
+        roomNumber: roomNumber.trim() || undefined,
+        diagnosis: diagnosis.trim(),
+        specialNotes: conditionNotes.trim() || undefined,
+        durationHours: selectedPackage.durationHours,
+        startDate: startDate ? toDateString(startDate) : undefined,
+        startTime: startTime ? toTimeString(startTime) : undefined,
+        paymentProofUrl: proofUrl,
       });
-      if (paymentError) console.warn('Gagal menyimpan pembayaran:', paymentError.message);
+      if (!res.success) throw new Error(res.error);
 
+      const orderNumber = (res.data as { orderNumber?: string })?.orderNumber || 'pesanan Anda';
       setIsSubmitting(false);
       Alert.alert('Pesanan Sukses!', `Pesanan ${orderNumber} terkirim. Admin akan memverifikasi bukti transfer Anda.`, [
         { text: 'Lacak Sekarang', onPress: onSubmit },
