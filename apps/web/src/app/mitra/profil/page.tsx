@@ -14,6 +14,7 @@ import {
   updateMitraPhoneAction,
   updateMitraAvatarAction,
   updateMitraAvailabilityAction,
+  updateMitraLocationAction,
   getCurrentMitraFullProfileAction
 } from "./actions";
 
@@ -25,7 +26,7 @@ import AvailabilityForm from "../jadwal/AvailabilityForm";
 import DocumentForm from "./components/DocumentForm";
 import { getMitraDocumentsAction } from "@/features/mitra_documents/actions";
 
-type MitraProfile = { id: string; user_id?: string; is_available?: boolean | null; is_verified?: boolean | null; bank_name?: string | null; bank_account_number?: string | null; bank_account_name?: string | null; specializations?: string[] | null; password_changed_at?: string | null; email?: string | null; user?: { full_name?: string | null; phone?: string | null; avatar_url?: string | null; created_at?: string | null } | null };
+type MitraProfile = { id: string; user_id?: string; is_available?: boolean | null; is_verified?: boolean | null; bank_name?: string | null; bank_account_number?: string | null; bank_account_name?: string | null; specializations?: string[] | null; password_changed_at?: string | null; email?: string | null; latitude?: number | null; longitude?: number | null; location_updated_at?: string | null; user?: { full_name?: string | null; phone?: string | null; avatar_url?: string | null; created_at?: string | null } | null };
 type MitraDocumentRow = { id: string; document_type?: string | null; file_url?: string | null; verification_status?: string | null; rejection_reason?: string | null };
 
 export default function MitraProfilPage() {
@@ -37,6 +38,7 @@ export default function MitraProfilPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [togglingStatus, setTogglingStatus] = useState(false);
+  const [locationStatus, setLocationStatus] = useState<string | null>(null);
   const [documents, setDocuments] = useState<MitraDocumentRow[]>([]);
 
   // Form states
@@ -208,6 +210,37 @@ export default function MitraProfilPage() {
   );
 
   // Aktif/Nonaktif: mitra aktif akan muncul di pilihan customer
+  // GPS foreground mitra (auto-dispatch #15): ambil titik sekali, simpan ke server.
+  // Izin ditolak bukan kegagalan: mitra tetap Aktif untuk pilihan manual,
+  // hanya tidak masuk kandidat otomatis sampai titik segar <15 menit ada.
+  const captureMitraLocation = (announce: boolean) => {
+    if (!navigator.geolocation) {
+      if (announce) setLocationStatus("GPS tidak didukung perangkat ini. Anda tetap bisa dipilih manual.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const res = await updateMitraLocationAction(pos.coords.latitude, pos.coords.longitude);
+        if (res.success) {
+          setLocationStatus("Titik lokasi tersimpan " + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ". Siap menerima auto-dispatch.");
+        } else if (announce) {
+          setLocationStatus("Gagal menyimpan titik lokasi. Anda tetap bisa dipilih manual.");
+        }
+      },
+      () => {
+        if (announce) setLocationStatus("Izin lokasi ditolak. Anda tetap aktif untuk pilihan manual, tetapi tidak masuk auto-dispatch.");
+      },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
+  };
+
+  // Segarkan titik tiap 5 menit selama halaman profil terbuka dan mitra Aktif.
+  useEffect(() => {
+    if (!mitra?.is_available) return;
+    const timer = setInterval(() => captureMitraLocation(false), 5 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [mitra?.is_available]);
+
   const handleToggleActive = async () => {
     if (!mitra) return;
     const next = !mitra.is_available;
@@ -224,6 +257,7 @@ export default function MitraProfilPage() {
       const res = await updateMitraAvailabilityAction(mitra.id, next);
       if (!res.success) throw new Error(res.error);
       toast.success(next ? "Mitra Diaktifkan" : "Mitra Dinonaktifkan", next ? "Anda kini muncul di pilihan customer." : "Anda tidak akan muncul di pilihan customer.");
+      if (next) captureMitraLocation(true);
       fetchProfile();
     } catch (err) {
       toast.error("Gagal mengubah status: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
@@ -420,6 +454,14 @@ export default function MitraProfilPage() {
                 diverifikasi oleh admin. Dokumen penting (KTP, sertifikat, SKCK) diunggah oleh
                 admin saat proses pendaftaran &mdash; koordinasikan dengan admin bila belum lengkap.
               </p>
+              <p className="text-xs text-brand-evergreen font-semibold">
+                {locationStatus ?? (mitra.location_updated_at
+                  ? "Titik terakhir: " + new Date(mitra.location_updated_at).toLocaleString('id-ID') + " (segar <15 menit = kandidat auto-dispatch). Aktifkan GPS lewat tombol di bawah bila sudah basi."
+                  : "Belum ada titik GPS. Klik Aktifkan GPS agar masuk kandidat auto-dispatch; tanpa GPS Anda tetap bisa dipilih manual.")}
+              </p>
+              <button type="button" onClick={() => captureMitraLocation(true)} className="self-start text-xs font-bold text-brand-navy bg-white border border-slate-300 rounded-full px-4 py-1.5 hover:bg-slate-50 transition-colors cursor-pointer">
+                Aktifkan / Perbarui GPS
+              </button>
             </div>
 
             {/* Toggle Switch */}

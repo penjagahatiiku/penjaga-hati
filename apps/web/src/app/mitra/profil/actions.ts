@@ -222,6 +222,47 @@ export async function updateMitraAvailabilityAction(
 }
 
 /**
+ * Simpan titik GPS foreground terakhir mitra (auto-dispatch #15).
+ * Hanya mitra pemilik barisnya sendiri. Validasi range di server;
+ * koordinat tidak divalidasi akurasi (itu urusan bukti tiba #17).
+ */
+export async function updateMitraLocationAction(
+  latitude: number,
+  longitude: number,
+) {
+  try {
+    const supabase = await createClient()
+    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    if (userError || !user) return { success: false, error: 'Silakan login kembali.' }
+
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+      return { success: false, error: 'Latitude tidak valid.' }
+    }
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+      return { success: false, error: 'Longitude tidak valid.' }
+    }
+
+    const adminClient = createAdminClient()
+    const { data: mitraRows, error } = await adminClient
+      .from('mitras')
+      .update({
+        latitude,
+        longitude,
+        location_updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', user.id)
+      .select('id')
+
+    if (error) throw error
+    if (!mitraRows?.length) return { success: false, error: 'Profil mitra tidak ditemukan.' }
+    return { success: true }
+  } catch (err) {
+    console.error('Update Mitra Location Error:', err)
+    return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menyimpan titik lokasi.' }
+  }
+}
+
+/**
  * Update mitra bank account details
  * Used for receiving payments
  */
