@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -312,8 +312,8 @@ export async function fetchAdminOrderDetailAction(orderId: string) {
         total_amount,
         mitra_earnings,
         users:user_id (full_name, phone, email),
-        mitras:mitra_id (id, user_id, users!mitras_user_id_fkey(full_name, phone)),
-        hospitals:hospital_id (name, address),
+        mitras:mitra_id (id, user_id, latitude, longitude, location_updated_at, users!mitras_user_id_fkey(full_name, phone)),
+        hospitals:hospital_id (name, address, latitude, longitude),
         service_packages:package_id (name, description, duration_hours, base_price),
         payments (id, status, amount, proof_of_transfer_url, verified_by:verified_by_admin_id, created_at, bank_name_from, bank_account_name_from, reference_number)
       `)

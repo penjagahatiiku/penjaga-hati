@@ -1,4 +1,4 @@
-import Navbar from "@/components/layout/Navbar";
+﻿import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, MessageSquare, ShieldCheck, FileText, AlertCircle, Clock, Star, Quote } from "lucide-react";
@@ -9,6 +9,7 @@ import ConfirmCompletionButton from "@/components/actions/user/ConfirmCompletion
 import ReviewForm from "@/components/actions/user/ReviewForm";
 import ReportProblemButton from "@/components/actions/ReportProblemButton";
 import RescheduleButton from "@/components/actions/user/RescheduleButton";
+import { distanceKmBetween, formatDistanceKm } from "@/utils/geo/distance";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -38,10 +39,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       total_amount,
       start_datetime,
       created_at,
-      hospitals:hospital_id (name, city),
+      hospitals:hospital_id (name, city, latitude, longitude),
       mitras:mitra_id (
         id,
         average_rating,
+        latitude,
+        longitude,
+        location_updated_at,
         users!mitras_user_id_fkey (full_name, phone)
       ),
       service_packages:package_id (name, duration_hours, base_price, price_per_unit),
@@ -177,11 +181,18 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   };
 
   const pkg: { name?: string | null; duration_hours?: number | null; base_price?: number | null; price_per_unit?: number | null } | undefined = Array.isArray(order.service_packages) ? order.service_packages[0] : order.service_packages;
-  const hospital: { name?: string | null; city?: string | null } | undefined = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
+  const hospital: { name?: string | null; city?: string | null; latitude?: number | null; longitude?: number | null } | undefined = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
   
-  const rawMitra: { id?: string; users?: { full_name?: string | null; phone?: string | null } | { full_name?: string | null; phone?: string | null }[] | null; average_rating?: number | null } | null | undefined = Array.isArray(order.mitras) ? order.mitras[0] : order.mitras;
+  const rawMitra: { id?: string; latitude?: number | null; longitude?: number | null; location_updated_at?: string | null; users?: { full_name?: string | null; phone?: string | null } | { full_name?: string | null; phone?: string | null }[] | null; average_rating?: number | null } | null | undefined = Array.isArray(order.mitras) ? order.mitras[0] : order.mitras;
   const rawUser: { full_name?: string | null; phone?: string | null } | null | undefined = rawMitra ? (Array.isArray(rawMitra.users) ? rawMitra.users[0] : rawMitra.users) : null;
   const mitras = rawMitra ? { ...rawMitra, users: rawUser } : null;
+
+  // Posisi mitra untuk pelanggan (#17): jarak ringkas ke RS dari titik
+  // terakhir, dibaca server-side setelah cek kepemilikan order di atas.
+  const mitraDistanceText = formatDistanceKm(distanceKmBetween(
+    { latitude: mitras?.latitude, longitude: mitras?.longitude },
+    { latitude: hospital?.latitude, longitude: hospital?.longitude },
+  ));
   
   const totalPrice = (order as { total_amount?: number }).total_amount ?? pkg?.base_price ?? pkg?.price_per_unit ?? 0;
 
@@ -276,6 +287,11 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                       <span className="text-[#6B7B8D] text-[13px]">
                         Rating {mitras.average_rating || '5.0'} ⭐
                       </span>
+                      {mitraDistanceText && ['accepted', 'in_transit', 'arrived', 'in_progress', 'service_done'].includes(order.status) && (
+                        <span className="text-brand-evergreen text-[13px] font-semibold">
+                          Mitra {order.status === 'in_transit' ? `sekitar ${mitraDistanceText} dari ${hospital?.name ?? 'rumah sakit'}` : `terakhir terdeteksi ${mitraDistanceText} dari ${hospital?.name ?? 'rumah sakit'}`}
+                        </span>
+                      )}
                     </div>
                   </div>
                   

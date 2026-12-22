@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { adminFetch, adminPost } from "@/utils/admin/api";
+import { distanceKmBetween, formatDistanceKm, isAtHospital } from "@/utils/geo/distance";
 import { toast } from "@/utils/toast";
 import { createClient } from "@/utils/supabase/client";
 import AssignMitraButton from "@/components/actions/admin/AssignMitraButton";
@@ -41,6 +42,9 @@ interface OrderMitraUser {
 interface OrderMitra {
   id: string;
   user_id: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  location_updated_at?: string | null;
   users?: OrderMitraUser | null;
 }
 
@@ -67,7 +71,7 @@ interface OrderDetail {
   mitra_earnings: number | null;
   users?: OrderUser | null;
   mitras?: OrderMitra | null;
-  hospitals?: { name: string | null; address: string | null } | null;
+  hospitals?: { name: string | null; address: string | null; latitude?: number | null; longitude?: number | null } | null;
   service_packages?: { name: string | null; description: string | null; duration_hours: number | null; base_price: number | null } | null;
   payments?: OrderPayment[] | OrderPayment | null;
 }
@@ -80,6 +84,8 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
   const [availableMitras, setAvailableMitras] = useState<MitraOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [isReassigning, setIsReassigning] = useState(false);
+  // Waktu muat terakhir untuk umur titik GPS (Date.now dilarang saat render).
+  const [nowMs, setNowMs] = useState<number | null>(null);
 
   const fetchOrderDetail = async () => {
     setLoading(true);
@@ -90,6 +96,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
         throw new Error(orderRes.error || "Pesanan tidak ditemukan");
       }
       setOrder(orderRes.data);
+      setNowMs(Date.now());
       void adminPost(`/api/admin/orders/${orderId}/view`);
       setIsReassigning(false);
 
@@ -178,6 +185,29 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
   const statusInfo = getStatusInfo(order.status);
   const paymentData = order.payments;
   const payment = paymentData ? (Array.isArray(paymentData) ? paymentData[0] : paymentData) : null;
+
+  // Posisi mitra (#17): jarak titik GPS terakhir mitra ke titik RS.
+  const mitraDistanceKm = distanceKmBetween(
+    { latitude: order.mitras?.latitude, longitude: order.mitras?.longitude },
+    { latitude: order.hospitals?.latitude, longitude: order.hospitals?.longitude },
+  );
+  const mitraDistanceText = formatDistanceKm(mitraDistanceKm);
+  const mitraLocAge = order.mitras?.location_updated_at && nowMs !== null
+    ? Math.floor((nowMs - new Date(order.mitras.location_updated_at).getTime()) / 60000)
+    : null;
+  const mitraPositionText = mitraDistanceText
+    ? mitraLocAge !== null && mitraLocAge > 15
+      ? `Titik terakhir ${mitraDistanceText} dari RS (GPS basi ${mitraLocAge} menit)`
+      : `Sekitar ${mitraDistanceText} dari RS`
+    : mitraLocAge !== null
+      ? `GPS terakhir ${new Date(order.mitras!.location_updated_at!).toLocaleString('id-ID')} (koordinat RS belum diisi)`
+      : 'Mitra belum membagikan GPS';
+  const atHospital = isAtHospital(
+    { latitude: order.mitras?.latitude, longitude: order.mitras?.longitude },
+    { latitude: order.hospitals?.latitude, longitude: order.hospitals?.longitude },
+  );
+  const mitraArrivalFlag = atHospital === null ? null
+    : atHospital ? 'Titik GPS berada di area RS (≤300 m).' : 'Titik GPS di luar area RS.';
 
   return (
     <div className="flex flex-col flex-1 p-4 sm:p-8 gap-6 sm:gap-8 bg-gray-50/50">
@@ -371,6 +401,11 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                     <span className="font-bold text-sm">{order.mitras.users?.full_name}</span>
                     <span className="text-white/40 text-xs">{order.mitras.users?.phone}</span>
                   </div>
+                </div>
+                <div className="bg-white/5 p-4 rounded-2xl border border-white/10 flex flex-col gap-1">
+                  <span className="text-xs font-black uppercase tracking-widest text-emerald-300">Posisi Mitra</span>
+                  <span className="text-sm font-semibold">{mitraPositionText}</span>
+                  {mitraArrivalFlag && <span className="text-xs text-white/60">{mitraArrivalFlag}</span>}
                 </div>
                 <p className="text-white/60 text-xs italic">Mitra telah ditetapkan dan bertugas sesuai jadwal.</p>
                 {!['completed', 'service_done', 'cancelled'].includes(order.status) && (
