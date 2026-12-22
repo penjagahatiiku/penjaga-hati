@@ -2,6 +2,7 @@
 
 import { createAdminClient } from '@/utils/supabase/admin'
 import { requireAdmin } from '@/utils/auth/admin'
+import { recalcMitraRating } from '@/utils/server/mitraRating'
 
 export async function setReviewStatusAction(reviewId: string, status: 'published' | 'hidden') {
   try {
@@ -14,9 +15,12 @@ export async function setReviewStatusAction(reviewId: string, status: 'published
       .from('reviews')
       .update({ status })
       .eq('id', reviewId)
-      .select('id')
+      .select('id, mitra_id')
     if (error) throw error
     if (!data?.length) return { success: false, error: 'Ulasan tidak ditemukan.' }
+
+    // Rating tersimpan harus selalu mengikuti moderasi (hide/publish).
+    await recalcMitraRating(admin, data[0].mitra_id)
 
     await admin.from('admin_activity_log').insert({
       admin_id: auth.userId,

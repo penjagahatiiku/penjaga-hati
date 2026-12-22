@@ -374,7 +374,8 @@ export async function fetchAvailableMitrasAction() {
     const { data, error } = await adminClient
       .from('mitras')
       .select('id, user_id, users!mitras_user_id_fkey(full_name, phone)')
-      .eq('is_verified', true);
+      .eq('is_verified', true)
+      .eq('is_available', true);
 
     if (error) throw error;
 

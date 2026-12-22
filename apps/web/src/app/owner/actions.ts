@@ -269,10 +269,13 @@ export async function ownerAssignMitra(orderId: string, mitraId: string, ownerId
     }
     const { data: mitraCheck } = await adminClient
       .from('mitras')
-      .select('id')
+      .select('id, is_verified, is_available')
       .eq('id', mitraId)
       .maybeSingle()
     if (!mitraCheck) return { success: false, error: 'Mitra tidak ditemukan.' }
+    if (!mitraCheck.is_verified || !mitraCheck.is_available) {
+      return { success: false, error: 'Mitra tidak tersedia atau belum terverifikasi.' }
+    }
 
     // Alur uang: jangan menugaskan mitra sebelum pembayaran diverifikasi
     // (sama seperti guard RPC complete_order_transaction).
@@ -355,6 +358,9 @@ export async function ownerUpdateOrderStatus(orderId: string, status: string, ow
       .single()
 
     if (!oldOrder) return { success: false, error: 'Pesanan tidak ditemukan.' }
+    if (status === 'cancelled' && (oldOrder.status === 'completed' || oldOrder.status === 'cancelled')) {
+      return { success: false, error: 'Pesanan sudah selesai/dibatalkan, tidak dapat dibatalkan lagi.' }
+    }
     if (status === 'completed' && oldOrder.status !== 'service_done') {
       return { success: false, error: 'Pesanan hanya dapat diselesaikan dari status Konfirmasi Selesai.' }
     }

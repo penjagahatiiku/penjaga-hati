@@ -163,13 +163,15 @@ export async function acceptOrderAction(orderId: string, mitraId: string) {
       return { success: false, error: `Anda sudah mencapai batas ${activeLimit} pesanan aktif. Selesaikan satu pesanan terlebih dahulu.` }
     }
 
-    // Update order status to 'accepted' (CAS dari status yang sudah dicek di atas)
+    // Update order status to 'accepted' (CAS status + mitra pemilik,
+    // agar mitra lama tidak bisa accept setelah order ditugaskan ulang).
     const { data: acceptedRows, error: updateError } = await adminClient
       .from('orders')
       .update({
         status: 'accepted'
       })
       .eq('id', orderId)
+      .eq('mitra_id', mitraId)
       .eq('status', order.status)
       .select('id')
 

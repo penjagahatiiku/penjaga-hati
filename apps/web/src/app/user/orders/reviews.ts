@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
+import { recalcMitraRating } from '@/utils/server/mitraRating'
 
 /**
  * Submit a review for a completed order
@@ -84,23 +85,7 @@ export async function submitReviewAction(
     if (createError) throw createError
 
     // Update mitra's average rating
-    // Get all ratings for this mitra
-    const { data: reviews } = await adminClient
-      .from('reviews')
-      .select('rating, status')
-      .eq('mitra_id', mitraId)
-      .neq('status', 'hidden')
-
-    if (reviews) {
-      const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-
-      await adminClient
-        .from('mitras')
-        .update({
-          average_rating: Math.round(avgRating * 100) / 100
-        })
-        .eq('id', mitraId)
-    }
+    await recalcMitraRating(adminClient, mitraId)
 
     // Add timeline entry
     await adminClient.from('order_timeline').insert({
@@ -177,22 +162,7 @@ export async function updateReviewAction(
     if (updateError) throw updateError
 
     // Recalculate mitra's average rating
-    const { data: reviews } = await adminClient
-      .from('reviews')
-      .select('rating, status')
-      .eq('mitra_id', review.mitra_id)
-      .neq('status', 'hidden')
-
-    if (reviews) {
-      const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-
-      await adminClient
-        .from('mitras')
-        .update({
-          average_rating: Math.round(avgRating * 100) / 100
-        })
-        .eq('id', review.mitra_id)
-    }
+    await recalcMitraRating(adminClient, review.mitra_id)
 
     revalidatePath('/user/dashboard')
     revalidatePath('/admin/reviews')
@@ -239,30 +209,7 @@ export async function deleteReviewAction(reviewId: string) {
     if (deleteError) throw deleteError
 
     // Recalculate mitra's average rating
-    const { data: reviews } = await adminClient
-      .from('reviews')
-      .select('rating, status')
-      .eq('mitra_id', review.mitra_id)
-      .neq('status', 'hidden')
-
-    if (reviews && reviews.length > 0) {
-      const avgRating = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-
-      await adminClient
-        .from('mitras')
-        .update({
-          average_rating: Math.round(avgRating * 100) / 100
-        })
-        .eq('id', review.mitra_id)
-    } else {
-      // No reviews left, reset rating
-      await adminClient
-        .from('mitras')
-        .update({
-          average_rating: 0
-        })
-        .eq('id', review.mitra_id)
-    }
+    await recalcMitraRating(adminClient, review.mitra_id)
 
     revalidatePath('/user/dashboard')
     revalidatePath('/admin/reviews')

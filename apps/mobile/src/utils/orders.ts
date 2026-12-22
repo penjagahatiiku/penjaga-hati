@@ -147,18 +147,23 @@ export async function submitReview(
     order_id: orderId,
     user_id: userId,
     mitra_id: mitraId,
+    reviewer_role: 'user',
     rating: data.rating,
     comment: data.comment.trim(),
+    status: 'published',
   });
   if (createError) {
     return { success: false, error: createError.message };
   }
 
-  // Perbarui rata-rata rating mitra (best-effort)
+  // Perbarui rata-rata rating mitra (best-effort). Hanya ulasan user
+  // terpublikasi yang dihitung — sama dengan helper server web.
   const { data: reviews } = await supabase
     .from('reviews')
     .select('rating')
-    .eq('mitra_id', mitraId);
+    .eq('mitra_id', mitraId)
+    .eq('reviewer_role', 'user')
+    .neq('status', 'hidden');
   if (reviews && reviews.length > 0) {
     const avg = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
     await supabase
