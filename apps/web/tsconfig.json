@@ -43,6 +43,7 @@
     "node_modules",
     ".next",
     ".open-next",
+    "worker.ts",
     "apps",
     "supabase",
     "public"
