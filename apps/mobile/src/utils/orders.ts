@@ -198,7 +198,7 @@ export async function cancelOrder(orderId: string, userId: string, reason: strin
 
   const { data: order, error: orderError } = await supabase
     .from('orders')
-    .select('id, user_id, status, payments (amount, status)')
+    .select('id, user_id, status, start_datetime, expected_completion_time, total_amount, created_at, service_packages:package_id (duration_hours), payments (amount, status)')
     .eq('id', orderId)
     .maybeSingle();
 
@@ -215,11 +215,13 @@ export async function cancelOrder(orderId: string, userId: string, reason: strin
     };
   }
 
-  // Hitung nominal refund hanya jika pembayaran sudah terverifikasi.
+  // Hitung nominal refund hanya dari pembayaran terverifikasi (parity
+  // computeCancellationRefund web). Abaikan baris pembayaran lain.
   const paymentData: any = (order as any).payments;
-  const payment = paymentData ? (Array.isArray(paymentData) ? paymentData[0] : paymentData) : null;
+  const payments: any[] = paymentData ? (Array.isArray(paymentData) ? paymentData : [paymentData]) : [];
+  const payment = payments.find((p) => p.status === 'verified') ?? null;
   let refundAmount = 0;
-  if (payment && payment.status === 'verified') {
+  if (payment) {
     const { data: setting } = await supabase
       .from('system_settings')
       .select('setting_value')
@@ -227,25 +229,45 @@ export async function cancelOrder(orderId: string, userId: string, reason: strin
       .maybeSingle();
     const pct = setting?.setting_value ? parseInt(setting.setting_value, 10) : 100;
     refundAmount = (Number(payment.amount) * pct) / 100;
+    // Kompensasi jam pertama: batal <24 jam sebelum jadwal, belum jalan.
+    // Sama dengan rumus web (status cancellable di sini belum in_progress).
+    const startMs = new Date((order as any).start_datetime).getTime();
+    if (order.status === 'accepted' && Number.isFinite(startMs) && startMs - Date.now() < 24 * 60 * 60 * 1000) {
+      const durationHours = Number((order as any).service_packages?.duration_hours ?? 0);
+      const total = Number((order as any).total_amount ?? payment.amount);
+      if (durationHours > 0 && total > 0) {
+        refundAmount += total / durationHours;
+      }
+    }
+    refundAmount = Math.min(refundAmount, Number(payment.amount));
   }
 
-  const { error: cancelError } = await supabase.from('order_cancellations').insert({
+  // CAS dulu: hanya status yang masih bisa dibatalkan yang boleh berubah.
+  // Tanpa ini, cancel konkuren dengan completion bisa membalikkan order
+  // selesai menjadi cancelled + cancellation yatim (parity web).
+  const { data: cancelledRows, error: updateError } = await supabase
+    .from('orders')
+    .update({ status: 'cancelled' })
+    .eq('id', orderId)
+    .eq('user_id', userId)
+    .in('status', CANCELLABLE_STATUSES)
+    .select('id');
+  if (updateError) {
+    return { success: false, error: updateError.message };
+  }
+  if (!cancelledRows?.length) {
+    return { success: false, error: 'Status pesanan sudah berubah, tidak dapat dibatalkan.' };
+  }
+
+  const { error: cancelError } = await supabase.from('order_cancellations').upsert({
     order_id: orderId,
     cancelled_by: 'user',
     reason: reason.trim(),
     refund_status: refundAmount > 0 ? 'pending' : 'processed',
     refund_amount: refundAmount,
-  });
+  }, { onConflict: 'order_id' });
   if (cancelError) {
     return { success: false, error: cancelError.message };
-  }
-
-  const { error: updateError } = await supabase
-    .from('orders')
-    .update({ status: 'cancelled' })
-    .eq('id', orderId);
-  if (updateError) {
-    return { success: false, error: updateError.message };
   }
 
   await supabase.from('order_timeline').insert({

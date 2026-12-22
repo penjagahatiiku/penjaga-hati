@@ -51,8 +51,8 @@ export default function Home() {
       const { count: orderCount } = await supabase.from("orders").select("*", { count: "exact", head: true });
       const { count: mitraCount } = await supabase.from("mitras").select("*", { count: "exact", head: true });
       setStatsData({
-        orders: (orderCount || 0) + 2400,
-        mitras: (mitraCount || 0) + 350
+        orders: orderCount || 0,
+        mitras: mitraCount || 0
       });
       setTimeout(() => initCounterAnimations(), 800);
     };
