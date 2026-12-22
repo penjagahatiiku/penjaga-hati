@@ -14,6 +14,7 @@ import BookingScreen from '../src/screens/BookingScreen';
 import TrackingScreen from '../src/screens/TrackingScreen';
 import UserProfileScreen from '../src/screens/UserProfileScreen';
 import MitraDirectoryScreen from '../src/screens/MitraDirectoryScreen';
+import MitraMobileScreen from '../src/screens/MitraMobileScreen';
 import ChatScreen from '../src/screens/ChatScreen';
 import RegisterScreen from '../src/screens/RegisterScreen';
 import NotificationSheet from '../src/components/NotificationSheet';
@@ -81,6 +82,7 @@ export default function MobileApp() {
 
   if (isLoading) return <LoadingScreen />;
   if (!session) return <AuthScreen />;
+  if (role === 'mitra') return <View style={styles.app}><MitraMobileScreen userId={session.user.id} onLogout={signOut} /></View>;
   if (role && role !== 'user') return <RoleNotice role={role} onLogout={signOut} />;
 
   if (showDirectory) {

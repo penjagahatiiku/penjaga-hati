@@ -29,7 +29,9 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.RECORD_AUDIO",
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
       ]
     },
     "web": {
@@ -49,6 +51,12 @@
         "expo-notifications",
         {
           "color": "#10B981"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "PINA memakai lokasi Anda saat aplikasi terbuka untuk menghitung jarak ke rumah sakit dan menerima penugasan otomatis."
         }
       ]
     ],
