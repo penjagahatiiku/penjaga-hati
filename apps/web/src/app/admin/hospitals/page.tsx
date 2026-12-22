@@ -4,9 +4,10 @@ import { Plus, MapPin, Edit, Trash2, Hospital, Loader2, X, CheckCircle2 } from "
 import { useState, useEffect } from "react";
 
 import { toast } from "@/utils/toast";
+import { parseGoogleMapsCoords } from "@/utils/geo/googleMaps";
 import { addHospitalAction, updateHospitalAction, deleteHospitalAction, getHospitalsAction } from "./actions";
 
-type HospitalRow = { id: string; name?: string | null; city?: string | null; address?: string | null };
+type HospitalRow = { id: string; name?: string | null; city?: string | null; address?: string | null; latitude?: number | null; longitude?: number | null };
 
 export default function AdminHospitalsPage() {
 
@@ -22,8 +23,11 @@ export default function AdminHospitalsPage() {
   const [formData, setFormData] = useState({
     name: "",
     address: "",
-    city: ""
+    city: "",
+    latitude: "",
+    longitude: ""
   });
+  const [mapsLink, setMapsLink] = useState("");
 
   // Load Data
   const fetchHospitals = async () => {
@@ -51,7 +55,8 @@ export default function AdminHospitalsPage() {
   // Open Add Modal
   const handleOpenAdd = () => {
     setEditingId(null);
-    setFormData({ name: "", address: "", city: "" });
+    setFormData({ name: "", address: "", city: "", latitude: "", longitude: "" });
+    setMapsLink("");
     setIsModalOpen(true);
   };
 
@@ -61,8 +66,11 @@ export default function AdminHospitalsPage() {
     setFormData({
       name: rs.name || "",
       address: rs.address || "",
-      city: rs.city || ""
+      city: rs.city || "",
+      latitude: rs.latitude != null ? String(rs.latitude) : "",
+      longitude: rs.longitude != null ? String(rs.longitude) : ""
     });
+    setMapsLink("");
     setIsModalOpen(true);
   };
 
@@ -88,9 +96,12 @@ export default function AdminHospitalsPage() {
     e.preventDefault();
     setIsSubmitting(true);
     try {
+      const latitude = formData.latitude.trim() === "" ? null : Number(formData.latitude);
+      const longitude = formData.longitude.trim() === "" ? null : Number(formData.longitude);
+      const payload = { name: formData.name, address: formData.address, city: formData.city, latitude, longitude };
       if (editingId) {
         // Update
-        const result = await updateHospitalAction(editingId, formData);
+        const result = await updateHospitalAction(editingId, payload);
         if (result.success) {
           toast.success("Data rumah sakit berhasil diperbarui");
           setIsModalOpen(false);
@@ -100,7 +111,7 @@ export default function AdminHospitalsPage() {
         }
       } else {
         // Insert
-        const result = await addHospitalAction(formData);
+        const result = await addHospitalAction(payload);
         if (result.success) {
           toast.success("Rumah sakit baru berhasil ditambahkan");
           setIsModalOpen(false);
@@ -116,6 +127,29 @@ export default function AdminHospitalsPage() {
     }
   };
 
+  const handleApplyMapsLink = () => {
+    const coords = parseGoogleMapsCoords(mapsLink);
+    if (!coords) {
+      toast.error("Koordinat tidak ditemukan di link. Tempel link panjang Google Maps (bukan link pendek goo.gl), atau isi latitude/longitude manual.");
+      return;
+    }
+    setFormData((prev) => ({ ...prev, latitude: String(coords.latitude), longitude: String(coords.longitude) }));
+    toast.success("Koordinat terambil dari link Google Maps.");
+  };
+
+  const handleUseMyLocation = () => {
+    if (!navigator.geolocation) {
+      toast.error("Perangkat ini tidak mendukung geolocation.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setFormData((prev) => ({ ...prev, latitude: String(pos.coords.latitude), longitude: String(pos.coords.longitude) }));
+        toast.success("Lokasi perangkat dipakai sebagai titik RS.");
+      },
+      () => toast.error("Gagal mengambil lokasi. Izinkan akses lokasi atau isi manual."),
+    );
+  };
   return (
     <div className="flex flex-col flex-1 overflow-hidden gap-6 p-8 relative">
       {/* Header */}
@@ -216,6 +250,20 @@ export default function AdminHospitalsPage() {
                   placeholder="Alamat detail rumah sakit"
                   className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm resize-none"
                 />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Titik Koordinat (jarak auto-dispatch)</label>
+                <input type="url" value={mapsLink} onChange={(e) => setMapsLink(e.target.value)} placeholder="Tempel link Share dari Google Maps" className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm" />
+                <div className="flex gap-2">
+                  <button type="button" onClick={handleApplyMapsLink} className="flex-1 py-1.5 text-xs font-medium text-brand-navy bg-white border border-slate-300 rounded hover:bg-slate-50 transition-colors cursor-pointer">Pakai Link Ini</button>
+                  <button type="button" onClick={handleUseMyLocation} className="flex-1 py-1.5 text-xs font-medium text-brand-navy bg-white border border-slate-300 rounded hover:bg-slate-50 transition-colors cursor-pointer">Gunakan Lokasi Saya</button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="number" step="any" name="latitude" value={formData.latitude} onChange={handleChange} placeholder="Latitude (-90..90)" aria-label="Latitude" className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm" />
+                  <input type="number" step="any" name="longitude" value={formData.longitude} onChange={handleChange} placeholder="Longitude (-180..180)" aria-label="Longitude" className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm" />
+                </div>
+                <p className="text-[11px] text-gray-400">Opsional. Bila diisi, jarak mitra ke RS dihitung untuk auto-dispatch. Link pendek goo.gl: buka dulu di browser, salin link panjangnya.</p>
               </div>
 
               <div className="flex items-center gap-3 mt-4 pt-4 border-t border-slate-100">

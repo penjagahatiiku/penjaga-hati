@@ -17,21 +17,34 @@ export async function getHospitalsAction() {
   }
 }
 
-const cleanHospital = (data: { name: string, city: string, address: string }) => ({
+type HospitalInput = {
+  name: string
+  city: string
+  address: string
+  latitude?: number | null
+  longitude?: number | null
+}
+
+const cleanHospital = (data: HospitalInput) => ({
   name: data.name?.trim() ?? '',
   city: data.city?.trim() ?? '',
   address: data.address?.trim() ?? '',
+  latitude: typeof data.latitude === 'number' && Number.isFinite(data.latitude) ? data.latitude : null,
+  longitude: typeof data.longitude === 'number' && Number.isFinite(data.longitude) ? data.longitude : null,
 })
 
-const validateHospital = (data: { name: string, city: string, address: string }) => {
+const validateHospital = (data: HospitalInput) => {
   const c = cleanHospital(data)
   if (c.name.length < 2) return 'Nama rumah sakit wajib diisi (min 2 karakter).'
   if (c.city.length < 2) return 'Kota wajib diisi.'
   if (c.address.length < 5) return 'Alamat wajib diisi (min 5 karakter).'
+  if ((c.latitude === null) !== (c.longitude === null)) return 'Latitude dan longitude harus diisi bersamaan.'
+  if (c.latitude !== null && (c.latitude < -90 || c.latitude > 90)) return 'Latitude tidak valid (-90 sampai 90).'
+  if (c.longitude !== null && (c.longitude < -180 || c.longitude > 180)) return 'Longitude tidak valid (-180 sampai 180).'
   return null
 }
 
-export async function addHospitalAction(data: { name: string, city: string, address: string }) {
+export async function addHospitalAction(data: HospitalInput) {
   try {
     const auth = await requireAdmin()
     if ('error' in auth) return { success: false, error: auth.error }
@@ -44,7 +57,7 @@ export async function addHospitalAction(data: { name: string, city: string, addr
   } catch (err) { console.error('Add Hospital Error:', err); return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal menambahkan rumah sakit.' } }
 }
 
-export async function updateHospitalAction(id: string, data: { name: string, city: string, address: string }) {
+export async function updateHospitalAction(id: string, data: HospitalInput) {
   try {
     const auth = await requireAdmin()
     if ('error' in auth) return { success: false, error: auth.error }

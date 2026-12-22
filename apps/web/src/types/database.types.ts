@@ -226,6 +226,8 @@ export type Database = {
           address: string | null
           city: string | null
           id: string
+          latitude: number | null
+          longitude: number | null
           name: string
         }
         Insert: {
@@ -233,11 +235,15 @@ export type Database = {
           city?: string | null
           id?: string
           name: string
+          latitude?: number | null
+          longitude?: number | null
         }
         Update: {
           address?: string | null
           city?: string | null
           id?: string
+          latitude?: number | null
+          longitude?: number | null
           name?: string
         }
         Relationships: []
@@ -436,6 +442,9 @@ export type Database = {
           specializations: string[] | null
           total_orders_completed: number | null
           user_id: string | null
+          latitude: number | null
+          location_updated_at: string | null
+          longitude: number | null
         }
         Insert: {
           average_rating?: number | null
@@ -454,6 +463,9 @@ export type Database = {
           specializations?: string[] | null
           total_orders_completed?: number | null
           user_id?: string | null
+          latitude?: number | null
+          location_updated_at?: string | null
+          longitude?: number | null
         }
         Update: {
           average_rating?: number | null
@@ -472,6 +484,9 @@ export type Database = {
           specializations?: string[] | null
           total_orders_completed?: number | null
           user_id?: string | null
+          latitude?: number | null
+          location_updated_at?: string | null
+          longitude?: number | null
         }
         Relationships: [
           {
@@ -725,6 +740,8 @@ export type Database = {
           status: Database["public"]["Enums"]["order_status"] | null
           total_amount: number | null
           user_id: string | null
+          auto_dispatch_attempts: number
+          auto_dispatch_exhausted_at: string | null
         }
         Insert: {
           actual_completion_time?: string | null
@@ -750,6 +767,8 @@ export type Database = {
           status?: Database["public"]["Enums"]["order_status"] | null
           total_amount?: number | null
           user_id?: string | null
+          auto_dispatch_attempts?: number
+          auto_dispatch_exhausted_at?: string | null
         }
         Update: {
           actual_completion_time?: string | null
@@ -775,6 +794,8 @@ export type Database = {
           status?: Database["public"]["Enums"]["order_status"] | null
           total_amount?: number | null
           user_id?: string | null
+          auto_dispatch_attempts?: number
+          auto_dispatch_exhausted_at?: string | null
         }
         Relationships: [
           {
