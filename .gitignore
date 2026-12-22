@@ -47,6 +47,7 @@ yarn-error.log*
 backups/
 .open-next/
 .wrangler/
+.wrangler-dryrun/
 .env.local
 
 # pentest evidence & clutter (token bukti tidak boleh masuk git)

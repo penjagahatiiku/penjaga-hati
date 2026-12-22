@@ -8,7 +8,6 @@ import { redirect, notFound } from "next/navigation";
 import ConfirmCompletionButton from "@/components/actions/user/ConfirmCompletionButton";
 import ReviewForm from "@/components/actions/user/ReviewForm";
 import ReportProblemButton from "@/components/actions/ReportProblemButton";
-import PayWithMidtransButton from "@/components/actions/user/PayWithMidtransButton";
 import RescheduleButton from "@/components/actions/user/RescheduleButton";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -458,9 +457,6 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
             <ReportProblemButton orderId={order.id} />
 
-            {order.status === "pending_payment" && payment?.status !== "verified" && (
-              <PayWithMidtransButton orderId={order.id} />
-            )}
 
 
           </div>

@@ -29,6 +29,7 @@ const eslintConfig = defineConfig([
     ".turbo/**",
     ".vercel/**",
     ".wrangler/**",
+    ".wrangler-dryrun/**",
     "apps/**",
     "supabase/**",
     "out/**",
