@@ -147,37 +147,23 @@ export async function acceptOrderAction(orderId: string, mitraId: string) {
       return { success: false, error: 'Pesanan tidak dapat diterima pada status ini.' }
     }
 
-    // Kuota order aktif mitra dari setting (sebelumnya pajangan): tegakkan di accept.
-    const { data: quotaSetting } = await adminClient
-      .from('system_settings')
-      .select('setting_value')
-      .eq('setting_key', 'mitra_active_orders_limit')
-      .maybeSingle();
-    const activeLimit = Math.max(1, parseInt(quotaSetting?.setting_value ?? '5', 10) || 5);
-    const { count: activeCount } = await adminClient
-      .from('orders')
-      .select('id', { count: 'exact', head: true })
-      .eq('mitra_id', mitraId)
-      .in('status', ['accepted', 'in_transit', 'arrived', 'in_progress']);
-    if ((activeCount ?? 0) >= activeLimit) {
-      return { success: false, error: `Anda sudah mencapai batas ${activeLimit} pesanan aktif. Selesaikan satu pesanan terlebih dahulu.` }
-    }
-
-    // Update order status to 'accepted' (CAS status + mitra pemilik,
-    // agar mitra lama tidak bisa accept setelah order ditugaskan ulang).
-    const { data: acceptedRows, error: updateError } = await adminClient
-      .from('orders')
-      .update({
-        status: 'accepted'
-      })
-      .eq('id', orderId)
-      .eq('mitra_id', mitraId)
-      .eq('status', order.status)
-      .select('id')
-
-    if (updateError) throw updateError
-    if (!acceptedRows?.length) {
-      return { success: false, error: 'Status pesanan sudah berubah, coba lagi.' }
+    // Accept atomik via RPC: kunci baris mitra + order, verifikasi pemilik
+    // dan status, hitung kuota aktif di dalam transaksi yang sama. Menutup
+    // race accept paralel mitra yang sama dan accept oleh mitra lama setelah
+    // order ditugaskan ulang.
+    const { error: rpcError } = await adminClient.rpc('accept_order_transaction', {
+      p_order_id: orderId,
+      p_mitra_id: mitraId,
+    })
+    if (rpcError) {
+      const msg = rpcError.message || ''
+      if (msg.includes('QUOTA_EXCEEDED')) {
+        return { success: false, error: 'Anda sudah mencapai batas pesanan aktif. Selesaikan satu pesanan terlebih dahulu.' }
+      }
+      if (msg.includes('NOT_OWNER') || msg.includes('ORDER_NOT_FOUND') || msg.includes('INVALID_STATUS')) {
+        return { success: false, error: 'Pesanan tidak dapat diterima pada status ini.' }
+      }
+      throw rpcError
     }
 
     revalidatePath('/mitra/pesanan')
@@ -273,7 +259,8 @@ export async function rejectOrderAction(
  * accepted -> in_transit
  * in_transit -> arrived
  * arrived -> in_progress (pendampingan dimulai)
- * in_progress -> completed
+ * in_progress -> service_done (mitra menandai selesai dikerjakan;
+ * completed hanya via RPC oleh user/admin/owner/cron)
  */
 export async function updateOrderStatusAction(
   orderId: string,

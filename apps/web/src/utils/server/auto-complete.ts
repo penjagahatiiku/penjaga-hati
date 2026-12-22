@@ -69,10 +69,7 @@ export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
 
     if (fetchErr) {
       console.error('Error fetching expired service_done orders:', fetchErr)
-      return
-    }
-
-    if (expiredOrders && expiredOrders.length > 0) {
+    } else if (expiredOrders && expiredOrders.length > 0) {
       console.log(`Found ${expiredOrders.length} service_done orders expired for more than ${acHours} hours. Auto-completing...`)
       for (const order of expiredOrders) {
         // 1. Update order status to completed via RPC (this also adds to mitra balance)
@@ -97,6 +94,28 @@ export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
           triggered_by: 'system'
         })
       }
+    }
+
+    // Sweeper push_outbox (ADR-0001 notifikasi): drain antrean yang macet di
+    // `pending`/`failed` lewat edge function send-push (auth bearer service
+    // key, kontrak safety-net di file edge itu sendiri). Best-effort: gagal
+    // di sini tidak menggagalkan SLA/auto-complete di atas.
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+      if (supabaseUrl && serviceKey) {
+        const res = await fetch(`${supabaseUrl}/functions/v1/send-push`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${serviceKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ source: 'cron-sweeper' }),
+        })
+        if (!res.ok) console.error(`push sweeper HTTP ${res.status}`)
+      }
+    } catch (pushErr) {
+      console.error('push sweeper error:', pushErr)
     }
   } catch (err) {
     console.error('autoCompleteServiceDoneOrders error:', err)

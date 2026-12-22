@@ -147,7 +147,8 @@ export async function createOrderForUser(
       patient_name: validatedData.patientName,
       patient_age: validatedData.patientAge,
       patient_condition: patientCondition,
-      status: 'pending_payment',
+      // Bukti sudah terunggah saat booking -> verifikasi admin yang berikutnya.
+      status: paymentProofUrl ? 'verifying_payment' : 'pending_payment',
       total_amount: totalAmount,
       mitra_earnings: mitraEarnings,
       commission_rate: commissionRate,

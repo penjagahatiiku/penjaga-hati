@@ -217,6 +217,8 @@ export default function AdminOrdersTable({
     { active: 0, completed: 0, pending: 0, cancelled: 0 }
   );
 
+  const unassignedCount = orders.filter((o) => o.status === "waiting_mitra" && !o.mitra_id).length;
+
   // Filters application
   const filteredOrders = orders.filter((o) => {
     const matchesSearch =
@@ -227,6 +229,9 @@ export default function AdminOrdersTable({
 
     if (statusFilter === "pending") {
       return matchesSearch && ["pending_payment", "waiting_mitra"].includes(o.status);
+    } else if (statusFilter === "unassigned") {
+      // Antrean admin: order menunggu mitra tanpa penugasan aktif (ADR-0001).
+      return matchesSearch && o.status === "waiting_mitra" && !o.mitra_id;
     } else if (statusFilter === "active") {
       return matchesSearch && ["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(o.status);
     } else if (statusFilter === "completed") {
@@ -279,6 +284,7 @@ export default function AdminOrdersTable({
           {[
             { label: "Semua", value: "all" },
             { label: "Pending", value: "pending" },
+            { label: `Tanpa Mitra (${unassignedCount})`, value: "unassigned" },
             { label: "Berlangsung", value: "active" },
             { label: "Selesai", value: "completed" },
             { label: "Batal", value: "cancelled" }

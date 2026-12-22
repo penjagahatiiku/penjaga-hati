@@ -52,12 +52,26 @@ export async function submitBookingAction(formData: BookingInput, paymentProofUr
 
       const csMessage = `🔔 *PESANAN BARU MASUK* 🔔\n\nHalo Admin Penjaga Hati,\nAda pesanan pendampingan baru:\n\n*No. Pesanan:* ${result.orderNumber}\n*Pasien:* ${formData.patientName} (${formData.patientAge} th)\n*RS:* ${hospitalName}\n*Klien:* ${clientName} (${clientPhone})\n*Total:* Rp ${result.totalAmount.toLocaleString('id-ID')}\n\nSilakan periksa dashboard Admin.`
       const { sendWhatsAppNotification, WHATSAPP_CONTACTS } = await import('@/utils/whatsapp')
-      await sendWhatsAppNotification(WHATSAPP_CONTACTS.CS_NUMBERS, csMessage)
+      const csSend = await sendWhatsAppNotification(WHATSAPP_CONTACTS.CS_NUMBERS, csMessage)
 
+      let mitraSend: { success: boolean; error?: string } | null = null
       if (mitraProfile?.phone) {
         const mitraMessage = `👋 *TAWARAN TUGAS PENDAMPINGAN* 👋\n\nHalo *${mitraProfile.full_name}*,\nAnda menerima pesanan pendampingan baru:\n\n*No. Pesanan:* ${result.orderNumber}\n*Pasien:* ${formData.patientName} (${formData.patientAge} th)\n*RS:* ${hospitalName}\n*Waktu:* ${formData.startDate} jam ${formData.startTime}\n\nSilakan buka Portal Mitra Penjaga Hati untuk merespon tugas ini.`
-        await sendWhatsAppNotification(mitraProfile.phone, mitraMessage)
+        mitraSend = await sendWhatsAppNotification(mitraProfile.phone, mitraMessage)
       }
+
+      // Hasil WA dicatat ke timeline agar kegagalan kirim terlihat di audit
+      // order, bukan hilang sebagai pesan terkirim semu (ADR-0001 notifikasi).
+      await adminClient.from('order_timeline').insert({
+        order_id: result.orderId,
+        event_type: 'whatsapp_booking_notification',
+        details: {
+          cs: { success: csSend.success, error: csSend.error ?? null },
+          mitra: mitraSend ? { success: mitraSend.success, error: mitraSend.error ?? null } : null,
+        },
+        triggered_by: 'system',
+        created_by: user.id,
+      })
     } catch (notifyErr) {
       console.error('WhatsApp notification error:', notifyErr)
     }
