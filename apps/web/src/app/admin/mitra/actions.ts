@@ -560,3 +560,90 @@ export async function verifyMitraDocumentAction(
   }
 }
 
+/** Daftar strike mitra (ADR-0001) untuk halaman detail admin. */
+export async function getMitraStrikesAction(mitraId: string) {
+  try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
+
+    const adminClient = createAdminClient()
+    const { data, error } = await adminClient
+      .from('mitra_strikes')
+      .select('id, order_id, reason, occurred_at, waived_at, waiver_reason')
+      .eq('mitra_id', mitraId)
+      .order('occurred_at', { ascending: false })
+
+    if (error) throw error
+    return { success: true, data: data ?? [] }
+  } catch (err) {
+    console.error('Get Mitra Strikes Error:', err)
+    return { success: false, error: (err instanceof Error ? err.message : 'Terjadi kesalahan.') }
+  }
+}
+
+/**
+ * Bebaskan satu strike (bukti medis/kematian keluarga).
+ * Setelah waiver, bila strike aktif < 3, mitra TIDAK otomatis aktif lagi —
+ * admin mengaktifkan terpisah lewat setMitraAvailableAction (sadar).
+ */
+export async function waiveMitraStrikeAction(strikeId: string, reason: string) {
+  try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
+    const cleanReason = reason.trim()
+    if (cleanReason.length < 5) return { success: false, error: 'Alasan waiver wajib diisi (min 5 karakter).' }
+
+    const adminClient = createAdminClient()
+    const { data: rows, error } = await adminClient
+      .from('mitra_strikes')
+      .update({ waived_by: auth.userId, waived_at: new Date().toISOString(), waiver_reason: cleanReason })
+      .eq('id', strikeId)
+      .is('waived_at', null)
+      .select('id, mitra_id')
+    if (error) throw error
+    if (!rows?.length) return { success: false, error: 'Strike tidak ditemukan atau sudah dibebaskan.' }
+
+    await adminClient.from('admin_activity_log').insert({
+      admin_id: auth.userId,
+      action: 'waive_mitra_strike',
+      resource_type: 'mitra',
+      resource_id: rows[0].mitra_id,
+      new_values: { strike_id: strikeId, reason: cleanReason },
+    })
+
+    revalidatePath('/admin/mitra')
+    revalidatePath(`/admin/mitra/${rows[0].mitra_id}`)
+    return { success: true }
+  } catch (err) {
+    console.error('Waive Mitra Strike Error:', err)
+    return { success: false, error: (err instanceof Error ? err.message : 'Terjadi kesalahan.') }
+  }
+}
+
+/** Aktifkan/nonaktifkan ketersediaan mitra oleh admin (setelah suspend strike). */
+export async function setMitraAvailableAction(mitraId: string, available: boolean) {
+  try {
+    const auth = await requireAdmin()
+    if ('error' in auth) return { success: false, error: auth.error }
+
+    const adminClient = createAdminClient()
+    const { error } = await adminClient.from('mitras').update({ is_available: available }).eq('id', mitraId)
+    if (error) throw error
+
+    await adminClient.from('admin_activity_log').insert({
+      admin_id: auth.userId,
+      action: available ? 'activate_mitra' : 'deactivate_mitra',
+      resource_type: 'mitra',
+      resource_id: mitraId,
+      new_values: { is_available: available },
+    })
+
+    revalidatePath('/admin/mitra')
+    revalidatePath(`/admin/mitra/${mitraId}`)
+    return { success: true }
+  } catch (err) {
+    console.error('Set Mitra Available Error:', err)
+    return { success: false, error: (err instanceof Error ? err.message : 'Terjadi kesalahan.') }
+  }
+}
+

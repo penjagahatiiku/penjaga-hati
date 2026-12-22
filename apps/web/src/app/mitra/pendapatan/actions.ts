@@ -343,7 +343,7 @@ export async function requestWithdrawalAction(
       .select('setting_key, setting_value')
       .in('setting_key', ['min_withdrawal_amount', 'max_withdrawal_amount']);
     const wMap = new Map((wSettings ?? []).map((s) => [s.setting_key, s.setting_value]));
-    const minWithdrawal = Number(wMap.get('min_withdrawal_amount') ?? 50_000) || 50_000;
+    const minWithdrawal = Number(wMap.get('min_withdrawal_amount') ?? 100_000) || 100_000;
     const maxWithdrawal = Number(wMap.get('max_withdrawal_amount') ?? 50_000_000) || 50_000_000;
     if (input.amount < minWithdrawal) {
       return { success: false, error: `Minimum penarikan Rp ${minWithdrawal.toLocaleString('id-ID')}.` }

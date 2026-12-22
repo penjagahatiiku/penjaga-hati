@@ -60,6 +60,30 @@ export async function createDisputeAction(orderId: string, reason: string, descr
 }
 
 /**
+ * Daftar dispute untuk halaman admin. Tabel `order_disputes` tidak punya
+ * policy client (deny-by-design), jadi pembacaan wajib lewat service_role
+ * di sini setelah `requireAdmin`.
+ */
+export async function getDisputesAction() {
+  try {
+    const auth = await requireAdmin();
+    if ("error" in auth) return { success: false, error: auth.error };
+
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("order_disputes")
+      .select("id, order_id, raised_by_role, reason, description, status, resolution, created_at, orders:order_id (order_number, status)")
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+
+    return { success: true, data: data ?? [] };
+  } catch (err) {
+    console.error("getDisputesAction error:", err);
+    return { success: false, error: "Gagal memuat laporan sengketa." };
+  }
+}
+
+/**
  * Putus laporan sengketa oleh admin (ADR-0001).
  * Hanya dispute `open` yang boleh diputus (CAS), catatan resolusi wajib.
  * Keputusan tidak mengubah status order secara diam-diam; refund berjalan

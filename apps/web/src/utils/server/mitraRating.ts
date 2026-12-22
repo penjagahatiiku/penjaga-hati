@@ -19,5 +19,11 @@ export async function recalcMitraRating(adminClient: AdminClient, mitraId: strin
   const rows = reviews ?? []
   const avgRating = rows.length ? rows.reduce((sum, r) => sum + r.rating, 0) / rows.length : 0
 
-  await adminClient.from('mitras').update({ average_rating: Math.round(avgRating * 100) / 100 }).eq('id', mitraId)
+  await adminClient
+    .from('mitras')
+    .update({
+      average_rating: Math.round(avgRating * 100) / 100,
+      total_reviews: rows.length,
+    })
+    .eq('id', mitraId)
 }

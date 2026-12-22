@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
+import { computeCancellationRefund } from '@/utils/server/refund'
 
 /**
  * Get all orders for current user with pagination
@@ -157,7 +158,7 @@ export async function cancelOrderAction(orderId: string, reason: string) {
     // Get order to verify ownership and status
     const { data: order, error: orderError } = await adminClient
       .from('orders')
-      .select('id, user_id, status, start_datetime, package_id, payments (amount, status)')
+      .select('id, user_id, status, total_amount, start_datetime, package_id, created_at, expected_completion_time, payments (amount, status)')
       .eq('id', orderId)
       .single()
 
@@ -178,34 +179,8 @@ export async function cancelOrderAction(orderId: string, reason: string) {
       }
     }
 
-    // Calculate refund amount
-    const paymentData = order.payments
-    const payment = paymentData ? (Array.isArray(paymentData) ? paymentData[0] : paymentData) : null
-    let refundAmount = 0
-    if (payment && payment.status === 'verified') {
-      // Get refund percentage from settings
-      const { data: settings } = await adminClient
-        .from('system_settings')
-        .select('setting_value')
-        .eq('setting_key', 'cancellation_refund_percentage')
-        .single()
-
-      const refundPercentage = settings?.setting_value ? parseInt(settings.setting_value) : 100
-      refundAmount = (Number(payment.amount) * refundPercentage) / 100
-
-      // Kompensasi jam pertama (ADR-0001): batal <24 jam sebelum jadwal
-      // mulai dikurangi harga 1 jam paket, tidak boleh di bawah 0.
-      const startMs = order.start_datetime ? new Date(order.start_datetime).getTime() : NaN
-      if (Number.isFinite(startMs) && startMs - Date.now() < 24 * 60 * 60 * 1000 && order.package_id) {
-        const { data: pkg } = await adminClient
-          .from('service_packages')
-          .select('price_per_unit')
-          .eq('id', order.package_id)
-          .maybeSingle()
-        const firstHour = Number(pkg?.price_per_unit ?? 0)
-        if (firstHour > 0) refundAmount = Math.max(0, refundAmount - firstHour)
-      }
-    }
+    // Calculate refund amount (rumus satu sumber, sama dengan admin/owner)
+    const refundAmount = await computeCancellationRefund(adminClient, order)
 
     // CAS dulu: hanya status yang masih bisa dibatalkan yang boleh berubah.
     // Tanpa ini, cancel konkuren dengan completion bisa membalikkan order
@@ -342,7 +317,7 @@ export async function requestRefundAction(orderId: string, reason: string) {
     // Get order to verify ownership and status
     const { data: order, error: orderError } = await adminClient
       .from('orders')
-      .select('id, user_id, status, start_datetime, package_id, payments (amount, status)')
+      .select('id, user_id, status, total_amount, start_datetime, package_id, created_at, expected_completion_time, payments (amount, status)')
       .eq('id', orderId)
       .single()
 

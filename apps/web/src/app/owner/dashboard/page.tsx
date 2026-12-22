@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/utils/supabase/admin";
+import { getOwnerFinanceTotals } from "@/utils/server/ownerFinance";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/utils/auth/admin";
 import Link from "next/link";
@@ -25,24 +26,8 @@ export default async function OwnerDashboardPage() {
 
   const adminClient = createAdminClient();
 
-  // Komisi dari snapshot per order (bukan persen live): ubah setting tidak
-  // mengubah angka periode lama. Order tanpa snapshot memakai 15% darurat.
-  const { data: snapshotOrders } = await adminClient
-    .from("orders")
-    .select("total_amount, commission_rate, payments!inner(status)")
-    .eq("payments.status", "verified");
-  const totalCommissions = (snapshotOrders || []).reduce((acc, o) => {
-    const rate = o.commission_rate != null ? Number(o.commission_rate) : 15;
-    return acc + (Number(o.total_amount) * rate) / 100;
-  }, 0);
-
-  // Refund yang sudah dieksekusi mengurangi profit. Penarikan mitra adalah
-  // pokok pendapatan mitra, bukan biaya platform — tidak mengurangi profit.
-  const { data: cancellations } = await adminClient
-    .from("order_cancellations")
-    .select("refund_amount, refund_status")
-    .eq("refund_status", "processed");
-  const totalRefundsProcessed = (cancellations || []).reduce((acc, c) => acc + Number(c.refund_amount || 0), 0);
+  // Komisi snapshot + refund processed dari helper satu sumber.
+  const { totalCommissions, totalRefundsProcessed } = await getOwnerFinanceTotals(adminClient);
 
   // 2. Fetch Payments (Verified) for Revenue Stats
   const { data: payments } = await adminClient

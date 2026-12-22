@@ -8,7 +8,7 @@ import { getAdminDashboardDataAction } from "@/app/admin/pesanan/actions";
 import { toast } from "@/utils/toast";
 import AdminNotificationBell from "@/components/admin/AdminNotificationBell";
 
-function CountdownCell({ status, actualCompletionTime }: { status: string; actualCompletionTime: string | null }) {
+function CountdownCell({ status, actualCompletionTime, autoCompleteAfterHours = 5 }: { status: string; actualCompletionTime: string | null; autoCompleteAfterHours?: number }) {
   const [timeLeft, setTimeLeft] = useState<string>("");
 
   useEffect(() => {
@@ -18,7 +18,7 @@ function CountdownCell({ status, actualCompletionTime }: { status: string; actua
 
     const updateTimer = () => {
       const completionTime = new Date(actualCompletionTime).getTime();
-      const expirationTime = completionTime + 5 * 60 * 60 * 1000; // +5 hours
+      const expirationTime = completionTime + autoCompleteAfterHours * 60 * 60 * 1000;
       const now = Date.now();
       const diff = expirationTime - now;
 
@@ -36,7 +36,7 @@ function CountdownCell({ status, actualCompletionTime }: { status: string; actua
     const interval = setInterval(updateTimer, 1000);
 
     return () => clearInterval(interval);
-  }, [status, actualCompletionTime]);
+  }, [status, actualCompletionTime, autoCompleteAfterHours]);
 
   if (status === 'service_done') {
     return (
@@ -54,6 +54,7 @@ type RecentOrder = { id: string; patient_name?: string | null; status: string; a
 type DashboardInitialData = {
   stats: { totalRevenue: number; newOrders: number; activeMitras: number; pendingVerification: number };
   recentOrders: RecentOrder[];
+  autoCompleteAfterHours?: number;
 };
 
 export default function AdminDashboardClient({ initialData }: { initialData: DashboardInitialData }) {
@@ -265,7 +266,7 @@ export default function AdminDashboardClient({ initialData }: { initialData: Das
                       {getStatusBadge(order.status)}
                     </div>
                     <div className="col-span-2">
-                      <CountdownCell status={order.status} actualCompletionTime={order.actual_completion_time ?? null} />
+                      <CountdownCell status={order.status} actualCompletionTime={order.actual_completion_time ?? null} autoCompleteAfterHours={initialData.autoCompleteAfterHours ?? 5} />
                     </div>
                     <div className="col-span-2 flex gap-2">
                       <Link href={`/admin/pesanan/${order.id}`} className="rounded border border-slate-300 text-brand-navy font-medium text-xs px-3 py-1 bg-white hover:bg-slate-100 transition-colors">

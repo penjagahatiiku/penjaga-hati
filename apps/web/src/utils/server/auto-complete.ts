@@ -4,7 +4,9 @@ import type { createAdminClient } from '@/utils/supabase/admin'
 type AdminClient = ReturnType<typeof createAdminClient>
 
 /**
- * Selesaikan order `service_done` yang lewat 5 jam (> batas koreksi mitra).
+ * Selesaikan order `service_done` yang lewat batas setting
+ * `auto_complete_after_hours` (default 5 jam, satu sumber dengan RPC SQL
+ * dan UI dashboard admin).
  * Dipanggil HANYA oleh cron route terproteksi `CRON_SECRET`
  * (`app/api/cron/auto-complete/route.ts`).
  *
@@ -21,19 +23,27 @@ export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
     const { error: slaErr } = await adminClient.rpc('release_expired_assignments')
     if (slaErr) console.error('release_expired_assignments error:', slaErr)
 
-    // No-show (ADR-0001): mitra accept tapi tidak pernah tiba. Bukti paling
-    // awal yang bisa diverifikasi sistem adalah tidak adanya foto `arrived`
-    // setelah jadwal mulai + 60 menit. Strike dicatat RPC; order tetap
+    // No-show (ADR-0001): mitra belum tiba setelah jadwal mulai + 60 menit.
+    // Kriteria: status masih `accepted`/`in_transit` DAN tidak ada foto
+    // `arrived` (bukti tiba fisik wajib dari bucket order_photos). Mitra yang
+    // sudah tiba berstatus `arrived`+ sehingga tidak pernah kena. Order tetap
     // menunggu tindak lanjut admin (tidak dibatalkan otomatis di sini).
     const noShowCutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString()
     const { data: noShowOrders, error: noShowErr } = await adminClient
       .from('orders')
       .select('id, mitra_id')
-      .eq('status', 'accepted')
+      .in('status', ['accepted', 'in_transit'])
       .lte('start_datetime', noShowCutoff)
     if (noShowErr) console.error('no-show check error:', noShowErr)
     for (const order of noShowOrders ?? []) {
       if (!order.mitra_id) continue
+      const { data: arrivedPhotos } = await adminClient
+        .from('order_photos')
+        .select('id')
+        .eq('order_id', order.id)
+        .eq('step', 'arrived')
+        .limit(1)
+      if (arrivedPhotos && arrivedPhotos.length > 0) continue
       const { error: strikeErr } = await adminClient.rpc('record_mitra_strike', {
         p_mitra_id: order.mitra_id,
         p_order_id: order.id,
@@ -42,9 +52,15 @@ export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
       if (strikeErr) console.error(`no-show strike for order ${order.id}:`, strikeErr)
     }
 
-    const limitTime = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString()
+    const { data: acSetting } = await adminClient
+      .from('system_settings')
+      .select('setting_value')
+      .eq('setting_key', 'auto_complete_after_hours')
+      .maybeSingle()
+    const acHours = Math.max(1, parseInt(acSetting?.setting_value ?? '5', 10) || 5)
+    const limitTime = new Date(Date.now() - acHours * 60 * 60 * 1000).toISOString()
 
-    // Find service_done orders completed more than 5 hours ago
+    // Find service_done orders completed more than the setting limit ago
     const { data: expiredOrders, error: fetchErr } = await adminClient
       .from('orders')
       .select('id, mitra_id')
@@ -57,7 +73,7 @@ export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
     }
 
     if (expiredOrders && expiredOrders.length > 0) {
-      console.log(`Found ${expiredOrders.length} service_done orders expired for more than 5 hours. Auto-completing...`)
+      console.log(`Found ${expiredOrders.length} service_done orders expired for more than ${acHours} hours. Auto-completing...`)
       for (const order of expiredOrders) {
         // 1. Update order status to completed via RPC (this also adds to mitra balance)
         const { error: updateErr } = await adminClient.rpc('complete_order_transaction', {
@@ -77,7 +93,7 @@ export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
           event_type: 'completed',
           status_before: 'service_done',
           status_after: 'completed',
-          details: { note: 'Auto-completed by system after 5 hours' },
+          details: { note: `Auto-completed by system after ${acHours} hours` },
           triggered_by: 'system'
         })
       }

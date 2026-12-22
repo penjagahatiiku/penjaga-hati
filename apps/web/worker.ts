@@ -36,7 +36,7 @@ const worker = {
       console.log(`cron ${controller.cron} -> HTTP ${res.status}`);
     };
 
-    ctx.waitUntil(run());
+    ctx.waitUntil(run().catch((err) => console.error(`cron ${controller.cron} gagal:`, err)));
   },
 };
 

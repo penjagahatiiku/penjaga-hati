@@ -72,8 +72,9 @@ export default function MitraPendapatanPage() {
 
   const handleWithdraw = async () => {
     const amount = parseInt(withdrawAmount.replace(/\D/g, ""));
-    if (!amount || amount < 50000) {
-      toast.error("Minimum penarikan Rp 50.000");
+    // Batas resmi dari setting ditegakkan server action; UI hanya cek > 0.
+    if (!amount || amount <= 0) {
+      toast.error("Masukkan nominal penarikan yang valid.");
       return;
     }
     if (amount > summary.available_balance) {
@@ -379,15 +380,15 @@ export default function MitraPendapatanPage() {
             {/* Payment Flow — User */}
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 flex flex-col gap-5">
               <h3 className="font-black text-brand-navy text-lg flex items-center gap-2">
-                <CreditCard className="text-brand-alpine" /> Alur Pembayaran User (via Midtrans)
+                <CreditCard className="text-brand-alpine" /> Alur Pembayaran User (transfer manual)
               </h3>
               <div className="flex flex-col gap-3">
                 {[
                   { step: "1", label: "User melakukan booking layanan", desc: "User memilih paket dan jadwal, lalu klik Pesan Sekarang." },
-                  { step: "2", label: "User diarahkan ke halaman pembayaran", desc: "Sistem membuat Snap Token Midtrans dan membuka popup pembayaran." },
-                  { step: "3", label: "User memilih metode pembayaran", desc: "Mendukung Transfer Bank, GoPay, OVO, QRIS, Kartu Kredit, dll." },
-                  { step: "4", label: "Midtrans memproses pembayaran", desc: "Midtrans mengirim notifikasi webhook ke server setelah pembayaran berhasil." },
-                  { step: "5", label: "Order otomatis aktif", desc: "Status order berubah ke 'Menunggu Mitra'. Mitra mendapat notifikasi pesanan baru." },
+                  { step: "2", label: "User diarahkan ke instruksi transfer", desc: "Sistem menampilkan nomor rekening tujuan Penjaga Hati dan total tagihan." },
+                  { step: "3", label: "User mentransfer pembayaran", desc: "User melakukan transfer bank dari bank mana pun ke rekening Penjaga Hati di luar sistem." },
+                  { step: "4", label: "User mengunggah bukti transfer", desc: "Bukti transfer diverifikasi admin secara manual sebelum pesanan diteruskan ke mitra." },
+                  { step: "5", label: "Order aktif setelah verifikasi", desc: "Status order berubah ke 'Menunggu Mitra'. Mitra mendapat notifikasi pesanan baru." },
                 ].map((item, i) => (
                   <div key={i} className="flex gap-4 items-start">
                     <div className="w-8 h-8 rounded-full bg-brand-navy text-white flex items-center justify-center shrink-0 font-black text-sm shadow-md">
@@ -409,8 +410,8 @@ export default function MitraPendapatanPage() {
               </h3>
               <div className="flex flex-col gap-3">
                 {[
-                  { step: "1", label: "Order selesai & pembayaran diverifikasi", desc: "Saldo Anda bertambah secara otomatis setelah order selesai dan pembayaran terverifikasi Midtrans." },
-                  { step: "2", label: "Klik tombol Tarik Dana", desc: "Masukkan jumlah yang ingin ditarik. Minimum penarikan Rp 50.000." },
+                  { step: "1", label: "Order selesai & pembayaran diverifikasi", desc: "Saldo Anda bertambah secara otomatis setelah order selesai dan pembayaran terverifikasi admin." },
+                  { step: "2", label: "Klik tombol Tarik Dana", desc: "Masukkan jumlah yang ingin ditarik. Minimum penarikan mengikuti pengaturan platform." },
                   { step: "3", label: "Permintaan dikirim ke Admin", desc: "Admin menerima notifikasi dan akan memverifikasi permintaan penarikan Anda." },
                   { step: "4", label: "Admin mentransfer dana", desc: "Admin mentransfer ke rekening bank yang terdaftar di profil Anda (BCA/Mandiri/BRI/BNI)." },
                   { step: "5", label: "Dana masuk ke rekening", desc: "Proses 1×24 jam di hari kerja. Anda akan mendapat konfirmasi setelah berhasil." },

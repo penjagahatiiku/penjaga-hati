@@ -8,12 +8,13 @@ import { completeOrderViaServer } from './mobileApi';
  */
 
 // Status yang dianggap "aktif" (sedang berjalan) — sama dengan app/index.tsx
+// `transit` tidak ada di kolom status (hanya current_step lama), jadi tidak
+// dimasukkan ke daftar query ini.
 export const ACTIVE_ORDER_STATUSES = [
   'pending_payment',
   'waiting_mitra',
   'accepted',
   'in_transit',
-  'transit',
   'arrived',
   'in_progress',
   'service_done',

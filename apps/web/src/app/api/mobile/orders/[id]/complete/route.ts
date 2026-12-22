@@ -1,23 +1,6 @@
-import { createClient } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/utils/supabase/admin'
-
-/** Validasi JWT Supabase mobile dari header Authorization: Bearer <token>. */
-async function requireMobileUser(req: NextRequest) {
-  const header = req.headers.get('authorization') ?? ''
-  const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
-  if (!token) return null
-
-  const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  })
-  const {
-    data: { user },
-    error,
-  } = await anon.auth.getUser(token)
-  if (error || !user) return null
-  return user
-}
+import { requireMobileUser } from '@/utils/server/mobileAuth'
 
 /**
  * POST /api/mobile/orders/[id]/complete

@@ -2,9 +2,8 @@
 
 import { AlertCircle, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
-import { resolveDisputeAction } from "@/utils/server/disputes";
+import { resolveDisputeAction, getDisputesAction } from "@/utils/server/disputes";
 
 type DisputeRow = {
   id: string;
@@ -19,7 +18,6 @@ type DisputeRow = {
 };
 
 export default function AdminSengketaPage() {
-  const supabase = createClient();
   const [disputes, setDisputes] = useState<DisputeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -30,20 +28,14 @@ export default function AdminSengketaPage() {
   const fetchDisputes = useCallback(async () => {
     setLoading(true);
     setErrorMsg(null);
-    try {
-      const { data, error } = await supabase
-        .from("order_disputes")
-        .select("id, order_id, raised_by_role, reason, description, status, resolution, created_at, orders:order_id (order_number, status)")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      setDisputes((data || []) as unknown as DisputeRow[]);
-    } catch (err) {
-      console.error("fetch disputes:", err);
-      setErrorMsg("Gagal memuat laporan sengketa.");
-    } finally {
-      setLoading(false);
+    const res = await getDisputesAction();
+    if (!res.success) {
+      console.error("fetch disputes:", res.error);
+      setErrorMsg(res.error ?? "Gagal memuat laporan sengketa.");
+    } else {
+      setDisputes((res.data || []) as unknown as DisputeRow[]);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setLoading(false);
   }, []);
 
   useEffect(() => {

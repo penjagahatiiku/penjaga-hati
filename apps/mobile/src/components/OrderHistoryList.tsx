@@ -69,7 +69,7 @@ export default function OrderHistoryList({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'active' | 'completed' | 'cancelled'>('all');
 
-  const ACTIVE_STATUSES = ['pending_payment', 'waiting_mitra', 'accepted', 'in_transit', 'transit', 'arrived', 'in_progress', 'service_done'];
+  const ACTIVE_STATUSES = ['pending_payment', 'waiting_mitra', 'accepted', 'in_transit', 'arrived', 'in_progress', 'service_done'];
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

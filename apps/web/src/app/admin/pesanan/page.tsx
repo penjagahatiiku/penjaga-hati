@@ -66,7 +66,7 @@ export default async function AdminPesananPage() {
   const { data: activeOrders } = await adminClient
     .from("orders")
     .select("mitra_id")
-    .in("status", ["accepted", "accepted_by_mitra", "in_transit", "arrived", "in_progress", "service_done"])
+    .in("status", ["accepted", "in_transit", "arrived", "in_progress", "service_done"])
     .not("mitra_id", "is", null);
   const loadByMitra = new Map<string, number>();
   for (const o of activeOrders ?? []) loadByMitra.set(o.mitra_id, (loadByMitra.get(o.mitra_id) ?? 0) + 1);

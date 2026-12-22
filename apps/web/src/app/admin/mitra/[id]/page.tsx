@@ -6,10 +6,10 @@ import Link from "next/link";
 import { 
   ArrowLeft, Star, User, Phone, Mail, Key,
   Award,
-  CreditCard, Loader2, Calendar, Activity, Edit2, X, Eye, EyeOff, FileCheck2
+  CreditCard, Loader2, Calendar, Activity, Edit2, X, Eye, EyeOff, FileCheck2, AlertCircle
 } from "lucide-react";
 import { toast } from "@/utils/toast";
-import { getMitraDetailAction, adminEditMitraAction, getMitraDocumentsAction, verifyMitraDocumentAction } from "../actions";
+import { getMitraDetailAction, adminEditMitraAction, getMitraDocumentsAction, verifyMitraDocumentAction, getMitraStrikesAction, waiveMitraStrikeAction, setMitraAvailableAction } from "../actions";
 import ApproveMitraButton from "@/components/actions/admin/ApproveMitraButton";
 import RejectMitraButton from "@/components/actions/admin/RejectMitraButton";
 import SuspendMitraButton from "@/components/actions/admin/SuspendMitraButton";
@@ -25,6 +25,7 @@ type MitraUser = {
 type MitraDetail = {
   id: string;
   is_verified: boolean | null;
+  is_available: boolean | null;
   gender: string | null;
   average_rating: number | null;
   specializations: string[] | null;
@@ -52,6 +53,15 @@ type MitraDocument = {
   rejection_reason: string | null;
 };
 
+type MitraStrike = {
+  id: string;
+  order_id: string | null;
+  reason: string;
+  occurred_at: string;
+  waived_at: string | null;
+  waiver_reason: string | null;
+};
+
 type MitraEditPayload = {
   full_name: string;
   phone: string;
@@ -72,6 +82,7 @@ export default function MitraDetailPage() {
   const [mitraData, setMitraData] = useState<MitraDetail | null>(null);
   const [orders, setOrders] = useState<MitraOrder[]>([]);
   const [documents, setDocuments] = useState<MitraDocument[]>([]);
+  const [strikes, setStrikes] = useState<MitraStrike[]>([]);
   const [loading, setLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [docNowMs] = useState(() => Date.now());
@@ -97,6 +108,8 @@ export default function MitraDetailPage() {
       setOrders(result.data.orders);
       const docRes = await getMitraDocumentsAction(mitraId);
       if (docRes.success && docRes.data) setDocuments(docRes.data);
+      const strikeRes = await getMitraStrikesAction(mitraId);
+      if (strikeRes.success && strikeRes.data) setStrikes(strikeRes.data as MitraStrike[]);
     } else {
       toast.error("Gagal Memuat Detail", result.error || "Gagal memuat detail mitra");
     }
@@ -337,6 +350,51 @@ export default function MitraDetailPage() {
                 </div>
               ))
             )}
+          </div>
+
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col gap-4">
+            <h3 className="font-bold text-brand-navy flex items-center gap-2">
+              <AlertCircle size={18} className="text-brand-evergreen" /> Strike Mitra (ADR-0001)
+            </h3>
+            {strikes.length === 0 ? (
+              <p className="text-sm text-gray-500 italic">Belum ada strike.</p>
+            ) : (
+              strikes.map((strike) => (
+                <div key={strike.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3 border-gray-100">
+                  <div className="flex flex-col">
+                    <span className="text-sm font-semibold text-brand-navy">{strike.reason}</span>
+                    <span className="text-[11px] text-gray-500">
+                      {new Date(strike.occurred_at).toLocaleDateString('id-ID')}
+                      {strike.order_id ? ` · Order ${strike.order_id.slice(0, 8).toUpperCase()}` : ''}
+                      {strike.waived_at ? ` · Dibebaskan: ${strike.waiver_reason || '-'}` : ' · Aktif'}
+                    </span>
+                  </div>
+                  {!strike.waived_at && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={async () => {
+                          const reason = window.prompt('Alasan waiver (bukti medis/kematian keluarga, min 5 karakter):');
+                          if (!reason) return;
+                          const res = await waiveMitraStrikeAction(strike.id, reason);
+                          if (res.success) { toast.success('Strike dibebaskan'); fetchDetail(); } else toast.error('Gagal', res.error);
+                        }}
+                        className="text-xs font-bold px-3 py-1.5 rounded-lg bg-brand-evergreen text-white hover:bg-emerald-700"
+                      >Bebaskan (Waive)</button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+            <button
+              onClick={async () => {
+                const available = !(mitraData as unknown as { is_available?: boolean | null })?.is_available;
+                const res = await setMitraAvailableAction(mitraId, available);
+                if (res.success) { toast.success(available ? 'Mitra diaktifkan kembali' : 'Mitra dinonaktifkan'); fetchDetail(); } else toast.error('Gagal', res.error);
+              }}
+              className="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 text-brand-navy hover:bg-slate-50 self-start"
+            >
+              {(mitraData as unknown as { is_available?: boolean | null })?.is_available === false ? 'Aktifkan Mitra Kembali' : 'Nonaktifkan Mitra'}
+            </button>
           </div>
         {/* Kolom Kanan: Detail & Riwayat Pesanan */}
         <div className="lg:col-span-2 flex flex-col gap-6">

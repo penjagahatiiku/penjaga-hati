@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { createClient } from '@/utils/supabase/server'
+import { computeCancellationRefund } from '@/utils/server/refund'
 
 /**
  * SECURITY: verify the current session belongs to an owner.
@@ -353,7 +354,7 @@ export async function ownerUpdateOrderStatus(orderId: string, status: string, ow
     // Get old order data for audit
     const { data: oldOrder } = await adminClient
       .from('orders')
-      .select('status, mitra_id')
+      .select('status, mitra_id, total_amount, start_datetime, package_id, created_at, expected_completion_time')
       .eq('id', orderId)
       .single()
 
@@ -378,6 +379,20 @@ export async function ownerUpdateOrderStatus(orderId: string, status: string, ow
         .select('id')
       if (error) throw error
       if (!cancelledRows?.length) return { success: false, error: 'Status pesanan sudah berubah, coba lagi.' }
+    }
+
+    // Cancel oleh owner wajib mencatat refund seperti admin (rumus satu
+    // sumber). Tanpa ini order cancelled tanpa jejak uang.
+    if (status === 'cancelled') {
+      const refundAmount = await computeCancellationRefund(adminClient, { ...oldOrder, id: orderId })
+      await adminClient.from('order_cancellations').upsert({
+        order_id: orderId,
+        cancelled_by: 'owner',
+        reason: `Dibatalkan owner (status sebelumnya: ${oldOrder.status})`,
+        refund_status: 'pending',
+        refund_amount: refundAmount,
+        cancelled_at: new Date().toISOString(),
+      }, { onConflict: 'order_id' })
     }
 
     // Log to activity log

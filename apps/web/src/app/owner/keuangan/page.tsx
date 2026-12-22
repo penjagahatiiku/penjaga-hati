@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/utils/supabase/admin";
+import { getOwnerFinanceTotals } from "@/utils/server/ownerFinance";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/utils/auth/admin";
 import KeuanganClient, { type WithdrawalRow, type PaymentRow } from "./KeuanganClient";
@@ -12,25 +13,8 @@ export default async function OwnerKeuanganPage() {
 
   const adminClient = createAdminClient();
 
-  // Komisi snapshot per order (bukan persen live) + refund tereksekusi.
-  // Penarikan mitra adalah pokok pendapatan mitra, bukan biaya platform.
-  const { data: snapshotOrders } = await adminClient
-    .from("orders")
-    .select("total_amount, commission_rate, payments!inner(status)")
-    .eq("payments.status", "verified");
-  const totalCommissions = (snapshotOrders || []).reduce((acc, o) => {
-    const rate = o.commission_rate != null ? Number(o.commission_rate) : 15;
-    return acc + (Number(o.total_amount) * rate) / 100;
-  }, 0);
-
-  const { data: cancellations } = await adminClient
-    .from("order_cancellations")
-    .select("refund_amount")
-    .eq("refund_status", "processed");
-  const totalRefundsProcessed = (cancellations || []).reduce((acc, c) => acc + Number(c.refund_amount || 0), 0);
-
-  const { data: mitraBalances } = await adminClient.from("mitras").select("balance");
-  const totalMitraLiability = (mitraBalances || []).reduce((acc, m) => acc + Number(m.balance || 0), 0);
+  // Komisi snapshot + refund + liabilitas dari helper satu sumber.
+  const { totalCommissions, totalRefundsProcessed, totalMitraLiability } = await getOwnerFinanceTotals(adminClient);
 
   // 3. Fetch withdrawals
   const { data: withdrawals, error: withdrawalsErr } = await adminClient
