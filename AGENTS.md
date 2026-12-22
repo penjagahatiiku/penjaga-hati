@@ -18,3 +18,17 @@ This version has breaking changes — APIs, conventions, and file structure may 
 ## Catatan
 - File `.env.local` dan `.env` mengandung secret, jangan tampilkan di chat maupun artifact.
 - Perintah destruktif butuh konfirmasi eksplisit.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues di repo ini (`penjaga-hatiiku/penjaga-hati`), dikelola lewat `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Lima label default: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` di root + ADR di `docs/adr/`. See `docs/agents/domain.md`.
