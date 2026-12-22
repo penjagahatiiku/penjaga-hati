@@ -50,14 +50,21 @@ export type PaymentRow = {
 interface KeuanganClientProps {
   withdrawals: WithdrawalRow[];
   payments: PaymentRow[];
-  commPercent: number;
+  /** Komisi snapshot per order, dihitung server. */
+  totalCommissions: number;
+  /** Refund yang sudah dieksekusi (order_cancellations processed). */
+  totalRefundsProcessed: number;
+  /** Total saldo mitra yang masih tertahan (liabilitas, bukan biaya). */
+  totalMitraLiability: number;
   ownerId: string;
 }
 
 export default function KeuanganClient({
   withdrawals,
   payments,
-  commPercent,
+  totalCommissions,
+  totalRefundsProcessed,
+  totalMitraLiability,
   ownerId,
 }: KeuanganClientProps) {
   const [activeTab, setActiveTab] = useState<"withdrawals" | "payments">("withdrawals");
@@ -81,15 +88,12 @@ export default function KeuanganClient({
   // 1. Calculate financial statistics
   const verifiedPayments = payments.filter((p) => p.status === "verified");
   const totalRevenue = verifiedPayments.reduce((acc, p) => acc + Number(p.amount), 0);
-  const totalCommissions = totalRevenue * (commPercent / 100);
-
-  const completedWithdrawals = withdrawals.filter((w) => w.status === "completed");
-  const totalPaidWithdrawals = completedWithdrawals.reduce((acc, w) => acc + Number(w.amount), 0);
 
   const pendingWithdrawals = withdrawals.filter((w) => w.status === "pending");
   const totalPendingWithdrawals = pendingWithdrawals.reduce((acc, w) => acc + Number(w.amount), 0);
 
-  const netProfit = totalCommissions - totalPaidWithdrawals;
+  // Penarikan mitra adalah pokok pendapatan mitra, bukan biaya platform.
+  const netProfit = totalCommissions - totalRefundsProcessed;
 
   // 2. Filter withdrawals
   const filteredWithdrawals = withdrawals.filter((w) => {
@@ -208,16 +212,16 @@ export default function KeuanganClient({
             color: "bg-emerald-600",
           },
           {
-            title: `Komisi Platform (${commPercent}%)`,
+            title: "Komisi Platform",
             value: formatCurrency(totalCommissions),
-            desc: "Pendapatan kotor platform",
+            desc: "Snapshot per order (tetap saat setting berubah)",
             icon: Percent,
             color: "bg-teal-600",
           },
           {
             title: "Profit Bersih Platform",
             value: formatCurrency(netProfit),
-            desc: "Komisi dikurangi penarikan mitra",
+            desc: "Komisi dikurangi refund yang sudah dieksekusi",
             icon: CreditCard,
             color: netProfit >= 0 ? "bg-emerald-700" : "bg-red-600",
           },
@@ -227,6 +231,13 @@ export default function KeuanganClient({
             desc: `${pendingWithdrawals.length} pengajuan penarikan aktif`,
             icon: Clock,
             color: "bg-amber-600",
+          },
+          {
+            title: "Saldo Mitra Tertahan",
+            value: formatCurrency(totalMitraLiability),
+            desc: "Liabilitas — bukan pengurang profit",
+            icon: CreditCard,
+            color: "bg-slate-600",
           },
         ].map((card, idx) => (
           <div 

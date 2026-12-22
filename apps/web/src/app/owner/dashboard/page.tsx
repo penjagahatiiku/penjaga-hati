@@ -25,13 +25,24 @@ export default async function OwnerDashboardPage() {
 
   const adminClient = createAdminClient();
 
-  // 1. Fetch System Settings (Commission Percentage)
-  const { data: settingData } = await adminClient
-    .from("system_settings")
-    .select("setting_value")
-    .eq("setting_key", "commission_percentage")
-    .single();
-  const commPercent = settingData ? parseFloat(settingData.setting_value) : 15;
+  // Komisi dari snapshot per order (bukan persen live): ubah setting tidak
+  // mengubah angka periode lama. Order tanpa snapshot memakai 15% darurat.
+  const { data: snapshotOrders } = await adminClient
+    .from("orders")
+    .select("total_amount, commission_rate, payments!inner(status)")
+    .eq("payments.status", "verified");
+  const totalCommissions = (snapshotOrders || []).reduce((acc, o) => {
+    const rate = o.commission_rate != null ? Number(o.commission_rate) : 15;
+    return acc + (Number(o.total_amount) * rate) / 100;
+  }, 0);
+
+  // Refund yang sudah dieksekusi mengurangi profit. Penarikan mitra adalah
+  // pokok pendapatan mitra, bukan biaya platform — tidak mengurangi profit.
+  const { data: cancellations } = await adminClient
+    .from("order_cancellations")
+    .select("refund_amount, refund_status")
+    .eq("refund_status", "processed");
+  const totalRefundsProcessed = (cancellations || []).reduce((acc, c) => acc + Number(c.refund_amount || 0), 0);
 
   // 2. Fetch Payments (Verified) for Revenue Stats
   const { data: payments } = await adminClient
@@ -40,7 +51,6 @@ export default async function OwnerDashboardPage() {
 
   const verifiedPayments = payments?.filter(p => p.status === 'verified') || [];
   const totalRevenue = verifiedPayments.reduce((acc, p) => acc + Number(p.amount), 0);
-  const totalCommissions = totalRevenue * (commPercent / 100);
 
   // --- AGGREGATION LOGIC FOR CHARTS ---
   const today = new Date();
@@ -109,14 +119,11 @@ export default async function OwnerDashboardPage() {
     .from("mitra_withdrawals")
     .select("amount, status");
 
-  const completedWithdrawals = withdrawals?.filter(w => w.status === 'completed') || [];
-  const totalWithdrawalsAmount = completedWithdrawals.reduce((acc, w) => acc + Number(w.amount), 0);
-
   const pendingWithdrawals = withdrawals?.filter(w => w.status === 'pending') || [];
   const totalPendingWithdrawalsAmount = pendingWithdrawals.reduce((acc, w) => acc + Number(w.amount), 0);
 
-  // Net Profit
-  const netProfit = totalCommissions - totalWithdrawalsAmount;
+  // Net Profit: komisi snapshot dikurangi refund yang sudah dieksekusi.
+  const netProfit = totalCommissions - totalRefundsProcessed;
 
   // 4. Fetch Users (Customers vs Mitras)
   const { count: totalUsers } = await adminClient
@@ -173,9 +180,9 @@ export default async function OwnerDashboardPage() {
       textColor: "text-white"
     },
     {
-      title: `Komisi Platform (${commPercent}%)`,
+      title: "Komisi Platform",
       value: formatCurrency(totalCommissions),
-      desc: "Pendapatan kotor platform",
+      desc: "Snapshot per order (tetap saat setting berubah)",
       icon: Percent,
       color: "bg-teal-600",
       textColor: "text-white"
@@ -183,7 +190,7 @@ export default async function OwnerDashboardPage() {
     {
       title: "Profit Bersih Platform",
       value: formatCurrency(netProfit),
-      desc: "Komisi dikurangi penarikan mitra",
+      desc: "Komisi dikurangi refund yang sudah dieksekusi",
       icon: CreditCard,
       color: netProfit >= 0 ? "bg-emerald-700" : "bg-red-600",
       textColor: "text-white"

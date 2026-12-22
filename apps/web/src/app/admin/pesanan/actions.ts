@@ -130,7 +130,7 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
     // Get old order data for audit & checks
     const { data: oldOrder } = await adminClient
       .from('orders')
-      .select('status, mitra_id, total_amount')
+      .select('status, mitra_id, total_amount, start_datetime, package_id')
       .eq('id', orderId)
       .single();
 
@@ -200,6 +200,18 @@ export async function updateOrderStatusAction(orderId: string, status: string) {
           const prorata = Math.round(totalAmount * remainingRatio * 100) / 100;
           refundAmount = Math.min(refundAmount, prorata);
         }
+      }
+      // Kompensasi jam pertama (ADR-0001): batal <24 jam sebelum jadwal
+      // mulai dikurangi harga 1 jam paket, tidak boleh di bawah 0.
+      const startMs = oldOrder.start_datetime ? new Date(oldOrder.start_datetime).getTime() : NaN;
+      if (Number.isFinite(startMs) && startMs - Date.now() < 24 * 60 * 60 * 1000 && oldOrder.package_id) {
+        const { data: pkg } = await adminClient
+          .from('service_packages')
+          .select('price_per_unit')
+          .eq('id', oldOrder.package_id)
+          .maybeSingle();
+        const firstHour = Number(pkg?.price_per_unit ?? 0);
+        if (firstHour > 0) refundAmount = Math.max(0, refundAmount - firstHour);
       }
       await adminClient.from('order_cancellations').upsert({
         order_id: orderId,

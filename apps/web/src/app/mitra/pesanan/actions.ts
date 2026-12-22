@@ -210,7 +210,7 @@ export async function rejectOrderAction(
     const adminClient = createAdminClient()
     const { data: order, error: orderError } = await adminClient
       .from('orders')
-      .select('id, mitra_id, status')
+      .select('id, mitra_id, status, start_datetime')
       .eq('id', orderId)
       .single()
 
@@ -241,6 +241,18 @@ export async function rejectOrderAction(
     if (updateError) throw updateError
     if (!rejectedRows?.length) {
       return { success: false, error: 'Status pesanan sudah berubah, coba lagi.' }
+    }
+
+    // Strike (ADR-0001): menolak <24 jam sebelum jadwal mulai = late_cancel.
+    // Order yang belum ada jadwalnya tidak distrike.
+    const startMs = order.start_datetime ? new Date(order.start_datetime).getTime() : NaN
+    if (Number.isFinite(startMs) && startMs - Date.now() < 24 * 60 * 60 * 1000) {
+      const { error: strikeErr } = await adminClient.rpc('record_mitra_strike', {
+        p_mitra_id: mitraId,
+        p_order_id: orderId,
+        p_reason: 'late_cancel',
+      })
+      if (strikeErr) console.error('late_cancel strike error:', strikeErr)
     }
 
     revalidatePath('/mitra/pesanan')

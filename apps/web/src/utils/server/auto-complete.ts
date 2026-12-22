@@ -21,6 +21,27 @@ export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
     const { error: slaErr } = await adminClient.rpc('release_expired_assignments')
     if (slaErr) console.error('release_expired_assignments error:', slaErr)
 
+    // No-show (ADR-0001): mitra accept tapi tidak pernah tiba. Bukti paling
+    // awal yang bisa diverifikasi sistem adalah tidak adanya foto `arrived`
+    // setelah jadwal mulai + 60 menit. Strike dicatat RPC; order tetap
+    // menunggu tindak lanjut admin (tidak dibatalkan otomatis di sini).
+    const noShowCutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const { data: noShowOrders, error: noShowErr } = await adminClient
+      .from('orders')
+      .select('id, mitra_id')
+      .eq('status', 'accepted')
+      .lte('start_datetime', noShowCutoff)
+    if (noShowErr) console.error('no-show check error:', noShowErr)
+    for (const order of noShowOrders ?? []) {
+      if (!order.mitra_id) continue
+      const { error: strikeErr } = await adminClient.rpc('record_mitra_strike', {
+        p_mitra_id: order.mitra_id,
+        p_order_id: order.id,
+        p_reason: 'no_show',
+      })
+      if (strikeErr) console.error(`no-show strike for order ${order.id}:`, strikeErr)
+    }
+
     const limitTime = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString()
 
     // Find service_done orders completed more than 5 hours ago

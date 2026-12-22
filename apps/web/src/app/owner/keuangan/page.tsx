@@ -12,13 +12,25 @@ export default async function OwnerKeuanganPage() {
 
   const adminClient = createAdminClient();
 
-  // 2. Fetch System settings (commissions)
-  const { data: settingData } = await adminClient
-    .from("system_settings")
-    .select("setting_value")
-    .eq("setting_key", "commission_percentage")
-    .single();
-  const commPercent = settingData ? parseFloat(settingData.setting_value) : 15;
+  // Komisi snapshot per order (bukan persen live) + refund tereksekusi.
+  // Penarikan mitra adalah pokok pendapatan mitra, bukan biaya platform.
+  const { data: snapshotOrders } = await adminClient
+    .from("orders")
+    .select("total_amount, commission_rate, payments!inner(status)")
+    .eq("payments.status", "verified");
+  const totalCommissions = (snapshotOrders || []).reduce((acc, o) => {
+    const rate = o.commission_rate != null ? Number(o.commission_rate) : 15;
+    return acc + (Number(o.total_amount) * rate) / 100;
+  }, 0);
+
+  const { data: cancellations } = await adminClient
+    .from("order_cancellations")
+    .select("refund_amount")
+    .eq("refund_status", "processed");
+  const totalRefundsProcessed = (cancellations || []).reduce((acc, c) => acc + Number(c.refund_amount || 0), 0);
+
+  const { data: mitraBalances } = await adminClient.from("mitras").select("balance");
+  const totalMitraLiability = (mitraBalances || []).reduce((acc, m) => acc + Number(m.balance || 0), 0);
 
   // 3. Fetch withdrawals
   const { data: withdrawals, error: withdrawalsErr } = await adminClient
@@ -93,7 +105,9 @@ export default async function OwnerKeuanganPage() {
       <KeuanganClient
         withdrawals={(withdrawals || []) as unknown as WithdrawalRow[]}
         payments={mappedPayments}
-        commPercent={commPercent}
+        totalCommissions={totalCommissions}
+        totalRefundsProcessed={totalRefundsProcessed}
+        totalMitraLiability={totalMitraLiability}
         ownerId={ownerId}
       />
     </div>

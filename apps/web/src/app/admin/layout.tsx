@@ -17,6 +17,7 @@ import {
   Menu,
   LogOut,
   MessageSquare,
+  ShieldAlert,
   Settings,
   History,
   Package,
@@ -120,6 +121,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       items: [
         { name: "Pesanan", href: "/admin/pesanan", icon: FileText, badge: stats.pendingOrders, badgeColor: "bg-brand-alpine" },
         { name: "Pembayaran", href: "/admin/verifikasi", icon: CreditCard, badge: stats.pendingPayments, badgeColor: "bg-red-500" },
+        { name: "Sengketa", href: "/admin/sengketa", icon: ShieldAlert },
       ]
     },
     {

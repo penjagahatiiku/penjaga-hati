@@ -2,6 +2,7 @@
 
 import { createClient as createServerClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { requireAdmin } from "@/utils/auth/admin";
 
 /**
  * Buat laporan sengketa dari user/mitra pemilik pesanan.
@@ -55,5 +56,59 @@ export async function createDisputeAction(orderId: string, reason: string, descr
     return { success: true };
   } catch (err) {
     return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal membuat laporan" };
+  }
+}
+
+/**
+ * Putus laporan sengketa oleh admin (ADR-0001).
+ * Hanya dispute `open` yang boleh diputus (CAS), catatan resolusi wajib.
+ * Keputusan tidak mengubah status order secara diam-diam; refund berjalan
+ * lewat jalur `order_cancellations` yang sudah ada bila admin memintanya.
+ */
+export async function resolveDisputeAction(
+  disputeId: string,
+  decision: "resolved" | "rejected",
+  resolution: string,
+) {
+  try {
+    const auth = await requireAdmin();
+    if ("error" in auth) return { success: false, error: auth.error };
+    if (decision !== "resolved" && decision !== "rejected") {
+      return { success: false, error: "Keputusan tidak valid." };
+    }
+
+    const cleanResolution = resolution.trim();
+    if (cleanResolution.length < 5 || cleanResolution.length > 1000) {
+      return { success: false, error: "Catatan resolusi wajib diisi (5-1000 karakter)." };
+    }
+
+    const admin = createAdminClient();
+    const { data: rows, error } = await admin
+      .from("order_disputes")
+      .update({
+        status: decision,
+        resolution: cleanResolution,
+        resolved_by: auth.userId,
+        resolved_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", disputeId)
+      .eq("status", "open")
+      .select("id, order_id");
+    if (error) throw error;
+    if (!rows?.length) return { success: false, error: "Laporan sudah diputus atau tidak ditemukan." };
+
+    await admin.from("admin_activity_log").insert({
+      admin_id: auth.userId,
+      action: "resolve_dispute",
+      resource_type: "order_dispute",
+      resource_id: disputeId,
+      new_values: { status: decision, resolution: cleanResolution, order_id: rows[0].order_id },
+    });
+
+    return { success: true };
+  } catch (err) {
+    console.error("resolveDisputeAction error:", err);
+    return { success: false, error: "Gagal memutus laporan." };
   }
 }

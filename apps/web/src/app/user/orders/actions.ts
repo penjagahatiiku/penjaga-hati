@@ -157,7 +157,7 @@ export async function cancelOrderAction(orderId: string, reason: string) {
     // Get order to verify ownership and status
     const { data: order, error: orderError } = await adminClient
       .from('orders')
-      .select('id, user_id, status, payments (amount, status)')
+      .select('id, user_id, status, start_datetime, package_id, payments (amount, status)')
       .eq('id', orderId)
       .single()
 
@@ -192,6 +192,19 @@ export async function cancelOrderAction(orderId: string, reason: string) {
 
       const refundPercentage = settings?.setting_value ? parseInt(settings.setting_value) : 100
       refundAmount = (Number(payment.amount) * refundPercentage) / 100
+
+      // Kompensasi jam pertama (ADR-0001): batal <24 jam sebelum jadwal
+      // mulai dikurangi harga 1 jam paket, tidak boleh di bawah 0.
+      const startMs = order.start_datetime ? new Date(order.start_datetime).getTime() : NaN
+      if (Number.isFinite(startMs) && startMs - Date.now() < 24 * 60 * 60 * 1000 && order.package_id) {
+        const { data: pkg } = await adminClient
+          .from('service_packages')
+          .select('price_per_unit')
+          .eq('id', order.package_id)
+          .maybeSingle()
+        const firstHour = Number(pkg?.price_per_unit ?? 0)
+        if (firstHour > 0) refundAmount = Math.max(0, refundAmount - firstHour)
+      }
     }
 
     // CAS dulu: hanya status yang masih bisa dibatalkan yang boleh berubah.
@@ -329,7 +342,7 @@ export async function requestRefundAction(orderId: string, reason: string) {
     // Get order to verify ownership and status
     const { data: order, error: orderError } = await adminClient
       .from('orders')
-      .select('id, user_id, status, payments (amount, status)')
+      .select('id, user_id, status, start_datetime, package_id, payments (amount, status)')
       .eq('id', orderId)
       .single()
 
