@@ -6,6 +6,7 @@ Batas keras (tidak berubah):
 - Alur uang tetap manual sampai DOKU diterima user. Tidak ada checkout gateway di desain.
 - Rumus ADR-0001 tetap: booking pilih mitra langsung ATAU auto-dispatch, SLA timeout existing, saldo kredit di completed.
 - Fitur existing tidak hilang; yang kurang ditambah sebagai komponen/celah yang ditandai, bukan dikarang sebagai sudah ada.
+- Otomatisasi mitra Fase A saja (keputusan user 24 Des 2026): satu tombol pintar per langkah + GPS foreground sebagai pemicu penonjolan tombol + pengingat terjadwal. BUKAN 0 klik penuh: foto tiba/progres dan selesai tetap aksi mitra (bukti). Background GPS/geofence Fase B ditunda.
 
 Langkah dan bukti:
 1. Fondasi desain Figma: variabel token (brand navy/evergreen/alpine dari globals.css, skala spasi, radius), text styles. Bukti: screenshot halaman fondasi.
