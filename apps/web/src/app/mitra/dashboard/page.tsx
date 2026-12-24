@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { redirect } from "next/navigation";
+import MitraOnlineCard from "@/components/actions/mitra/MitraOnlineCard";
 
 export default async function MitraDashboardPage() {
   const supabase = await createClient();
@@ -105,6 +106,15 @@ export default async function MitraDashboardPage() {
           </span>
         </div>
       </div>
+
+      {/* Kartu Online + GPS: tugas utama mitra di atas statistik */}
+      <MitraOnlineCard
+        mitraId={mitra.id}
+        initialAvailable={Boolean(mitra.is_available)}
+        isVerified={Boolean(mitra.is_verified)}
+        hasBankDetails={Boolean(mitra.bank_name?.trim() && mitra.bank_account_number?.trim() && mitra.bank_account_name?.trim())}
+        locationUpdatedAt={mitra.location_updated_at ?? null}
+      />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
