@@ -17,6 +17,7 @@ import WorkflowPhotosHistory from "../components/WorkflowPhotosHistory";
 import OrderChatPanel from "../components/OrderChatPanel";
 import ReportProblemButton from "@/components/actions/ReportProblemButton";
 import MitraReviewForm from "@/components/actions/mitra/MitraReviewForm";
+import MitraNextStepCard from "@/components/actions/mitra/MitraNextStepCard";
 import { 
   getMitraOrderDetailAction, 
  
@@ -25,7 +26,7 @@ import {
 type DetailOrder = {
   id: string; order_number: string; status: string; created_at: string;
   patient_name?: string | null; patient_age?: number | null; patient_condition?: string | null; photo_count?: number | null;
-  hospitals?: { name?: string | null; city?: string | null; address?: string | null } | { name?: string | null; city?: string | null; address?: string | null }[] | null;
+  hospitals?: { name?: string | null; city?: string | null; address?: string | null; latitude?: number | null; longitude?: number | null } | { name?: string | null; city?: string | null; address?: string | null; latitude?: number | null; longitude?: number | null }[] | null;
   service_packages?: { name?: string | null; duration_hours?: number | null; base_price?: number | null } | { name?: string | null; duration_hours?: number | null; base_price?: number | null }[] | null;
   users?: { full_name?: string | null; phone?: string | null } | { full_name?: string | null; phone?: string | null }[] | null;
 };
@@ -67,7 +68,7 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
       // 2. Get mitra details
       const { data: mitraData } = await supabase
         .from('mitras')
-        .select('id')
+        .select('id, latitude, longitude')
         .eq('user_id', user.id)
         .single();
 
@@ -258,6 +259,17 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
           {/* Left Column (Info Pendampingan & Pasien) */}
           <div className="lg:col-span-2 flex flex-col gap-6">
             
+            {/* Langkah Berikutnya — Fase A: satu konteks, ditonjolkan GPS di area RS */}
+            <MitraNextStepCard
+              orderId={order.id}
+              mitraId={mitra?.id ?? ""}
+              status={order.status}
+              mitraPoint={{ latitude: (mitra as { latitude?: number | null } | null)?.latitude, longitude: (mitra as { longitude?: number | null } | null)?.longitude }}
+              hospitalPoint={{ latitude: hosp?.latitude, longitude: hosp?.longitude }}
+              onSuccess={fetchOrderDetail}
+              onRejected={async () => { router.push("/mitra/pesanan"); }}
+            />
+
             {/* Informasi Pendampingan */}
             <div className="flex flex-col rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
               <div className="py-5 px-6 border-b border-gray-100 bg-gray-50/50">
@@ -305,6 +317,16 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
                       <span className="text-gray-600 text-sm bg-gray-50 py-1.5 px-3 rounded-lg border border-gray-200 mt-1 max-w-lg leading-relaxed">
                         {hosp.address} {hosp.city ? `, ${hosp.city}` : ''}
                       </span>
+                    )}
+                    {hosp && (
+                      <a
+                        href={hosp.latitude != null && hosp.longitude != null ? `https://www.google.com/maps/dir/?api=1&destination=${hosp.latitude},${hosp.longitude}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([hosp.name, hosp.address, hosp.city].filter(Boolean).join(', '))}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-lg border-2 border-brand-evergreen px-3 py-1.5 text-xs font-bold text-brand-evergreen hover:bg-emerald-50 transition-colors"
+                      >
+                        <MapPin size={14} /> Buka Rute ke RS
+                      </a>
                     )}
                   </div>
                 </div>

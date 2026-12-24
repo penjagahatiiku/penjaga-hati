@@ -1,4 +1,4 @@
-'use server'
+﻿'use server'
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
@@ -481,7 +481,7 @@ export async function getMitraOrderDetailAction(orderId: string, mitraId: string
         photo_count,
         attendance_count,
         created_at,
-        hospitals:hospital_id (id, name, address, city),
+        hospitals:hospital_id (id, name, address, city, latitude, longitude),
         service_packages:package_id (id, name, duration_hours, base_price, description),
         users:user_id (id, full_name, phone),
         payments (id, status, amount)
