@@ -25,22 +25,6 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
-/* Aksesibilitas global (redesign langsung di kode): fokus keyboard selalu terlihat,
-   target sentuh utama tidak lebih kecil dari 44px, gerak dihormati. */
-:focus-visible {
-  outline: 2px solid var(--color-brand-evergreen);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 /* Define keyframes outside of theme */
 @keyframes pulse {
   0%, 100% {

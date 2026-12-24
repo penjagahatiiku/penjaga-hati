@@ -3,7 +3,6 @@ import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { redirect } from "next/navigation";
-import MitraOnlineCard from "@/components/actions/mitra/MitraOnlineCard";
 
 export default async function MitraDashboardPage() {
   const supabase = await createClient();
@@ -74,7 +73,7 @@ export default async function MitraDashboardPage() {
   const finishedOrders = safeOrders.filter(o => finishedStatuses.includes(o.status));
   const activeOrdersCount = safeOrders.filter(o => o.status === 'in_progress').length;
   const completedOrdersCount = safeOrders.filter(o => o.status === 'completed').length;
-  
+
   // Hitung pendapatan
   const totalEarnings = safeOrders
     .filter(o => o.status === 'completed')
@@ -107,23 +106,14 @@ export default async function MitraDashboardPage() {
         </div>
       </div>
 
-      {/* Kartu Online + GPS: tugas utama mitra di atas statistik */}
-      <MitraOnlineCard
-        mitraId={mitra.id}
-        initialAvailable={Boolean(mitra.is_available)}
-        isVerified={Boolean(mitra.is_verified)}
-        hasBankDetails={Boolean(mitra.bank_name?.trim() && mitra.bank_account_number?.trim() && mitra.bank_account_name?.trim())}
-        locationUpdatedAt={mitra.location_updated_at ?? null}
-      />
-
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-2xl p-5 border border-[#E8F0F0] flex flex-col gap-3 shadow-sm hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
-             <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
-                <Clock size={18} />
-             </div>
-             <span className="font-medium text-[#6B7B8D] text-xs">Pesanan Aktif</span>
+            <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
+              <Clock size={18} />
+            </div>
+            <span className="font-medium text-[#6B7B8D] text-xs">Pesanan Aktif</span>
           </div>
           <span className="font-black text-[#1A2332] text-3xl">{activeOrdersCount}</span>
           <span className="text-[#9CA3AF] text-xs">Sedang berjalan</span>
@@ -132,10 +122,10 @@ export default async function MitraDashboardPage() {
         <div className="bg-white rounded-2xl p-5 border border-[#E8F0F0] flex flex-col gap-3 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
           <div className="absolute top-0 right-0 w-16 h-16 bg-orange-50 rounded-bl-full -mr-8 -mt-8" />
           <div className="flex items-center gap-2 relative z-10">
-             <div className="p-2 rounded-lg bg-orange-50 text-brand-alpine">
-                <Clock size={18} />
-             </div>
-             <span className="font-medium text-[#6B7B8D] text-xs">Total Selesai</span>
+            <div className="p-2 rounded-lg bg-orange-50 text-brand-alpine">
+              <Clock size={18} />
+            </div>
+            <span className="font-medium text-[#6B7B8D] text-xs">Total Selesai</span>
           </div>
           <span className="font-black text-brand-alpine text-3xl relative z-10">{completedOrdersCount}</span>
           <span className="text-[#9CA3AF] text-xs relative z-10">Pesanan tuntas</span>
@@ -143,10 +133,10 @@ export default async function MitraDashboardPage() {
 
         <div className="bg-white rounded-2xl p-5 border border-[#E8F0F0] flex flex-col gap-3 shadow-sm hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
-             <div className="p-2 rounded-lg bg-gray-50 text-gray-600">
-                <CheckCircle2 size={18} />
-             </div>
-             <span className="font-medium text-[#6B7B8D] text-xs">Total Pesanan</span>
+            <div className="p-2 rounded-lg bg-gray-50 text-gray-600">
+              <CheckCircle2 size={18} />
+            </div>
+            <span className="font-medium text-[#6B7B8D] text-xs">Total Pesanan</span>
           </div>
           <span className="font-black text-[#1A2332] text-3xl">{safeOrders.length}</span>
           <span className="text-[#9CA3AF] text-xs">Selama bergabung</span>
@@ -154,10 +144,10 @@ export default async function MitraDashboardPage() {
 
         <div className="bg-white rounded-2xl p-5 border border-[#E8F0F0] flex flex-col gap-3 shadow-sm hover:shadow-md transition-shadow">
           <div className="flex items-center gap-2">
-             <div className="p-2 rounded-lg bg-emerald-50 text-brand-evergreen">
-                <Wallet size={18} />
-             </div>
-             <span className="font-medium text-[#6B7B8D] text-xs">Pendapatan</span>
+            <div className="p-2 rounded-lg bg-emerald-50 text-brand-evergreen">
+              <Wallet size={18} />
+            </div>
+            <span className="font-medium text-[#6B7B8D] text-xs">Pendapatan</span>
           </div>
           <span className="font-black text-brand-evergreen text-xl md:text-2xl">{formattedEarnings}</span>
           <span className="text-emerald-600 font-medium text-xs">Total estimasi</span>
@@ -166,7 +156,7 @@ export default async function MitraDashboardPage() {
 
       {/* Bottom Section: Tasks & Reviews Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
+
         {/* Left Column: Daftar Tugas (Col Span 2) */}
         <div className="lg:col-span-2 flex flex-col gap-6">
           {/* Tugas Aktif */}
@@ -181,7 +171,7 @@ export default async function MitraDashboardPage() {
                 )}
               </div>
               <Link href="/mitra/pesanan" className="text-sm font-semibold text-brand-evergreen hover:underline">
-                 Lihat Semua
+                Lihat Semua
               </Link>
             </div>
 
@@ -194,27 +184,26 @@ export default async function MitraDashboardPage() {
                     <div className="flex flex-col gap-2">
                       <div className="flex items-center gap-3">
                         <span className="font-bold text-brand-evergreen text-sm">#{order.id.slice(0, 8).toUpperCase()}</span>
-                        <span className={`rounded-md py-1 px-2.5 text-[10px] font-bold uppercase tracking-wider border ${
-                          order.status === 'in_progress' ? 'bg-blue-50 text-blue-600 border-blue-100' :
+                        <span className={`rounded-md py-1 px-2.5 text-[10px] font-bold uppercase tracking-wider border ${order.status === 'in_progress' ? 'bg-blue-50 text-blue-600 border-blue-100' :
                           order.status === 'waiting_mitra' ? 'bg-orange-50 text-orange-600 border-orange-100' :
-                          'bg-gray-50 text-gray-500 border-gray-100'
-                        }`}>
+                            'bg-gray-50 text-gray-500 border-gray-100'
+                          }`}>
                           {order.status.replace(/_/g, ' ')}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                         <UserCircle size={16} className="text-gray-400" />
-                         <span className="font-semibold text-[#1A2332] text-sm">Pasien: {order.patient_name} ({order.patient_age} thn)</span>
+                        <UserCircle size={16} className="text-gray-400" />
+                        <span className="font-semibold text-[#1A2332] text-sm">Pasien: {order.patient_name} ({order.patient_age} thn)</span>
                       </div>
                       <div className="flex flex-col gap-1.5 mt-1">
-                         <div className="flex items-center gap-2 text-[#6B7B8D] text-[13px]">
-                            <MapPin size={14} className="text-gray-400" />
-                            <span>{hospital?.name || 'Lokasi tidak tersedia'}</span>
-                         </div>
-                         <div className="flex items-center gap-2 text-[#6B7B8D] text-[13px]">
-                            <Clock size={14} className="text-gray-400" />
-                            <span>{new Date(order.created_at).toLocaleDateString('id-ID')} • {pkg?.name} ({pkg?.duration_hours} Jam)</span>
-                         </div>
+                        <div className="flex items-center gap-2 text-[#6B7B8D] text-[13px]">
+                          <MapPin size={14} className="text-gray-400" />
+                          <span>{hospital?.name || 'Lokasi tidak tersedia'}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[#6B7B8D] text-[13px]">
+                          <Clock size={14} className="text-gray-400" />
+                          <span>{new Date(order.created_at).toLocaleDateString('id-ID')} • {pkg?.name} ({pkg?.duration_hours} Jam)</span>
+                        </div>
                       </div>
                     </div>
 
@@ -257,19 +246,18 @@ export default async function MitraDashboardPage() {
                     <div className="flex flex-col gap-2">
                       <div className="flex items-center gap-3">
                         <span className="font-bold text-gray-500 text-sm">#{order.id.slice(0, 8).toUpperCase()}</span>
-                        <span className={`rounded-md py-1 px-2.5 text-[10px] font-bold uppercase tracking-wider border ${
-                          order.status === 'completed' ? 'bg-emerald-50 text-brand-evergreen border-emerald-100' : 'bg-purple-50 text-purple-600 border-purple-100'
-                        }`}>
+                        <span className={`rounded-md py-1 px-2.5 text-[10px] font-bold uppercase tracking-wider border ${order.status === 'completed' ? 'bg-emerald-50 text-brand-evergreen border-emerald-100' : 'bg-purple-50 text-purple-600 border-purple-100'
+                          }`}>
                           {order.status === 'completed' ? 'Selesai' : 'Menunggu Konfirmasi'}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                         <CheckCircle2 size={16} className="text-emerald-400" />
-                         <span className="font-semibold text-[#1A2332] text-sm">Pasien: {order.patient_name} ({order.patient_age} thn)</span>
+                        <CheckCircle2 size={16} className="text-emerald-400" />
+                        <span className="font-semibold text-[#1A2332] text-sm">Pasien: {order.patient_name} ({order.patient_age} thn)</span>
                       </div>
                       <div className="flex items-center gap-2 text-[#6B7B8D] text-[13px] mt-1">
-                         <MapPin size={14} className="text-gray-400" />
-                         <span>{hospital?.name || 'Lokasi tidak tersedia'} • {pkg?.name}</span>
+                        <MapPin size={14} className="text-gray-400" />
+                        <span>{hospital?.name || 'Lokasi tidak tersedia'} • {pkg?.name}</span>
                       </div>
                     </div>
 
@@ -311,7 +299,7 @@ export default async function MitraDashboardPage() {
                     <span className="font-semibold text-[#1A2332] text-xs truncate max-w-[120px]">{r.users?.[0]?.full_name || "Pengguna Anonim"}</span>
                     <span className="text-[10px] text-gray-400 shrink-0">{new Date(r.created_at).toLocaleDateString('id-ID')}</span>
                   </div>
-                  
+
                   <div className="flex gap-0.5">
                     {[1, 2, 3, 4, 5].map((s) => (
                       <Star
