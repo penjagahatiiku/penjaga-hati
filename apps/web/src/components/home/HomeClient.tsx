@@ -49,10 +49,12 @@ export default function Home() {
         setTierGroups(groups);
       }
       const { count: orderCount } = await supabase.from("orders").select("*", { count: "exact", head: true });
-      const { count: mitraCount } = await supabase.from("mitras").select("*", { count: "exact", head: true });
+      // Tabel mitras tertutup untuk anon (PR-01). Jumlah mitra publik
+      // diambil dari RPC direktori kolom aman, bukan count tabel langsung.
+      const { data: availableMitras } = await supabase.rpc("get_available_mitras");
       setStatsData({
         orders: orderCount || 0,
-        mitras: mitraCount || 0
+        mitras: availableMitras?.length || 0
       });
       setTimeout(() => initCounterAnimations(), 800);
     };
