@@ -26,7 +26,8 @@
       "@/*": [
         "./src/*"
       ],
-      "next/*": ["./node_modules/next/*"],
+      "next/link": ["./node_modules/next/link"],
+      "next/navigation": ["./node_modules/next/navigation"],
       "lucide-react": ["./node_modules/lucide-react"]
     }
   },
