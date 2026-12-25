@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
+import { orderPhotoPath, signOrderPhotoRows } from '@/utils/server/orderPhotos'
 
 /**
  * Resolve the mitra record for the currently authenticated user.
@@ -313,13 +314,10 @@ export async function updateOrderStatusAction(
     // Foto bukti wajib untuk langkah lapangan dan harus dari bucket order_photos.
     const PHOTO_REQUIRED = ['arrived', 'in_progress', 'service_done']
     if (PHOTO_REQUIRED.includes(newStatus)) {
-      const photoUrl = proof?.photoUrl?.trim() ?? ''
-      const bucketMarker = '/order_photos/'
-      const idx = photoUrl.indexOf(bucketMarker)
-      if (!photoUrl || idx < 0) {
+      const path = orderPhotoPath(proof?.photoUrl?.trim())
+      if (!path) {
         return { success: false, error: 'Foto bukti wajib diunggah dari aplikasi.' }
       }
-      const path = photoUrl.slice(idx + bucketMarker.length)
       if (!path.startsWith(`${auth.userId}/`)) {
         return { success: false, error: 'Foto bukti bukan milik Anda.' }
       }
@@ -368,7 +366,7 @@ export async function updateOrderStatusAction(
             order_id: orderId,
             mitra_id: mitraId,
             step,
-            photo_url: proof.photoUrl || null,
+            photo_url: orderPhotoPath(proof.photoUrl) || null,
             notes: proof.notes || null,
           });
 
@@ -547,7 +545,7 @@ export async function getMitraOrderStatsAction(mitraId: string) {
 /**
  * Upload foto bukti workflow ke storage bucket 'order_photos'
  * Path: {mitra_user_id}/{order_id}-{step}-{timestamp}.ext
- * Bypass RLS via admin client. Return public URL.
+ * Bypass RLS via admin client. Return path storage (bucket privat).
  */
 export async function uploadWorkflowPhotoAction(formData: FormData) {
   try {
@@ -600,8 +598,10 @@ export async function uploadWorkflowPhotoAction(formData: FormData) {
 
     if (uploadError) throw uploadError
 
-    const { data: publicUrlData } = adminClient.storage.from('order_photos').getPublicUrl(fileName)
-    return { success: true, publicUrl: publicUrlData.publicUrl }
+    // Bucket privat (PR-03): kembalikan path storage, bukan URL publik.
+    // Field publicUrl dipertahankan agar pemanggil lama tidak berubah;
+    // nilainya sekarang path yang ditandatangani server saat ditampilkan.
+    return { success: true, publicUrl: fileName, path: fileName }
   } catch (err) {
     console.error('Upload Workflow Photo Error:', err)
     return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengunggah foto.' }
@@ -672,7 +672,7 @@ export async function submitAttendanceAction(
         mitra_id: mitraId,
         check_in_time: new Date().toISOString(),
         status: 'checked_in',
-        photo_url: data.photoUrl || null,
+        photo_url: orderPhotoPath(data.photoUrl) || null,
         gps_location: data.gps ? data.gps : null,
         notes: data.notes || null,
       })
@@ -709,7 +709,7 @@ export async function getOrderPhotosAction(orderId: string) {
       .order('created_at', { ascending: false })
 
     if (error) throw error
-    return { success: true, data: data || [] }
+    return { success: true, data: await signOrderPhotoRows(data || []) }
   } catch (err) {
     console.error('Get Order Photos Error:', err)
     return { success: false, data: [], error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
@@ -732,7 +732,7 @@ export async function getOrderAttendancesAction(orderId: string) {
       .order('check_in_time', { ascending: false })
 
     if (error) throw error
-    return { success: true, data: data || [] }
+    return { success: true, data: await signOrderPhotoRows(data || []) }
   } catch (err) {
     console.error('Get Order Attendances Error:', err)
     return { success: false, data: [], error: (err instanceof Error ? err.message : "Terjadi kesalahan.") }
