@@ -72,7 +72,13 @@ export async function fetchOrderDetail(orderId: string) {
   return data ?? null;
 }
 
-/** Ambil riwayat foto bukti kerja mitra (parity WorkflowPhotosHistory web). */
+/**
+ * Ambil riwayat foto bukti kerja mitra (parity WorkflowPhotosHistory web).
+ * Bucket order_photos privat (PR-03): photo_url tersimpan sebagai path
+ * (baris lama URL publik penuh). Signed URL dibuat per foto; policy
+ * storage hanya mengizinkan customer pemilik order, mitra bertugas,
+ * dan staf, jadi pihak lain menerima error dan foto tidak tampil.
+ */
 export async function fetchOrderPhotos(orderId: string) {
   const { data, error } = await supabase
     .from('order_photos')
@@ -83,7 +89,21 @@ export async function fetchOrderPhotos(orderId: string) {
     console.warn('fetchOrderPhotos error:', error.message);
     return [];
   }
-  return data ?? [];
+  const rows = data ?? [];
+  return Promise.all(
+    rows.map(async (row: any) => {
+      if (!row.photo_url) return row;
+      const marker = '/order_photos/';
+      const idx = String(row.photo_url).indexOf(marker);
+      const path = (idx >= 0 ? String(row.photo_url).slice(idx + marker.length) : String(row.photo_url))
+        .split('?')[0]
+        .replace(/^\/+/, '');
+      const { data: signed } = await supabase.storage
+        .from('order_photos')
+        .createSignedUrl(path, 300);
+      return { ...row, photo_url: signed?.signedUrl ?? null };
+    }),
+  );
 }
 
 /**
