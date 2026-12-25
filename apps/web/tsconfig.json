@@ -25,7 +25,9 @@
     "paths": {
       "@/*": [
         "./src/*"
-      ]
+      ],
+      "next/*": ["./node_modules/next/*"],
+      "lucide-react": ["./node_modules/lucide-react"]
     }
   },
   "include": [
