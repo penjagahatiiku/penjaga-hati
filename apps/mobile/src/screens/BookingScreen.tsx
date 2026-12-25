@@ -186,24 +186,12 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
           setSelectedHospital(hospRes.data[0].name);
         }
 
-        let mitraRows: any[] = mitraRes.data || [];
+        // Direktori mitra hanya lewat RPC kolom aman. Tidak ada fallback
+        // membaca tabel mitras langsung: tabel itu tertutup untuk anon
+        // dan memuat data sensitif (telepon, rekening, GPS).
+        const mitraRows: any[] = mitraRes.data || [];
         if (mitraRes.error) {
-          console.warn('RPC get_available_mitras gagal, fallback:', mitraRes.error.message);
-          const fb = await supabase
-            .from('mitras')
-            .select('id, gender, specializations, experience, total_orders_completed, is_verified, users(full_name, avatar_url)')
-            .eq('is_verified', true)
-            .eq('is_available', true);
-          mitraRows = (fb.data || []).map((m: any) => ({
-            id: m.id,
-            full_name: m.users?.full_name,
-            avatar_url: m.users?.avatar_url,
-            gender: m.gender,
-            specializations: m.specializations,
-            experience: m.experience,
-            total_orders_completed: m.total_orders_completed,
-            is_verified: m.is_verified,
-          }));
+          console.warn('RPC get_available_mitras gagal:', mitraRes.error.message);
         }
 
         if (mitraRows.length > 0) {
