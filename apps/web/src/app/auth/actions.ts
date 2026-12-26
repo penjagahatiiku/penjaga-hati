@@ -6,6 +6,8 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { syncAuthMetadata } from '@/utils/auth/sync-metadata'
+import { LEGAL_DRAFT_VERSION } from '@/lib/legal'
+import { validatePasswordConfirmation } from '@/lib/passwordPolicy'
 import crypto from 'crypto'
 
 /**
@@ -187,6 +189,20 @@ export async function login(formData: FormData) {
   }
 
   const role = result.role || 'user'
+
+  // Gerbang login peran staf (PR-26): admin, owner, dan keuangan
+  // melewati halaman MFA. Yang sudah mendaftarkan TOTP wajib kode,
+  // yang belum diarahkan mendaftar dengan pilihan lanjut.
+  if (role === 'admin' || role === 'owner' || role === 'keuangan') {
+    const dashboard =
+      role === 'owner'
+        ? '/owner/dashboard'
+        : role === 'keuangan'
+          ? '/admin/verifikasi'
+          : '/admin/dashboard'
+    redirect('/auth/mfa?next=' + encodeURIComponent(dashboard))
+  }
+
   if (role === 'admin') {
     redirect('/admin/dashboard')
   } else if (role === 'mitra') {
@@ -219,10 +235,34 @@ export async function signup(formData: FormData) {
     redirect('/auth/register?error=' + encodeURIComponent('Nomor WhatsApp tidak valid (8-15 digit).'))
   }
 
+  // Persetujuan syarat dan privasi wajib (PR-24). Checkbox di form
+  // saja tidak cukup, server menolak pendaftaran tanpa persetujuan.
+  if (formData.get('consentTerms') !== 'on') {
+    redirect('/auth/register?error=' + encodeURIComponent('Anda harus menyetujui Syarat Layanan dan Kebijakan Privasi untuk mendaftar.'))
+  }
+  const consentAt = new Date().toISOString()
+
+  // Kebijakan kata sandi dan konfirmasi (PR-26), ditegakkan server.
+  const passwordError = validatePasswordConfirmation(
+    password,
+    String(formData.get('confirmPassword') ?? '')
+  )
+  if (passwordError) {
+    redirect('/auth/register?error=' + encodeURIComponent(passwordError))
+  }
+
   // 1. Daftar ke Supabase Auth
   const { data: authData, error: authError } = await supabase.auth.signUp({
     email,
     password,
+    options: {
+      data: {
+        full_name: fullName,
+        phone,
+        consent_terms_version: LEGAL_DRAFT_VERSION,
+        consent_terms_at: consentAt,
+      },
+    },
   })
 
   if (authError) {
@@ -230,7 +270,7 @@ export async function signup(formData: FormData) {
     if (authError.message.includes('User already registered')) {
       errorMessage = 'Email ini sudah terdaftar. Silakan login.'
     } else if (authError.message.includes('Password should be at least')) {
-      errorMessage = 'Password terlalu pendek. Minimal 6 karakter.'
+      errorMessage = 'Kata sandi belum memenuhi kebijakan. Minimal 10 karakter, mengandung huruf dan angka.'
     } else {
       // Jangan bocorkan pesan mentah provider ke user.
       errorMessage = 'Terjadi kesalahan saat mendaftar. Coba lagi.'

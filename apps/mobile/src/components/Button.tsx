@@ -77,8 +77,8 @@ export default function Button({
 
 const styles = StyleSheet.create({
   baseButton: {
-    height: 52,
-    borderRadius: 14,
+    minHeight: 48,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,
@@ -93,17 +93,12 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   baseText: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '600',
     letterSpacing: 0.2,
   },
   primary: {
     backgroundColor: colors.primary,
-    shadowColor: colors.primaryDark,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
   },
   primaryText: {
     color: colors.white,
@@ -111,7 +106,7 @@ const styles = StyleSheet.create({
   secondary: {
     backgroundColor: colors.primaryLight,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: colors.border,
   },
   secondaryText: {
     color: colors.primaryDark,
@@ -126,13 +121,13 @@ const styles = StyleSheet.create({
   },
   textBtn: {
     backgroundColor: 'transparent',
-    height: 'auto',
+    minHeight: 44,
     paddingHorizontal: 0,
   },
   disabled: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: colors.border,
   },
   disabledText: {
-    color: '#94A3B8',
+    color: colors.textLight,
   },
 });

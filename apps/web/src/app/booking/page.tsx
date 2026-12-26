@@ -1,247 +1,380 @@
 "use client";
 
-import Navbar from "@/components/layout/Navbar";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Footer from "@/components/layout/Footer";
-import { useState, useMemo, useEffect } from "react";
-import { createClient } from "@/utils/supabase/client";
-import { useRouter } from "next/navigation";
-import { submitBookingAction } from "@/features/booking/actions";
-import { getBookingDataAction } from "./fetch-actions";
-import { toast } from "@/utils/toast";
+import Navbar from "@/components/layout/Navbar";
+import { ButtonLink } from "@/components/ui/Button";
 import PageLoader from "@/components/ui/PageLoader";
+import { ErrorState, Notice } from "@/components/ui/States";
+import { OrderStatusBadge } from "@/components/ui/StatusBadge";
+import { waAdminHref } from "@/config/whatsapp";
+import { submitBookingAction } from "@/features/booking/actions";
+import { createClient } from "@/utils/supabase/client";
 import { compressImage } from "@/utils/imageCompression";
-
+import { getBookingDataAction } from "./fetch-actions";
 import BookingStepIndicator from "./components/BookingStepIndicator";
-import PatientDetailsStep from "./components/PatientDetailsStep";
-import SchedulePackageStep from "./components/SchedulePackageStep";
-import PaymentConfirmationStep from "./components/PaymentConfirmationStep";
 import BookingSummary from "./components/BookingSummary";
-import type { BookingHospital, BookingMitra, BookingPackage } from "./components/booking-props";
+import PatientDetailsStep from "./components/PatientDetailsStep";
+import PaymentConfirmationStep from "./components/PaymentConfirmationStep";
+import SchedulePackageStep from "./components/SchedulePackageStep";
+import type { BookingHospital, BookingPackage } from "./components/booking-props";
 
 type BookingFormData = {
   patientName: string;
   patientAge: string;
+  patientGender: string;
   hospitalId: string;
   roomNumber: string;
   diagnosis: string;
   specialNotes: string;
   mitraGender: string;
-  mitraId: string;
   packageId: string;
   durationHours: string;
   startDate: string;
   startTime: string;
   paymentProof: File | null;
+  consentTerms: boolean;
+  consentHealthData: boolean;
 };
 
-export default function BookingPage() {
+const INITIAL_FORM: BookingFormData = {
+  patientName: "",
+  patientAge: "",
+  patientGender: "",
+  hospitalId: "",
+  roomNumber: "",
+  diagnosis: "",
+  specialNotes: "",
+  mitraGender: "",
+  packageId: "",
+  durationHours: "",
+  startDate: "",
+  startTime: "",
+  paymentProof: null,
+  consentTerms: false,
+  consentHealthData: false,
+};
+
+/**
+ * Booking customer 3 langkah (PR-29, Bagian 6.2). Pilihan paket dari
+ * beranda atau halaman paket terbawa lewat ?paket= dan sudah
+ * terpilih di langkah 2. Mitra tidak dipilih manual di web: mode
+ * otomatis server menugaskan per segmen sesudah pembayaran
+ * terverifikasi, preferensi jenis kelamin diteruskan sebagai
+ * catatan. Rumus harga dan status tetap milik server.
+ */
+function BookingForm() {
   const router = useRouter();
-  const supabase = createClient();
+  const searchParams = useSearchParams();
+  const paketParam = searchParams.get("paket") ?? "";
 
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-
+  const [submitError, setSubmitError] = useState("");
+  const [created, setCreated] = useState<{ orderId: string; orderNumber: string } | null>(null);
   const [hospitals, setHospitals] = useState<BookingHospital[]>([]);
-  const [mitras, setMitras] = useState<BookingMitra[]>([]);
   const [packages, setPackages] = useState<BookingPackage[]>([]);
-
-  const [formData, setFormData] = useState<BookingFormData>({
-    patientName: "",
-    patientAge: "",
-    hospitalId: "",
-    roomNumber: "",
-    diagnosis: "",
-    specialNotes: "",
-    mitraGender: "",
-    mitraId: "",
-    packageId: "",
-    durationHours: "",
-    startDate: "",
-    startTime: "",
-    paymentProof: null as File | null,
-  });
+  const [formData, setFormData] = useState<BookingFormData>(INITIAL_FORM);
 
   useEffect(() => {
+    let cancelled = false;
     async function fetchData() {
-      const { data: { user } } = await supabase.auth.getUser();
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) {
-        router.push('/auth/login?next=/booking');
+        const next = paketParam ? `/booking?paket=${encodeURIComponent(paketParam)}` : "/booking";
+        router.push(`/auth/login?next=${encodeURIComponent(next)}`);
         return;
       }
-
       try {
         const bookingData = await getBookingDataAction();
+        if (cancelled) return;
+        if (bookingData.error) {
+          setLoadError("Data pemesanan gagal dimuat. Periksa koneksi Anda, lalu coba lagi.");
+        }
         setHospitals(bookingData.hospitals || []);
-        setMitras(bookingData.mitras || []);
-        setPackages(bookingData.packages || []);
-      } catch (error) {
-        console.error("Error fetching booking data:", error);
-        toast.error("Gagal Memuat Data", "Tidak dapat memuat data pemesanan. Silakan muat ulang halaman.");
+        const loadedPackages: BookingPackage[] = bookingData.packages || [];
+        setPackages(loadedPackages);
+        if (paketParam) {
+          const chosen = loadedPackages.find((pkg) => pkg.id === paketParam);
+          if (chosen) {
+            setFormData((prev) => ({
+              ...prev,
+              packageId: chosen.id,
+              durationHours: chosen.duration_hours?.toString() || "",
+            }));
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setLoadError("Data pemesanan gagal dimuat. Periksa koneksi Anda, lalu coba lagi.");
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     fetchData();
-  }, [router, supabase]);
+    return () => {
+      cancelled = true;
+    };
+  }, [router, paketParam]);
 
   const getPackagePrice = () => {
-    if (!formData.packageId) return 0;
-    const selectedPkg = packages.find(p => p.id === formData.packageId);
-    if (!selectedPkg) return 0;
-    return Number(selectedPkg.base_price ?? selectedPkg.price_per_unit ?? 0);
+    const selected = packages.find((pkg) => pkg.id === formData.packageId);
+    return Number(selected?.customer_price ?? 0);
   };
 
-  const filteredMitras = useMemo(() => {
-    if (!formData.mitraGender) return mitras;
-    return mitras.filter(m => m.gender === formData.mitraGender || !m.gender);
-  }, [formData.mitraGender, mitras]);
+  const handleNext = () => {
+    setStep((current) => Math.min(current + 1, 3));
+    window.scrollTo({ top: 0 });
+  };
+  const handlePrev = () => {
+    setStep((current) => Math.max(current - 1, 1));
+    window.scrollTo({ top: 0 });
+  };
 
-  const handleNext = () => setStep((s) => Math.min(s + 1, 3));
-  const handlePrev = () => setStep((s) => Math.max(s - 1, 1));
-  
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    if (name === 'packageId') {
-      const selectedPkg = packages.find(p => p.id === value);
-      const duration = selectedPkg ? selectedPkg.duration_hours?.toString() || "" : "";
-      setFormData(prev => ({
+  const handleChange = (
+    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
+  ) => {
+    const { name, value } = event.target;
+    const target = event.target as HTMLInputElement;
+    if (target.type === "checkbox") {
+      setFormData((prev) => ({ ...prev, [name]: target.checked }) as BookingFormData);
+      return;
+    }
+    if (name === "packageId") {
+      const selected = packages.find((pkg) => pkg.id === value);
+      setFormData((prev) => ({
         ...prev,
         packageId: value,
-        durationHours: duration
+        durationHours: selected?.duration_hours?.toString() || "",
       }));
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value } as BookingFormData));
+      return;
     }
+    setFormData((prev) => ({ ...prev, [name]: value }) as BookingFormData);
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      // Kompres gambar (PDF dilewati otomatis) agar hemat ruang penyimpanan
-      const compressed = await compressImage(e.target.files[0]);
-      setFormData({ ...formData, paymentProof: compressed });
-    }
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const compressed = await compressImage(file);
+    setFormData((prev) => ({ ...prev, paymentProof: compressed }));
   };
 
   const handleSubmit = async () => {
+    setSubmitError("");
     try {
       setIsSubmitting(true);
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Silakan login kembali.");
-
-      if (!formData.hospitalId || !formData.mitraId || !formData.packageId) {
-        throw new Error("Mohon lengkapi seluruh data pemesanan.");
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sesi masuk Anda berakhir. Masuk lagi, lalu ulangi pemesanan.");
+      if (!formData.hospitalId || !formData.packageId) {
+        throw new Error("Data pemesanan belum lengkap. Periksa kembali langkah sebelumnya.");
+      }
+      if (!formData.consentTerms || !formData.consentHealthData) {
+        throw new Error("Centang kedua persetujuan sebelum membuat pesanan.");
+      }
+      if (!formData.paymentProof) {
+        throw new Error("Unggah bukti pembayaran sebelum membuat pesanan.");
       }
 
-      let paymentProofUrl = null;
-
-      if (formData.paymentProof) {
-        const fileExt = formData.paymentProof.name.split('.').pop();
-        const fileName = `${user.id}-${Date.now()}.${fileExt}`;
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from('payment_proofs')
-          .upload(fileName, formData.paymentProof);
-
-        if (!uploadError && uploadData) {
-          paymentProofUrl = uploadData.path;
-        } else {
-          throw new Error("Gagal mengunggah bukti pembayaran. Periksa koneksi lalu coba lagi.");
-        }
+      const fileExt = formData.paymentProof.name.split(".").pop();
+      const fileName = `${user.id}-${Date.now()}.${fileExt}`;
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from("payment_proofs")
+        .upload(fileName, formData.paymentProof);
+      if (uploadError || !uploadData) {
+        throw new Error("Bukti pembayaran gagal diunggah. Periksa koneksi lalu coba lagi.");
       }
 
-      const actionData = {
-        mitraId: formData.mitraId,
-        hospitalId: formData.hospitalId,
-        packageId: formData.packageId,
-        patientName: formData.patientName,
-        patientAge: parseInt(formData.patientAge) || 0,
-        roomNumber: formData.roomNumber,
-        diagnosis: formData.diagnosis,
-        specialNotes: formData.specialNotes,
-        durationHours: parseInt(formData.durationHours) || 0,
-        startDate: formData.startDate,
-        startTime: formData.startTime,
-      };
+      const notes = [
+        formData.patientGender ? `Jenis kelamin pasien: ${formData.patientGender}` : "",
+        formData.mitraGender ? `Preferensi jenis kelamin mitra: ${formData.mitraGender}` : "",
+        formData.specialNotes.trim(),
+      ]
+        .filter(Boolean)
+        .join(". ");
 
-      const result = await submitBookingAction(actionData, paymentProofUrl);
+      const result = await submitBookingAction(
+        {
+          mitraSelectionMode: "otomatis",
+          mitraId: null,
+          hospitalId: formData.hospitalId,
+          packageId: formData.packageId,
+          patientName: formData.patientName,
+          patientAge: parseInt(formData.patientAge) || 0,
+          roomNumber: formData.roomNumber,
+          diagnosis: formData.diagnosis,
+          specialNotes: notes,
+          durationHours: parseInt(formData.durationHours) || 0,
+          startDate: formData.startDate,
+          startTime: formData.startTime,
+          consentTerms: formData.consentTerms,
+          consentHealthData: formData.consentHealthData,
+        },
+        uploadData.path,
+      );
 
-      if (result.success) {
-        toast.success("Pesanan Berhasil Dikirim!", "Admin dan Mitra Penjaga Hati akan segera memproses.");
-        router.push(`/user/orders/${result.orderId}`);
-      } else {
-        throw new Error(result.error);
+      if (!result.success) {
+        throw new Error(result.error || "Pesanan gagal dibuat. Coba lagi.");
       }
-
+      const createdOrderId = result.orderId ?? "";
+      setCreated({
+        orderId: createdOrderId,
+        orderNumber: result.orderNumber ?? createdOrderId,
+      });
+      window.scrollTo({ top: 0 });
     } catch (error) {
-      toast.error("Terjadi Kesalahan", (error instanceof Error ? error.message : "Terjadi kesalahan.") || "Gagal mengirim pesanan.");
+      setSubmitError(
+        error instanceof Error ? error.message : "Pesanan gagal dibuat. Coba lagi.",
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
   if (loading) {
-    return <PageLoader label="Menyiapkan formulir pemesanan" />;
+    return (
+      <>
+        <Navbar />
+        <div className="pt-16">
+          <PageLoader label="Memuat data pemesanan" />
+        </div>
+        <Footer />
+      </>
+    );
   }
 
   return (
     <>
       <Navbar />
-
-      <main className="flex-1 pt-28 pb-24 bg-slate-50 min-h-screen">
-        <div className="flex flex-col items-center w-full max-w-6xl mx-auto px-4 md:px-8 gap-8">
-
-          <BookingStepIndicator step={step} />
-
-          <div className="flex flex-col lg:flex-row w-full gap-8">
-            <div className="flex flex-col grow rounded-3xl bg-white border border-indigo-100 p-6 md:p-10 shadow-sm">
-              {step === 1 && (
-                <PatientDetailsStep 
-                  formData={formData}
-                  handleChange={handleChange}
-                  hospitals={hospitals}
-                  handleNext={handleNext}
-                />
-              )}
-
-              {step === 2 && (
-                <SchedulePackageStep 
-                  formData={formData}
-                  handleChange={handleChange}
-                  filteredMitras={filteredMitras}
-                  packages={packages}
-                  onMitraChange={(mitraId) => setFormData(prev => ({ ...prev, mitraId }))}
-                  handlePrev={handlePrev}
-                  handleNext={handleNext}
-                />
-              )}
-
-              {step === 3 && (
-                <PaymentConfirmationStep 
-                  formData={formData}
-                  hospitals={hospitals}
-                  mitras={mitras}
-                  packages={packages}
-                  handleFileChange={handleFileChange}
-                  handlePrev={handlePrev}
-                  handleSubmit={handleSubmit}
-                  isSubmitting={isSubmitting}
-                />
-              )}
+      <main className="flex-1 bg-page pt-16">
+        <div className="mx-auto w-full max-w-[1120px] px-4 py-8 sm:px-6 lg:px-8">
+          {created ? (
+            <section
+              aria-labelledby="terkirim-judul"
+              className="mx-auto max-w-[640px] rounded-card border border-line bg-surface px-5 py-8 sm:px-8"
+            >
+              <OrderStatusBadge status="verifying_payment" />
+              <h1 id="terkirim-judul" className="mt-4 text-2xl font-bold text-ink">
+                Pembayaran Sedang Diverifikasi
+              </h1>
+              <p className="mt-3 text-base leading-relaxed text-muted">
+                Pesanan <strong className="text-ink">#{created.orderNumber}</strong> sudah dibuat
+                dan bukti pembayaran Anda diterima. Admin memeriksa pembayaran, lalu mitra
+                ditugaskan per shift. Tenggat verifikasi mengikuti jam layanan yang diumumkan
+                pemilik.
+              </p>
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                <ButtonLink href={`/user/orders/${created.orderNumber}`} className="flex-1">
+                  Lihat Detail Pesanan
+                </ButtonLink>
+                <ButtonLink
+                  href={waAdminHref(
+                    `Halo Admin Penjaga Hati, saya baru membuat pesanan #${created.orderNumber} dan bukti pembayaran sudah saya unggah.`,
+                  )}
+                  variant="secondary"
+                  external
+                  className="flex-1"
+                >
+                  Hubungi Admin
+                </ButtonLink>
+              </div>
+            </section>
+          ) : loadError ? (
+            <div className="mx-auto max-w-[640px]">
+              <ErrorState
+                title="Data pemesanan gagal dimuat"
+                description={loadError}
+                onRetry={() => window.location.reload()}
+                action={
+                  <ButtonLink
+                    href={waAdminHref("Halo Admin Penjaga Hati, halaman pemesanan gagal dimuat di perangkat saya.")}
+                    variant="secondary"
+                    external
+                  >
+                    Hubungi Admin
+                  </ButtonLink>
+                }
+              />
             </div>
-
-            <BookingSummary 
-              formData={formData}
-              hospitals={hospitals}
-              mitras={mitras}
-              packages={packages}
-              getPackagePrice={getPackagePrice}
-            />
-          </div>
+          ) : (
+            <>
+              <BookingStepIndicator step={step} />
+              <div className="mt-6 flex flex-col gap-6 lg:flex-row">
+                <div className="min-w-0 flex-1 rounded-card border border-line bg-surface px-5 py-6 sm:px-8">
+                  {step === 1 ? (
+                    <PatientDetailsStep
+                      formData={formData}
+                      handleChange={handleChange}
+                      hospitals={hospitals}
+                      handleNext={handleNext}
+                    />
+                  ) : null}
+                  {step === 2 ? (
+                    <SchedulePackageStep
+                      formData={formData}
+                      handleChange={handleChange}
+                      packages={packages}
+                      handlePrev={handlePrev}
+                      handleNext={handleNext}
+                    />
+                  ) : null}
+                  {step === 3 ? (
+                    <PaymentConfirmationStep
+                      formData={formData}
+                      hospitals={hospitals}
+                      packages={packages}
+                      handleFileChange={handleFileChange}
+                      handleChange={handleChange}
+                      handlePrev={handlePrev}
+                      handleSubmit={handleSubmit}
+                      isSubmitting={isSubmitting}
+                      submitError={submitError}
+                    />
+                  ) : null}
+                </div>
+                <BookingSummary
+                  formData={formData}
+                  hospitals={hospitals}
+                  packages={packages}
+                  getPackagePrice={getPackagePrice}
+                />
+              </div>
+              <div className="mt-6">
+                <Notice>
+                  Butuh bantuan mengisi?{" "}
+                  <a
+                    href={waAdminHref("Halo Admin Penjaga Hati, saya butuh bantuan mengisi pemesanan pendamping.")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-brand-strong underline"
+                  >
+                    Hubungi Admin
+                  </a>
+                  . Jam layanan menunggu keputusan pemilik.
+                </Notice>
+              </div>
+            </>
+          )}
         </div>
       </main>
-
       <Footer />
     </>
   );
 }
 
+export default function BookingPage() {
+  return (
+    <Suspense fallback={<PageLoader label="Memuat data pemesanan" />}>
+      <BookingForm />
+    </Suspense>
+  );
+}

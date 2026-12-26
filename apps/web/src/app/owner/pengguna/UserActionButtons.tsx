@@ -42,10 +42,10 @@ export default function UserActionButtons({
     <button
       onClick={handleToggle}
       disabled={loading}
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold disabled:opacity-60 transition-all cursor-pointer ${
+      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold disabled:opacity-60 transition-all cursor-pointer ${
         isActive 
-          ? "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200" 
-          : "bg-emerald-500 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/10"
+          ? "bg-page hover:bg-page text-muted border border-line" 
+          : "bg-success hover:bg-success text-white shadow-md shadow-emerald-500/10"
       }`}
     >
       {loading ? (

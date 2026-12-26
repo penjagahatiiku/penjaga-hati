@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View, Modal, TouchableOpacity, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
-import { supabase } from '../utils/supabase';
+import { submitReview } from '../utils/orders';
 import Button from './Button';
 
 interface ReviewModalProps {
@@ -34,25 +34,18 @@ export default function ReviewModal({
       return;
     }
 
+    if (!comment.trim()) {
+      Alert.alert('Komentar Diperlukan', 'Harap tulis komentar ulasan terlebih dahulu.');
+      return;
+    }
+
     setIsSubmitting(true);
 
-    try {
-      // 1. Simpan ulasan ke database Supabase
-      const { error } = await supabase.from('reviews').insert([
-        {
-          order_id: orderId,
-          user_id: userId,
-          mitra_id: mitraId,
-          rating: rating,
-          comment: comment
-        }
-      ]);
-
-      if (error && error.code !== '42P01') {
-        throw new Error(error.message);
-      }
-
-      setIsSubmitting(false);
+    // Lewat API server web (PR-20): tidak menulis tabel reviews langsung,
+    // rating mitra dihitung ulang server.
+    const res = await submitReview(orderId, mitraId, userId, { rating, comment });
+    setIsSubmitting(false);
+    if (res.success) {
       Alert.alert('Terima Kasih!', 'Ulasan Anda sangat berarti bagi kami dan Mitra.', [
         {
           text: 'Selesai',
@@ -61,9 +54,8 @@ export default function ReviewModal({
           }
         }
       ]);
-    } catch (err: any) {
-      setIsSubmitting(false);
-      Alert.alert('Gagal Mengirim Ulasan', err.message || 'Terjadi kesalahan sistem.');
+    } else {
+      Alert.alert('Gagal Mengirim Ulasan', res.error || 'Terjadi kesalahan sistem.');
     }
   };
 
@@ -101,7 +93,7 @@ export default function ReviewModal({
 
           {/* Text Input Feedback */}
           <View style={styles.inputContainer}>
-            <Text style={styles.inputLabel}>Tulis Komentar (Opsional)</Text>
+            <Text style={styles.inputLabel}>Tulis Komentar</Text>
             <TextInput
               style={styles.textArea}
               placeholder="Ceritakan pengalaman Anda menggunakan layanan mitra..."

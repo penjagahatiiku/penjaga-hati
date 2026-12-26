@@ -4,6 +4,7 @@ import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { recalcMitraRating } from '@/utils/server/mitraRating'
+import { submitReviewForUser } from '@/utils/server/orderActions'
 
 /**
  * Submit a review for a completed order
@@ -11,7 +12,7 @@ import { recalcMitraRating } from '@/utils/server/mitraRating'
  */
 export async function submitReviewAction(
   orderId: string,
-  mitraId: string,
+  mitraId: string | null,
   data: {
     rating: number
     comment: string
@@ -25,82 +26,17 @@ export async function submitReviewAction(
       return { success: false, error: 'Silakan login kembali.' }
     }
 
-    // Validate input
-    if (data.rating < 1 || data.rating > 5 || !Number.isInteger(data.rating)) {
-      return { success: false, error: 'Rating harus antara 1 sampai 5.' }
+    // Inti yang sama dengan route API mobile (PR-20).
+    const result = await submitReviewForUser(createAdminClient(), user.id, orderId, mitraId, data, 'web')
+    if (!result.success) {
+      return { success: false, error: result.error }
     }
-
-    if (!data.comment || data.comment.trim().length === 0) {
-      return { success: false, error: 'Komentar tidak boleh kosong.' }
-    }
-
-    if (data.comment.trim().length > 500) {
-      return { success: false, error: 'Komentar maksimal 500 karakter.' }
-    }
-
-    const adminClient = createAdminClient()
-
-    // Verify order belongs to user and is completed
-    const { data: order, error: orderError } = await adminClient
-      .from('orders')
-      .select('id, user_id, status, mitra_id')
-      .eq('id', orderId)
-      .eq('user_id', user.id)
-      .eq('mitra_id', mitraId)
-      .neq('status', 'hidden')
-      .eq('status', 'completed')
-      .single()
-
-    if (orderError || !order) {
-      return { success: false, error: 'Pesanan tidak ditemukan atau belum selesai.' }
-    }
-
-    // Check if review already exists
-    const { data: existingReview } = await adminClient
-      .from('reviews')
-      .select('id')
-      .eq('order_id', orderId)
-      .eq('user_id', user.id)
-      .single()
-
-    if (existingReview) {
-      return { success: false, error: 'Anda sudah memberikan review untuk pesanan ini.' }
-    }
-
-    // Create review
-    const { data: review, error: createError } = await adminClient
-      .from('reviews')
-      .insert({
-        order_id: orderId,
-        user_id: user.id,
-        mitra_id: mitraId,
-        reviewer_role: 'user',
-        rating: data.rating,
-        comment: data.comment.trim(),
-        status: 'published'
-      })
-      .select()
-      .single()
-
-    if (createError) throw createError
-
-    // Update mitra's average rating
-    await recalcMitraRating(adminClient, mitraId)
-
-    // Add timeline entry
-    await adminClient.from('order_timeline').insert({
-      order_id: orderId,
-      event_type: 'reviewed',
-      details: { rating: data.rating },
-      triggered_by: 'user',
-      created_by: user.id
-    })
 
     revalidatePath(`/user/orders/${orderId}`)
     revalidatePath('/user/dashboard')
     revalidatePath('/admin/reviews')
 
-    return { success: true, data: review }
+    return { success: true, data: result.data.review }
   } catch (err) {
     console.error('Submit Review Error:', err)
     return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal mengirim review.' }

@@ -2,6 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
+import { OrderStatusBadge, PaymentStatusBadge } from "@/components/ui/StatusBadge";
+import { Timeline } from "@/components/ui/Timeline";
+import { orderStatusLabel } from "@penjaga-hati/utils";
 
 export const revalidate = 0;
 
@@ -65,9 +68,9 @@ const wib = (v: string | null | undefined) =>
 
 function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return (
-    <div className="flex justify-between gap-4 py-2 border-b border-slate-100 last:border-0">
-      <span className="text-slate-500">{k}</span>
-      <span className="font-medium text-brand-navy text-right">{v}</span>
+    <div className="flex justify-between gap-4 py-2 border-b border-line last:border-0">
+      <span className="text-muted">{k}</span>
+      <span className="font-medium text-ink text-right">{v}</span>
     </div>
   );
 }
@@ -111,81 +114,103 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
   ]);
 
   return (
-    <div className="p-6 lg:p-8 max-w-5xl mx-auto space-y-6">
-      <Link href="/owner/pesanan" className="text-sm text-slate-500 hover:text-brand-navy">← Kembali ke pesanan</Link>
+    <div className="flex flex-col gap-6">
+      <Link href="/owner/pesanan" className="text-sm text-muted hover:text-brand">Kembali ke Daftar Pesanan</Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-brand-navy tracking-tight">#{order.order_number ?? order.id.slice(0, 8).toUpperCase()}</h1>
-          <p className="text-sm text-slate-500 mt-1">Dibuat {wib(order.created_at)} WIB · Status: <span className="font-semibold">{order.status}</span>{order.current_step ? ` · Langkah: ${order.current_step}` : ""}</p>
+          <h1 className="text-2xl font-black text-ink tracking-tight">#{order.order_number ?? order.id.slice(0, 8).toUpperCase()}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-base text-muted">
+            Dibuat {wib(order.created_at)} WIB <OrderStatusBadge status={order.status} />
+          </p>
         </div>
         <div className="text-right">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">Total</div>
-          <div className="text-xl font-black text-brand-navy">{rp(order.total_amount)}</div>
+          <div className="text-[13px] uppercase tracking-wider text-muted">Total</div>
+          <div className="text-xl font-black text-ink">{rp(order.total_amount)}</div>
         </div>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm">
-          <h2 className="font-bold text-brand-navy mb-2">Pelanggan & Pasien</h2>
-          <Row k="Pelanggan" v={customer?.full_name ?? "-"} />
+        <section className="rounded-2xl border border-line bg-white p-5 text-sm">
+          <h2 className="font-bold text-ink mb-2">Customer dan Pasien</h2>
+          <Row k="Customer" v={customer?.full_name ?? "-"} />
           <Row k="Kontak" v={customer?.phone ?? customer?.email ?? "-"} />
           <Row k="Pasien" v={`${order.patient_name ?? "-"}${order.patient_age ? ` (${order.patient_age} th${order.patient_gender ? `, ${order.patient_gender}` : ""})` : ""}`} />
           <Row k="Kondisi" v={order.patient_condition ?? "-"} />
           <Row k="Mitra" v={mitraUser?.full_name ?? "Belum ditugaskan"} />
-          <Row k="RS" v={hospital?.name ?? "Luar RS"} />
+          <Row k="Rumah Sakit" v={hospital?.name ?? "Di luar rumah sakit"} />
           <Row k="Paket" v={pkg?.name ?? "-"} />
           <Row k="Mulai" v={wib(order.start_datetime)} />
-          <Row k="Selesai (aktual)" v={wib(order.actual_completion_time)} />
-          <Row k="Pendapatan mitra" v={rp(order.mitra_earnings)} />
+          <Row k="Selesai Sebenarnya" v={wib(order.actual_completion_time)} />
+          <Row k="Hak mitra tercatat" v={rp(order.mitra_earnings)} />
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm">
-          <h2 className="font-bold text-brand-navy mb-2">Pembayaran</h2>
-          {(payments ?? []).length === 0 && <p className="text-slate-500">Belum ada pembayaran.</p>}
+        <section className="rounded-2xl border border-line bg-white p-5 text-sm">
+          <h2 className="font-bold text-ink mb-2">Pembayaran</h2>
+          {(payments ?? []).length === 0 && <p className="text-muted">Belum ada pembayaran.</p>}
           {(payments ?? []).map((p: PaymentRow) => (
-            <div key={p.id} className="flex items-center justify-between gap-3 py-2 border-b border-slate-100 last:border-0">
+            <div key={p.id} className="flex items-center justify-between gap-3 py-2 border-b border-line last:border-0">
               <div>
-                <div className="font-medium text-brand-navy">{p.method ?? "-"} · {p.status}</div>
-                <div className="text-xs text-slate-500">{wib(p.created_at)}{p.verified_at ? ` · terverifikasi ${wib(p.verified_at)}` : ""}</div>
+                <div className="flex flex-wrap items-center gap-2 font-medium text-ink">
+                  {p.method === "qris" ? "QRIS" : "Transfer Bank"} <PaymentStatusBadge status={p.status === "completed" ? "verified" : p.status} />
+                </div>
+                <div className="text-sm text-muted">{wib(p.created_at)}{p.verified_at ? ` · terverifikasi ${wib(p.verified_at)}` : ""}</div>
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-semibold">{rp(p.amount)}</span>
-                {p.proof_of_transfer_url && <a className="text-xs font-bold text-brand-evergreen hover:underline" href={`/api/payments/${p.id}/proof`} target="_blank" rel="noreferrer">Bukti</a>}
+                {p.proof_of_transfer_url && <a className="text-sm font-bold text-brand hover:underline" href={`/api/payments/${p.id}/proof`} target="_blank" rel="noreferrer">Lihat Bukti</a>}
               </div>
             </div>
           ))}
           {cancellation && (
-            <div className="mt-4 rounded-xl bg-red-50 border border-red-100 p-3 text-xs text-red-700">
-              Pembatalan: {cancellation.reason} · Refund {cancellation.refund_status} sebesar {rp(cancellation.refund_amount)} ({wib(cancellation.cancelled_at)})
+            <div className="mt-4 rounded-xl bg-danger-soft border border-line p-3 text-sm text-danger">
+              Pembatalan: {cancellation.reason} · Refund {cancellation.refund_status === "processed" ? "sudah terkirim" : cancellation.refund_status === "pending" ? "menunggu proses" : "belum tercatat"} sebesar {rp(cancellation.refund_amount)} ({wib(cancellation.cancelled_at)})
             </div>
           )}
-          {order.rejection_reason && <p className="mt-3 text-xs text-red-600">Alasan penolakan mitra: {order.rejection_reason}</p>}
+          {order.rejection_reason && <p className="mt-3 text-sm text-danger">Alasan penolakan mitra: {order.rejection_reason}</p>}
         </section>
       </div>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm">
-        <h2 className="font-bold text-brand-navy mb-3">Linimasa</h2>
-        {(timeline ?? []).length === 0 && <p className="text-slate-500">Belum ada catatan.</p>}
-        <ol className="space-y-2">
-          {(timeline ?? []).map((t: TimelineRow, i: number) => (
-            <li key={i} className="flex flex-wrap gap-2 items-baseline text-xs">
-              <span className="text-slate-400">{wib(t.created_at)}</span>
-              <span className="font-semibold text-brand-navy">{t.event_type}</span>
-              <span className="text-slate-500">{t.status_before ?? "-"} → {t.status_after ?? "-"}</span>
-              <span className="text-slate-400">({t.triggered_by})</span>
-            </li>
-          ))}
-        </ol>
+      <section className="rounded-2xl border border-line bg-white p-5 text-sm">
+        <h2 className="font-bold text-ink mb-3">Linimasa</h2>
+        {(timeline ?? []).length === 0 && <p className="text-muted">Belum ada peristiwa tercatat.</p>}
+        {(timeline ?? []).length > 0 ? (
+          <Timeline
+            ariaLabel="Linimasa pesanan owner"
+            steps={(timeline ?? []).map((t: TimelineRow, i: number) => {
+              const label: Record<string, string> = {
+                mitra_assigned: "Mitra ditugaskan",
+                mitra_accepted: "Mitra menerima tugas",
+                mitra_rejected: "Mitra menolak tugas",
+                dispatch_exhausted: "Pencarian otomatis habis, perlu admin memilih",
+                dispatch_escalated: "Pengingat segmen tanpa mitra terkirim",
+                handover_escalated: "Pengingat serah terima terkirim",
+                cancelled: "Pesanan dibatalkan",
+                completed: "Pesanan selesai",
+                reviewed: "Ulasan diberikan",
+              };
+              return {
+                id: `${t.event_type ?? "peristiwa"}-${i}`,
+                title: label[t.event_type ?? ""] ?? (t.event_type ?? "Peristiwa").replace(/_/g, " "),
+                time: `${wib(t.created_at)} WIB`,
+                actor: t.triggered_by === "admin" ? "admin" : t.triggered_by === "mitra" ? "mitra" : t.triggered_by === "customer" || t.triggered_by === "user" ? "customer" : t.triggered_by === "system" ? "sistem" : undefined,
+                description: t.status_before || t.status_after
+                  ? `${t.status_before ? orderStatusLabel(t.status_before) : "-"} menjadi ${t.status_after ? orderStatusLabel(t.status_after) : "-"}`
+                  : undefined,
+                state: "selesai" as const,
+              };
+            })}
+          />
+        ) : null}
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 text-sm">
-        <h2 className="font-bold text-brand-navy mb-3">Sengketa</h2>
-        {(disputes ?? []).length === 0 && <p className="text-slate-500">Tidak ada laporan sengketa.</p>}
+      <section className="rounded-2xl border border-line bg-white p-5 text-sm">
+        <h2 className="font-bold text-ink mb-3">Sengketa</h2>
+        {(disputes ?? []).length === 0 && <p className="text-muted">Tidak ada sengketa pada pesanan ini.</p>}
         {(disputes ?? []).map((d: DisputeRow) => (
-          <div key={d.id} className="py-2 border-b border-slate-100 last:border-0">
-            <div className="font-medium text-brand-navy">{d.reason} <span className="text-xs text-slate-400">· {d.status} · oleh {d.raised_by_role} · {wib(d.created_at)}</span></div>
-            {d.description && <p className="text-slate-600 mt-1">{d.description}</p>}
-            {d.resolution && <p className="text-slate-500 mt-1 text-xs">Penyelesaian: {d.resolution}</p>}
+          <div key={d.id} className="py-2 border-b border-line last:border-0">
+            <div className="font-medium text-ink">{d.reason} <span className="text-sm text-muted">· {d.status === "open" ? "Terbuka" : d.status === "resolved" ? "Selesai Diputuskan" : d.status === "rejected" ? "Ditolak" : "Status belum tercatat"} · oleh {d.raised_by_role === "mitra" ? "mitra" : "customer"} · {wib(d.created_at)}</span></div>
+            {d.description && <p className="text-muted mt-1">{d.description}</p>}
+            {d.resolution && <p className="text-muted mt-1 text-sm">Keputusan: {d.resolution}</p>}
           </div>
         ))}
       </section>

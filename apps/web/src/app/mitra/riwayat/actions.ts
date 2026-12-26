@@ -10,7 +10,7 @@ export async function getMitraHistoryAction() {
     // 1. Dapatkan user session
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
-      return { success: false, error: "Not authenticated" };
+      return { success: false, error: "Silakan login kembali." };
     }
 
     const adminClient = createAdminClient();
@@ -23,7 +23,7 @@ export async function getMitraHistoryAction() {
       .single();
 
     if (mitraErr || !mitra) {
-      return { success: false, error: "Mitra profile not found" };
+      return { success: false, error: "Profil mitra tidak ditemukan." };
     }
 
     // 3. Ambil completed orders untuk mitra ini
@@ -35,8 +35,10 @@ export async function getMitraHistoryAction() {
         patient_age,
         created_at,
         status,
+        order_number,
+        mitra_earnings,
         hospitals:hospital_id (name),
-        service_packages:package_id (name),
+        service_packages:package_id (name, duration_hours),
         reviews (rating, comment, reviewer_role)
       `)
       .eq('mitra_id', mitra.id)
@@ -54,9 +56,25 @@ export async function getMitraHistoryAction() {
 
     if (reviewsError) throw reviewsError;
 
+    // Segmen selesai milik mitra ini: total jam dan hak per pesanan
+    // dari segmen, bukan tebakan paket (PR-30).
+    const orderIds = (orders ?? []).map((order) => order.id);
+    const { data: segments } = orderIds.length
+      ? await adminClient
+          .from('order_segments')
+          .select('order_id, segment_index, status, starts_at, ends_at, mitra_earning')
+          .eq('mitra_id', mitra.id)
+          .in('order_id', orderIds)
+          .order('segment_index', { ascending: true })
+      : { data: [] };
+    const withSegments = (orders ?? []).map((order) => ({
+      ...order,
+      segments: (segments ?? []).filter((seg) => seg.order_id === order.id),
+    }));
+
     return { 
       success: true, 
-      orders: orders || [], 
+      orders: withSegments, 
       reviews: reviews || [] 
     };
   } catch (err) {

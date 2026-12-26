@@ -6,8 +6,6 @@ import {
   AlertCircle,
   AlertTriangle,
   Check,
-  CheckCircle2,
-  Clock3,
   FileCheck2,
   Image as ImageIcon,
   Loader2,
@@ -18,6 +16,8 @@ import {
 import { adminFetch } from "@/utils/admin/api";
 import VerifyPaymentButton from "@/components/actions/admin/VerifyPaymentButton";
 import RejectPaymentButton from "@/components/actions/admin/RejectPaymentButton";
+import { formatRupiah, formatTanggalJamWib, formatUmurMenunggu } from "@/lib/format";
+import { PaymentStatusBadge } from "@/components/ui/StatusBadge";
 
 type PaymentRow = {
   id: string;
@@ -52,19 +52,17 @@ const shortId = (id?: string | null) => `#${(id || "").slice(0, 8).toUpperCase()
 const nameOf = (value: { full_name?: string | null; name?: string | null } | { full_name?: string | null; name?: string | null }[] | null | undefined) => (Array.isArray(value) ? (value[0]?.full_name ?? value[0]?.name) : (value?.full_name ?? value?.name));
 
 function StatusBadge({ status }: { status: string }) {
-  const pending = isPending({ status } as PaymentRow);
-  const approved = isApproved({ status } as PaymentRow);
-  const cls = pending
-    ? "bg-amber-50 text-amber-700 border-amber-200"
-    : approved
-      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-      : "bg-red-50 text-red-700 border-red-200";
-  const label = pending ? "Menunggu" : approved ? "Terverifikasi" : "Ditolak";
-  return <span className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-semibold ${cls}`}>
-    {pending ? <Clock3 size={11} /> : approved ? <CheckCircle2 size={11} /> : <X size={11} />}
-    {label}
-  </span>;
+  const normalized = status === "submitted" ? "pending" : status === "completed" ? "verified" : status;
+  return <PaymentStatusBadge status={normalized} />;
 }
+
+const METODE_LABEL: Record<string, string> = {
+  bank_transfer: "Transfer Bank",
+  transfer: "Transfer Bank",
+  qris: "QRIS",
+  ewallet: "Dompet Digital",
+  cash: "Tunai",
+};
 
 function ProofImage({ payment }: { payment: PaymentRow }) {
   // key pada elemen membuat state 'failed' ter-reset saat pembayaran berganti,
@@ -75,7 +73,7 @@ function ProofImage({ payment }: { payment: PaymentRow }) {
 
   if (!payment.proof_of_transfer_url) {
     return (
-      <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-sm text-slate-500">
+      <div className="flex h-48 items-center justify-center rounded-control border border-dashed border-line bg-page text-sm text-muted">
         Bukti transfer belum diunggah
       </div>
     );
@@ -83,17 +81,17 @@ function ProofImage({ payment }: { payment: PaymentRow }) {
 
   if (failed) {
     return (
-      <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 text-center text-sm text-amber-700">
+      <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-control border border-line bg-warning-soft text-center text-sm text-warning">
         <ImageIcon size={26} />
         <span>Bukti tidak dapat dimuat.</span>
-        <span className="text-xs">Status pembayaran tetap dapat diverifikasi.</span>
-        <a href={path} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold underline">Coba buka ulang</a>
+        <span className="text-sm">Status pembayaran tetap dapat diverifikasi.</span>
+        <a href={path} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline">Coba buka ulang</a>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-48 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+    <div className="flex min-h-48 items-center justify-center overflow-hidden rounded-control border border-line bg-page">
       <Image
         key={payment.id}
         src={path}
@@ -167,7 +165,7 @@ export default function AdminVerifikasiPage() {
         nameOf(p.orders?.service_packages),
         String(p.amount),
       ].some((v) => String(v ?? "").toLowerCase().includes(term)))
-      .sort((a, b) => Number(isPending(b)) - Number(isPending(a)) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      .sort((a, b) => Number(isPending(b)) - Number(isPending(a)) || new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
   }, [payments, filter, search]);
 
 
@@ -182,21 +180,21 @@ export default function AdminVerifikasiPage() {
   };
 
   return (
-    <div className="flex min-h-full flex-col gap-5 p-4 sm:p-6 lg:p-8">
+    <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-serif text-2xl font-bold text-brand-navy">Verifikasi Pembayaran</h1>
-          <p className="mt-1 text-sm text-slate-500">Periksa bukti transfer, lalu setujui atau tolak pembayaran.</p>
+          <h1 className="text-2xl font-bold text-ink">Verifikasi Pembayaran</h1>
+          <p className="mt-1 text-sm text-muted">Periksa bukti transfer urut menunggu paling lama, lalu verifikasi atau tolak dengan alasan.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1 font-medium text-amber-700">{counts.pending} menunggu</span>
-          <span className="rounded border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-600">{counts.history} riwayat</span>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="rounded border border-line bg-warning-soft px-2.5 py-1 font-medium text-warning">{counts.pending} menunggu</span>
+          <span className="rounded border border-line bg-white px-2.5 py-1 font-medium text-muted">{counts.history} riwayat</span>
           <button
             type="button"
             onClick={() => void load()}
             disabled={loading}
             aria-label="Muat ulang pembayaran"
-            className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded border border-line bg-white px-2.5 py-1 font-medium text-muted hover:bg-page disabled:opacity-50"
           >
             <RefreshCw size={13} className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
             Muat ulang
@@ -205,29 +203,29 @@ export default function AdminVerifikasiPage() {
       </header>
 
       {error && (
-        <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between" role="alert">
+        <div className="flex flex-col gap-3 rounded-control border border-line bg-danger-soft p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between" role="alert">
           <span className="flex items-center gap-2"><AlertCircle size={16} /> {error}</span>
-          <button type="button" onClick={() => void load()} className="self-start rounded border border-red-300 bg-white px-3 py-1.5 font-semibold hover:bg-red-100">Coba lagi</button>
+          <button type="button" onClick={() => void load()} className="self-start rounded border border-danger bg-white px-3 py-1.5 font-semibold hover:bg-line">Coba lagi</button>
         </div>
       )}
 
       <div className="grid min-h-[65vh] grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
-        <section className="flex min-h-[280px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Daftar pembayaran">
-          <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 p-4">
-            <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 focus-within:border-brand-navy focus-within:ring-1 focus-within:ring-brand-navy">
-              <Search size={16} className="shrink-0 text-slate-400" />
+        <section className="flex min-h-[280px] flex-col overflow-hidden rounded-control border border-line bg-white " aria-label="Daftar pembayaran">
+          <div className="flex flex-col gap-3 border-b border-line bg-page p-4">
+            <div className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink">
+              <Search size={16} className="shrink-0 text-muted" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari ID, nama, atau nominal..."
+                placeholder="Cari nomor pesanan, nama, atau nominal"
                 aria-label="Cari pembayaran"
-                className="w-full bg-transparent text-sm text-brand-navy outline-none placeholder:text-slate-400"
+                className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted"
               />
             </div>
-            <div className="flex gap-1 rounded-lg bg-slate-200/70 p-1" role="tablist" aria-label="Filter pembayaran">
+            <div className="flex gap-1 rounded-lg bg-line/70 p-1" role="tablist" aria-label="Filter pembayaran">
               {([
-                ["pending", `Pending (${counts.pending})`],
+                ["pending", `Menunggu Verifikasi (${counts.pending})`],
                 ["history", `Riwayat (${counts.history})`],
                 ["all", `Semua (${counts.all})`],
               ] as [Filter, string][]).map(([value, label]) => (
@@ -237,7 +235,7 @@ export default function AdminVerifikasiPage() {
                   role="tab"
                   aria-selected={filter === value}
                   onClick={() => setFilter(value)}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-[11px] font-semibold transition-colors motion-reduce:transition-none ${filter === value ? "bg-white text-brand-navy shadow-sm" : "text-slate-500 hover:text-brand-navy"}`}
+                  className={`flex-1 rounded-md px-2 py-1.5 text-[13px] font-semibold transition-colors motion-reduce:transition-none ${filter === value ? "bg-white text-ink " : "text-muted hover:text-ink"}`}
                 >
                   {label}
                 </button>
@@ -247,17 +245,17 @@ export default function AdminVerifikasiPage() {
 
           <div className="custom-scrollbar max-h-[55vh] flex-1 overflow-y-auto lg:max-h-none">
             {loading ? (
-              <div className="flex items-center justify-center gap-2 p-8 text-sm text-slate-500">
-                <Loader2 size={18} className="animate-spin text-brand-evergreen motion-reduce:animate-none" /> Memuat...
+              <div className="flex items-center justify-center gap-2 p-8 text-sm text-muted">
+                <Loader2 size={18} className="animate-spin text-brand motion-reduce:animate-none" /> Memuat...
               </div>
             ) : visible.length === 0 ? (
               <div className="flex flex-col items-center gap-2 p-8 text-center">
-                <FileCheck2 size={30} className="text-slate-300" />
-                <p className="text-sm font-medium text-brand-navy">Tidak ada pembayaran</p>
-                <p className="text-xs text-slate-500">Coba filter lain atau kata kunci berbeda.</p>
+                <FileCheck2 size={30} className="text-line" />
+                <p className="text-sm font-medium text-ink">Tidak ada pembayaran</p>
+                <p className="text-sm text-muted">Coba filter lain atau kata kunci berbeda.</p>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-line">
                 {visible.map((p) => {
                   const active = p.id === effectiveId;
                   return (
@@ -266,18 +264,21 @@ export default function AdminVerifikasiPage() {
                         type="button"
                         onClick={() => handleSelect(p.id)}
                         aria-current={active ? "true" : undefined}
-                        className={`flex w-full items-start gap-3 border-l-4 p-4 text-left transition-colors motion-reduce:transition-none ${active ? "border-brand-navy bg-slate-50" : "border-transparent hover:bg-slate-50"}`}
+                        className={`flex w-full items-start gap-3 border-l-4 p-4 text-left transition-colors motion-reduce:transition-none ${active ? "border-ink bg-page" : "border-transparent hover:bg-page"}`}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-sm font-bold text-brand-navy">{shortId(p.orders?.id || p.order_id)}</span>
+                            <span className="font-mono text-sm font-bold text-ink">{shortId(p.orders?.id || p.order_id)}</span>
                             <StatusBadge status={p.status} />
                           </div>
-                          <p className="mt-1 truncate text-[13px] font-medium text-brand-navy">{nameOf(p.orders?.users) || "Tanpa Nama"}</p>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
-                            Rp {Number(p.amount || 0).toLocaleString("id-ID")} · {new Date(p.created_at).toLocaleDateString("id-ID")}
+                          <p className="mt-1 truncate text-[13px] font-medium text-ink">{nameOf(p.orders?.users) || "Tanpa Nama"}</p>
+                          <p className="mt-0.5 text-[13px] text-muted">
+                            {formatRupiah(p.amount)} · {METODE_LABEL[(p.method ?? "").toLowerCase()] ?? "Transfer Bank"} · {formatTanggalJamWib(p.created_at)}
                           </p>
-                          {p.duplicate_flag && <span className="mt-1 inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600"><AlertTriangle size={10} /> Bukti/nominal sama</span>}
+                          {isPending(p) ? (
+                            <p className="mt-0.5 text-[13px] font-semibold text-warning">{formatUmurMenunggu(p.created_at)}</p>
+                          ) : null}
+                          {p.duplicate_flag && <span className="mt-1 inline-flex items-center gap-1 rounded border border-line bg-danger-soft px-1.5 py-0.5 text-[13px] font-bold text-danger"><AlertTriangle size={10} /> Bukti/nominal sama</span>}
                         </div>
                       </button>
                     </li>
@@ -288,71 +289,71 @@ export default function AdminVerifikasiPage() {
           </div>
         </section>
 
-        <section id="verifikasi-detail" className="custom-scrollbar flex min-h-[420px] flex-col overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-label="Detail pembayaran">
+        <section id="verifikasi-detail" className="custom-scrollbar flex min-h-[420px] flex-col overflow-y-auto rounded-control border border-line bg-white p-5  sm:p-7" aria-label="Detail pembayaran">
           {!selected ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 text-slate-400">
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted">
               <FileCheck2 size={44} className="opacity-40" />
-              <p className="font-medium text-brand-navy">Pilih pembayaran untuk melihat detail</p>
+              <p className="font-medium text-ink">Pilih pembayaran untuk melihat detail</p>
             </div>
           ) : (
             <>
-              <div className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <h2 className="font-serif text-xl font-bold text-brand-navy">
+                  <h2 className="text-xl font-bold text-ink">
                     Pesanan <span className="font-mono">{shortId(selected.orders?.id || selected.order_id)}</span>
                   </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Diunggah {new Date(selected.created_at).toLocaleString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })} WIB
+                  <p className="mt-1 text-sm text-muted">
+                    Diunggah {formatTanggalJamWib(selected.created_at)} · {formatUmurMenunggu(selected.created_at)}
                   </p>
                 </div>
                 <div className="text-left sm:text-right">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Nominal</span>
-                  <span className="text-2xl font-bold text-brand-navy">Rp {Number(selected.amount || 0).toLocaleString("id-ID")}</span>
+                  <span className="block text-[13px] font-bold uppercase tracking-wider text-muted">Nominal</span>
+                  <span className="text-2xl font-bold text-ink">{formatRupiah(selected.amount)}</span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 border-b border-slate-200 py-5 sm:grid-cols-2 sm:gap-8">
+              <div className="grid grid-cols-1 gap-5 border-b border-line py-5 sm:grid-cols-2 sm:gap-8">
                 <div className="flex flex-col gap-3">
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Info Pemesan</h3>
+                  <h3 className="text-[13px] font-bold uppercase tracking-wider text-muted">Rincian Pesanan</h3>
                   <dl className="space-y-2 text-sm">
-                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Nama Pemesan</dt><dd className="text-right font-medium text-brand-navy">{nameOf(selected.orders?.users) || "-"}</dd></div>
-                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Nama Pasien</dt><dd className="text-right font-medium text-brand-navy">{selected.orders?.patient_name || "-"}</dd></div>
-                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Paket</dt><dd className="text-right font-medium text-brand-navy">{nameOf(selected.orders?.service_packages) || "-"}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-muted">Nama Pemesan</dt><dd className="text-right font-medium text-ink">{nameOf(selected.orders?.users) || "-"}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-muted">Nama Pasien</dt><dd className="text-right font-medium text-ink">{selected.orders?.patient_name || "-"}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-muted">Paket</dt><dd className="text-right font-medium text-ink">{nameOf(selected.orders?.service_packages) || "-"}</dd></div>
                   </dl>
                 </div>
                 <div className="flex flex-col gap-3">
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Info Transfer</h3>
+                  <h3 className="text-[13px] font-bold uppercase tracking-wider text-muted">Rincian Transfer</h3>
                   <dl className="space-y-2 text-sm">
-                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Metode</dt><dd className="text-right font-medium text-brand-navy">{selected.method?.toUpperCase() || "Transfer Bank"}</dd></div>
-                    <div className="flex justify-between gap-3"><dt className="text-slate-500">Status</dt><dd className="text-right"><StatusBadge status={selected.status} /></dd></div>
-                    {selected.bank_name_from && <div className="flex justify-between gap-3"><dt className="text-slate-500">Bank Pengirim</dt><dd className="text-right font-medium text-brand-navy">{selected.bank_name_from}</dd></div>}
-                    {selected.bank_account_name_from && <div className="flex justify-between gap-3"><dt className="text-slate-500">Nama Pengirim</dt><dd className="text-right font-medium text-brand-navy">{selected.bank_account_name_from}</dd></div>}
-                    {selected.reference_number && <div className="flex justify-between gap-3"><dt className="text-slate-500">Referensi</dt><dd className="text-right font-medium text-brand-navy">{selected.reference_number}</dd></div>}
-                    {selected.verified_at && <div className="flex justify-between gap-3"><dt className="text-slate-500">Diverifikasi</dt><dd className="text-right font-medium text-brand-navy">{new Date(selected.verified_at).toLocaleDateString("id-ID")}</dd></div>}
+                    <div className="flex justify-between gap-3"><dt className="text-muted">Metode</dt><dd className="text-right font-medium text-ink">{METODE_LABEL[(selected.method ?? "").toLowerCase()] ?? "Transfer Bank"}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-muted">Status</dt><dd className="text-right"><StatusBadge status={selected.status} /></dd></div>
+                    {selected.bank_name_from && <div className="flex justify-between gap-3"><dt className="text-muted">Bank Pengirim</dt><dd className="text-right font-medium text-ink">{selected.bank_name_from}</dd></div>}
+                    {selected.bank_account_name_from && <div className="flex justify-between gap-3"><dt className="text-muted">Nama Pengirim</dt><dd className="text-right font-medium text-ink">{selected.bank_account_name_from}</dd></div>}
+                    {selected.reference_number && <div className="flex justify-between gap-3"><dt className="text-muted">Referensi</dt><dd className="text-right font-medium text-ink">{selected.reference_number}</dd></div>}
+                    {selected.verified_at && <div className="flex justify-between gap-3"><dt className="text-muted">Diverifikasi</dt><dd className="text-right font-medium text-ink">{new Date(selected.verified_at).toLocaleDateString("id-ID")}</dd></div>}
                   </dl>
                 </div>
               </div>
 
               <div className="flex flex-col gap-3 py-5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Bukti Transfer</h3>
-                  <a href={`/api/payments/${selected.id}/proof`} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand-evergreen hover:underline">Buka gambar</a>
+                  <h3 className="text-[13px] font-bold uppercase tracking-wider text-muted">Bukti Pembayaran</h3>
+                  <a href={`/api/payments/${selected.id}/proof`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-brand hover:underline">Lihat Bukti</a>
                 </div>
                 <ProofImage payment={selected} />
                 {selected.duplicate_flag && (
-                  <p className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700" role="alert">
+                  <p className="flex items-center gap-2 rounded-lg border border-line bg-danger-soft p-3 text-sm font-semibold text-danger" role="alert">
                     <AlertTriangle size={16} /> Kemungkinan bukti duplikat: referensi/bukti atau nominal+pengirim yang sama dipakai pembayaran lain. Cek mutasi bank sebelum menyetujui.
                   </p>
                 )}
               </div>
 
               {isPending(selected) ? (
-                <div className="mt-auto flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row">
+                <div className="mt-auto flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
                   <RejectPaymentButton paymentId={selected.id} onSuccess={() => void load()} />
                   <VerifyPaymentButton paymentId={selected.id} orderId={selected.order_id} onSuccess={() => void load()} />
                 </div>
               ) : (
-                <div className="mt-auto flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
+                <div className="mt-auto flex items-center gap-2 rounded-lg border border-line bg-page p-3 text-sm text-muted">
                   <Check size={16} /> Pembayaran sudah diproses. Perubahan status tidak tersedia.
                 </div>
               )}

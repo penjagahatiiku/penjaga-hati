@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "@/utils/auth/admin";
 import AdminOrdersTable, { type AdminOrderRow } from "./AdminOrdersTable";
+import { queueAgeMinutes, slaState, formatWaitAge, SLA_LABEL, EXHAUSTED_REASON_LABEL, parseEscalationSettings } from "@/utils/server/escalation";
 
 export const revalidate = 0; // Fetch real-time data on every request
 
@@ -27,7 +28,7 @@ export default async function AdminPesananPage() {
       mitra_id,
       users:user_id (id, full_name, email, phone),
       mitras:mitra_id (id, user_id, users!mitras_user_id_fkey(full_name, phone)),
-      hospitals:hospital_id (name, address),
+      hospitals:hospital_id (name, address, latitude, longitude),
       service_packages:package_id (name, base_price),
       payments (id, status, amount, method, proof_of_transfer_url, created_at)
     `)
@@ -38,10 +39,8 @@ export default async function AdminPesananPage() {
   const { data: mitras, error: mitrasError } = await adminClient
     .from("mitras")
     .select(`
-      id,
-      users!mitras_user_id_fkey (
-        full_name
-      )
+      id, is_available, average_rating, latitude, longitude, location_accuracy_meters, location_updated_at,
+      users!mitras_user_id_fkey (full_name)
     `)
     .eq("is_verified", true);
 
@@ -78,30 +77,105 @@ export default async function AdminPesananPage() {
       startTime: scheduleByMitra.get(m.id)?.start_time ?? null,
       endTime: scheduleByMitra.get(m.id)?.end_time ?? null,
       activeLoad: loadByMitra.get(m.id) ?? 0,
+      isAvailable: (m as {is_available?: boolean|null}).is_available ?? null,
+      rating: (m as {average_rating?: number|null}).average_rating ?? null,
+      latitude: (m as {latitude?: number|null}).latitude ?? null,
+      longitude: (m as {longitude?: number|null}).longitude ?? null,
+      gpsAccuracyMeters: (m as {location_accuracy_meters?: number|null}).location_accuracy_meters ?? null,
+      gpsAgeMinutes: (m as {location_updated_at?: string|null}).location_updated_at
+        ? Math.max(0, Math.round((Date.now() - new Date((m as {location_updated_at: string}).location_updated_at).getTime()) / 60000)) : null,
     },
   }));
 
+  // Antrean exhausted (PR-17): segmen pencarian otomatis habis, admin memilih.
+  const { data: exhaustedSegments } = await adminClient
+    .from("order_segments")
+    .select(`id, order_id, segment_index, starts_at, dispatch_attempts, dispatch_exhausted_at, dispatch_last_reason, dispatch_escalation_level,
+      orders:order_id (order_number, patient_name, status, hospitals:hospital_id (name))`)
+    .eq("status", "menunggu_mitra")
+    .is("mitra_id", null)
+    .not("dispatch_exhausted_at", "is", null)
+    .order("dispatch_exhausted_at", { ascending: true });
+  const { data: escalationSettingRows } = await adminClient
+    .from("system_settings")
+    .select("setting_key, setting_value")
+    .in("setting_key", ["dispatch_exhausted_sla_minutes", "dispatch_escalation_interval_minutes"]);
+  const escalationSettings = parseEscalationSettings(escalationSettingRows);
+  const queueNow = new Date();
+  type ExhaustedRow = {
+    id: string; order_id: string; segment_index: number; starts_at: string;
+    dispatch_attempts: number | null; dispatch_exhausted_at: string;
+    dispatch_last_reason: string | null; dispatch_escalation_level: number | null;
+    orders: { order_number: string | null; patient_name: string | null; status: string;
+      hospitals: { name: string | null } | null } | null;
+  };
+  const queue = ((exhaustedSegments ?? []) as unknown as ExhaustedRow[])
+    .filter((seg) => seg.orders && !["cancelled", "completed", "rejected"].includes(seg.orders.status));
+
   return (
-    <div className="px-6 py-8 lg:px-8 max-w-7xl mx-auto">
+    <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-brand-navy tracking-tight">Monitor Seluruh Pesanan</h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Pantau status layanan pendampingan secara real-time, tetapkan mitra pendamping, dan selesaikan atau batalkan pesanan pelanggan.
+          <h1 className="text-2xl font-bold text-ink tracking-tight">Pesanan</h1>
+          <p className="text-muted text-sm mt-1">
+            Cari, filter status dan tanggal, lalu buka detail untuk menugaskan mitra atau memproses refund.
           </p>
         </div>
 
         <div className="flex items-center gap-3 w-full lg:w-auto">
           <Link
             href="/admin/pesanan"
-            className="flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-700 font-medium hover:bg-slate-50 hover:border-brand-navy transition-colors shadow-sm"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" className="text-slate-500"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="7" y1="15" x2="17" y2="15"/></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="7" y1="15" x2="17" y2="15"/></svg>
             Segarkan
           </Link>
         </div>
       </div>
+
+      {/* Antrean segmen exhausted: urutan pertama, umur tunggu dan SLA tampil */}
+      {queue.length > 0 && (
+        <section aria-label="Antrean segmen belum ada mitra" className="rounded-card border border-line bg-danger-soft p-5">
+          <div className="flex items-center gap-3 mb-1">
+            <h2 className="text-base font-bold text-danger">Segmen Tanpa Mitra, Perlu Admin Memilih</h2>
+            <span className="rounded-full bg-danger text-white text-sm font-black px-2.5 py-0.5">{queue.length}</span>
+          </div>
+          <p className="text-sm text-danger mb-4">
+            Pencarian mitra otomatis sudah habis untuk segmen berikut. Tugaskan mitra manual dari daftar pesanan di bawah.
+            SLA penugasan {escalationSettings.exhaustedSlaMinutes} menit sejak masuk antrean.
+          </p>
+          <ul className="flex flex-col gap-3">
+            {queue.map((seg) => {
+              const exhaustedAt = new Date(seg.dispatch_exhausted_at);
+              const age = queueAgeMinutes(exhaustedAt, queueNow);
+              const state = slaState({ exhaustedAt, startsAt: new Date(seg.starts_at), now: queueNow, slaMinutes: escalationSettings.exhaustedSlaMinutes });
+              return (
+                <li key={seg.id} className="rounded-lg bg-white border border-line px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                  <div className="flex-1 min-w-0">
+                    <Link href={`/admin/pesanan/${seg.order_id}`} className="font-bold text-ink hover:underline">
+                      {seg.orders?.order_number ?? "Pesanan"} — Segmen {seg.segment_index}
+                    </Link>
+                    <p className="text-sm text-muted">
+                      {seg.orders?.patient_name ?? "Pasien"}{seg.orders?.hospitals?.name ? ` · ${seg.orders.hospitals.name}` : ""}
+                      {" · mulai "}{new Date(seg.starts_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} WIB
+                    </p>
+                    <p className="text-sm text-muted">
+                      {EXHAUSTED_REASON_LABEL[seg.dispatch_last_reason ?? ""] ?? "Pencarian otomatis tidak menemukan kandidat"}
+                      {` · ${seg.dispatch_attempts ?? 0} kali dicoba otomatis`}
+                      {(seg.dispatch_escalation_level ?? 0) > 1 ? ` · pengingat eskalasi ${(seg.dispatch_escalation_level ?? 1) - 1} kali` : ""}
+                    </p>
+                  </div>
+                  <div className="text-left sm:text-right shrink-0">
+                    <p className="text-sm font-bold text-danger">Menunggu {formatWaitAge(age)}</p>
+                    <p className="text-sm font-medium text-muted">{SLA_LABEL[state]}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* Orders Table (kartu statistik ada di dalam tabel agar ikut live-update) */}
       <AdminOrdersTable

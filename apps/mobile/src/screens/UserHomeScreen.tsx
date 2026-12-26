@@ -13,6 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors, tone } from '../theme/colors';
 import { supabase } from '../utils/supabase';
+import { orderStatusLabel } from '@penjaga-hati/utils';
 
 interface UserHomeScreenProps {
   activeOrder: any;
@@ -49,15 +50,18 @@ const ADVANTAGES = [
   { icon: 'chatbubbles', title: 'Laporan Harian', desc: 'Pembaruan kondisi pasien secara berkala.' },
 ];
 
-const STATUS_LABEL: Record<string, { label: string; hint: string; icon: string; step: number }> = {
-  pending_payment: { label: 'Menunggu Pembayaran', hint: 'Selesaikan pembayaran agar pesanan diproses', icon: 'card-outline', step: 1 },
-  waiting_mitra: { label: 'Mencari Mitra', hint: 'Kami sedang mencarikan pendamping terbaik', icon: 'search-outline', step: 2 },
-  accepted: { label: 'Mitra Siap Meluncur', hint: 'Pendamping Anda telah ditugaskan', icon: 'checkmark-circle-outline', step: 3 },
-  transit: { label: 'Menuju Rumah Sakit', hint: 'Mitra sedang dalam perjalanan', icon: 'car-outline', step: 3 },
-  in_transit: { label: 'Menuju Rumah Sakit', hint: 'Mitra sedang dalam perjalanan', icon: 'car-outline', step: 3 },
-  arrived: { label: 'Mitra Tiba di Lokasi', hint: 'Pendamping sudah sampai di rumah sakit', icon: 'location-outline', step: 4 },
-  in_progress: { label: 'Pendampingan Berjalan', hint: 'Layanan sedang berlangsung', icon: 'pulse-outline', step: 4 },
-  service_done: { label: 'Menunggu Konfirmasi', hint: 'Konfirmasi penyelesaian layanan Anda', icon: 'hourglass-outline', step: 5 },
+// Petunjuk, ikon, dan langkah lokal; label status dari kamus bersama
+// web+mobile (PR-21) agar tidak beda istilah dengan web.
+const STATUS_META: Record<string, { hint: string; icon: string; step: number }> = {
+  pending_payment: { hint: 'Selesaikan pembayaran agar pesanan diproses', icon: 'card-outline', step: 1 },
+  verifying_payment: { hint: 'Bukti pembayaran diterima, admin sedang memeriksa', icon: 'hourglass-outline', step: 1 },
+  waiting_mitra: { hint: 'Kami sedang mencarikan pendamping terbaik', icon: 'search-outline', step: 2 },
+  accepted: { hint: 'Pendamping Anda telah ditugaskan', icon: 'checkmark-circle-outline', step: 3 },
+  in_transit: { hint: 'Mitra sedang dalam perjalanan', icon: 'car-outline', step: 3 },
+  arrived: { hint: 'Pendamping sudah sampai di rumah sakit', icon: 'location-outline', step: 4 },
+  in_progress: { hint: 'Layanan sedang berlangsung', icon: 'pulse-outline', step: 4 },
+  service_done: { hint: 'Konfirmasi penyelesaian layanan Anda', icon: 'hourglass-outline', step: 5 },
+  disputed: { hint: 'Laporan masalah Anda sedang diproses admin', icon: 'alert-circle-outline', step: 5 },
 };
 
 const TOTAL_STEPS = 5;
@@ -125,19 +129,16 @@ export default function UserHomeScreen({
   }, [loadProfile]);
 
   const loadTestimoni = useCallback(async () => {
-    const { data } = await supabase
-      .from('reviews')
-      .select('rating, comment, created_at, users:user_id (full_name)')
-      .not('comment', 'is', null)
-      .order('created_at', { ascending: false })
-      .limit(6);
+    // Testimoni publik hanya lewat RPC kolom aman (PR-04): tabel reviews
+    // tidak lagi terbaca anon dan ulasan hidden tidak bocor.
+    const { data } = await supabase.rpc('get_public_reviews', { p_limit: 6 });
 
     // Tidak ada data cadangan fiktif: bila kosong, seksi testimoni disembunyikan.
     setTestimoni(
       (data ?? []).map((r: any) => ({
         rating: Number(r.rating) || 0,
         comment: r.comment,
-        name: r.users?.full_name || 'Keluarga Pasien',
+        name: r.reviewer_name || 'Keluarga Pasien',
       })),
     );
   }, []);
@@ -153,8 +154,9 @@ export default function UserHomeScreen({
   };
 
   const firstName = ((profile?.full_name || userName || '') as string).trim().split(' ')[0];
-  const displayName = firstName || 'Keluarga PINA';
-  const statusMeta = activeOrder ? STATUS_LABEL[activeOrder.status] : null;
+  const displayName = firstName || 'Keluarga Penjaga Hati';
+  const statusMeta = activeOrder ? STATUS_META[activeOrder.status] : null;
+  const statusLabel = activeOrder ? orderStatusLabel(activeOrder.status) : '';
   const progress = statusMeta ? Math.round((statusMeta.step / TOTAL_STEPS) * 100) : 0;
 
   return (
@@ -195,7 +197,7 @@ export default function UserHomeScreen({
           onPress={onNavigateToTracking}
           activeOpacity={0.9}
           accessibilityRole="button"
-          accessibilityLabel={`Pesanan aktif: ${statusMeta.label}. Ketuk untuk melacak.`}
+          accessibilityLabel={`Pesanan aktif: ${statusLabel}. Ketuk untuk melacak.`}
         >
           <View style={styles.liveGlowA} />
           <View style={styles.liveGlowB} />
@@ -208,7 +210,7 @@ export default function UserHomeScreen({
             <Text style={styles.liveOrderNo}>#{activeOrder.order_number || '—'}</Text>
           </View>
 
-          <Text style={styles.liveStatus}>{statusMeta.label}</Text>
+          <Text style={styles.liveStatus}>{statusLabel}</Text>
           <Text style={styles.liveHint}>{statusMeta.hint}</Text>
 
           <View style={styles.liveTrack}>
@@ -311,7 +313,7 @@ export default function UserHomeScreen({
       </View>
 
       {/* ── KEUNGGULAN ─────────────────────────────────── */}
-      <SectionHead eyebrow="Keunggulan" title="Kenapa memilih PINA" />
+      <SectionHead eyebrow="Keunggulan" title="Kenapa memilih Penjaga Hati" />
       <View style={styles.advCard}>
         {ADVANTAGES.map((a, i) => (
           <View key={a.title} style={[styles.advRow, i === ADVANTAGES.length - 1 && { borderBottomWidth: 0 }]}>
@@ -377,7 +379,7 @@ export default function UserHomeScreen({
         <Ionicons name="chevron-forward" size={17} color={colors.textLight} />
       </TouchableOpacity>
 
-      <Text style={styles.footNote}>PINA · Penjaga Hati Indonesia</Text>
+      <Text style={styles.footNote}>Penjaga Hati Indonesia</Text>
     </ScrollView>
   );
 }

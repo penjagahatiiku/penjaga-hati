@@ -5,7 +5,7 @@ interface LoadingScreenProps {
   message?: string;
 }
 
-export default function LoadingScreen({ message = 'PINA' }: LoadingScreenProps) {
+export default function LoadingScreen({ message = 'Penjaga Hati' }: LoadingScreenProps) {
   const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {

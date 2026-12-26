@@ -29,7 +29,7 @@ export default function CompleteOrderButton({
         toast.error("Gagal Memperbarui Status", res.error || "Terjadi kesalahan.");
       }
     } catch (err) {
-      toast.error("Error Sistem", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
+      toast.error("Gagal menghubungi server", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
     } finally {
       setIsPending(false);
     }
@@ -39,7 +39,7 @@ export default function CompleteOrderButton({
     <button
       onClick={handleAction}
       disabled={isPending || disabled}
-      className="flex items-center justify-center py-3 rounded-xl border border-emerald-100 text-brand-evergreen font-bold text-sm hover:bg-emerald-50 transition-colors disabled:opacity-50 w-full"
+      className="flex items-center justify-center py-3 rounded-control border border-line text-brand font-bold text-sm hover:bg-success-soft transition-colors disabled:opacity-50 w-full"
     >
       {isPending && <Loader2 size={16} className="animate-spin mr-2" />}
       <span>Tandai Selesai</span>

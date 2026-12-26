@@ -1,73 +1,64 @@
-import type { BookingHospital, BookingMitra, BookingPackage } from "./booking-props";
+import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
+import { packageDurationLabel, packageShiftLabel } from "@/lib/packages";
+import type { BookingHospital, BookingPackage } from "./booking-props";
 
 interface BookingSummaryProps {
   formData: {
+    patientName: string;
     hospitalId: string;
-    mitraId: string;
-    durationHours: string;
     packageId: string;
+    startDate: string;
+    startTime: string;
   };
   hospitals: BookingHospital[];
-  mitras: BookingMitra[];
   packages: BookingPackage[];
   getPackagePrice: () => number;
 }
 
+/** Ringkasan samping booking (PR-29), angka tabular dan terbaca 360px. */
 export default function BookingSummary({
   formData,
   hospitals,
-  mitras,
   packages,
   getPackagePrice,
 }: BookingSummaryProps) {
-  const selectedHospital = hospitals.find(h => h.id === formData.hospitalId);
-  const selectedMitra = mitras.find(m => m.id === formData.mitraId);
-  const mitraUser = Array.isArray(selectedMitra?.users) ? selectedMitra.users[0] : selectedMitra?.users;
-  const selectedPackage = packages.find(p => p.id === formData.packageId);
+  const hospital = hospitals.find((h) => h.id === formData.hospitalId);
+  const pkg = packages.find((p) => p.id === formData.packageId);
+  const startIso =
+    formData.startDate && formData.startTime
+      ? new Date(`${formData.startDate}T${formData.startTime}:00+07:00`).toISOString()
+      : null;
+
+  const rows: [string, string][] = [
+    ["Pasien", formData.patientName || "Belum diisi"],
+    ["Rumah sakit", hospital?.name || "Belum dipilih"],
+    ["Mulai", startIso ? formatTanggalJamWib(startIso) : "Belum dipilih"],
+    ["Paket", pkg ? `Paket ${packageDurationLabel(pkg)}` : "Belum dipilih"],
+  ];
 
   return (
-    <div className="flex flex-col w-full lg:w-80 shrink-0 gap-5">
-      <div className="flex flex-col rounded-3xl gap-5 bg-white border border-indigo-100 p-6 md:p-7 shadow-sm">
-        <h3 className="font-extrabold text-indigo-950 text-base">Ringkasan Pesanan</h3>
-        <div className="w-full h-px bg-slate-100" />
-        <div className="flex flex-col gap-3.5 text-xs">
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-slate-400">Rumah Sakit</span>
-            <span className="font-bold text-indigo-950 text-right max-w-[140px] truncate">
-              {selectedHospital?.name || "—"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-slate-400">Mitra Pendamping</span>
-            <span className="font-bold text-indigo-950 text-right max-w-[140px] truncate">
-              {mitraUser?.full_name || "—"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-slate-400">Durasi Layanan</span>
-            <span className="font-bold text-indigo-950 text-right">
-              {formData.durationHours ? `${formData.durationHours} Jam` : "—"}
-            </span>
-          </div>
-          {formData.packageId && (
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-slate-400">Paket Terpilih</span>
-              <span className="font-bold text-rose-500 text-right max-w-[140px] truncate">
-                {selectedPackage?.name}
-              </span>
+    <aside aria-label="Ringkasan pesanan" className="w-full shrink-0 lg:w-80">
+      <div className="rounded-card border border-line bg-surface px-5 py-5 lg:sticky lg:top-24">
+        <h2 className="text-lg font-bold text-ink">Ringkasan Pesanan</h2>
+        <dl className="mt-2 divide-y divide-line">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex flex-wrap justify-between gap-2 py-2">
+              <dt className="text-sm text-muted">{label}</dt>
+              <dd className="text-right text-sm font-semibold text-ink">{value}</dd>
             </div>
-          )}
-        </div>
-        <div className="w-full h-px bg-slate-100" />
-        <div className="flex items-center justify-between">
-          <span className="font-bold text-indigo-950 text-sm">Total Tagihan</span>
-          <span className="font-black text-rose-500 text-lg">
-            {formData.packageId
-              ? `Rp ${getPackagePrice().toLocaleString("id-ID")}`
-              : "—"}
+          ))}
+        </dl>
+        {pkg ? <p className="mt-3 text-sm leading-relaxed text-muted">{packageShiftLabel(pkg)}</p> : null}
+        <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3">
+          <span className="text-base font-bold text-ink">Total</span>
+          <span className="text-xl font-bold text-brand-strong">
+            {pkg ? formatRupiah(getPackagePrice()) : "Pilih paket dulu"}
           </span>
         </div>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          Mitra ditugaskan sesudah pembayaran terverifikasi.
+        </p>
       </div>
-    </div>
+    </aside>
   );
 }

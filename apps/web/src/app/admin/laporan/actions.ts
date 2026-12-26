@@ -40,7 +40,7 @@ export async function getLaporanStatsAction(period: '7days' | 'this_month' | 'la
     // Fetch verified payments for total revenue
     const { data: payments, error: paymentsError } = await adminClient
       .from("payments")
-      .select("amount, created_at")
+      .select("amount, created_at, verified_at")
       .eq("status", "verified");
 
     if (paymentsError) throw paymentsError;
@@ -105,6 +105,27 @@ export async function getLaporanStatsAction(period: '7days' | 'this_month' | 'la
     const filteredOrders = orders.filter(o => o.created_at && isWithinPeriod(o.created_at));
     const filteredPayments = payments.filter(p => p.created_at && isWithinPeriod(p.created_at));
 
+    const [{ data: cancellations }, { count: activeMitraCount }] = await Promise.all([
+      adminClient.from("order_cancellations")
+        .select("refund_amount, refund_status, cancelled_at")
+        .eq("refund_status", "processed"),
+      adminClient.from("mitras")
+        .select("id", { count: "exact", head: true })
+        .eq("is_verified", true).eq("is_available", true),
+    ]);
+    const refundTotal = (cancellations ?? [])
+      .filter((c) => c.cancelled_at && isWithinPeriod(c.cancelled_at))
+      .reduce((sum, c) => sum + Number(c.refund_amount ?? 0), 0);
+    const ordersByStatus: Record<string, number> = {};
+    for (const o of filteredOrders) ordersByStatus[o.status] = (ordersByStatus[o.status] ?? 0) + 1;
+    const verifyDurations = filteredPayments
+      .filter((pay) => pay.verified_at && pay.created_at)
+      .map((pay) => (new Date(pay.verified_at as string).getTime() - new Date(pay.created_at as string).getTime()) / 60000)
+      .filter((m) => m >= 0);
+    const avgVerifyMinutes = verifyDurations.length
+      ? Math.round(verifyDurations.reduce((a, b) => a + b, 0) / verifyDurations.length)
+      : null;
+
     const totalOrders = filteredOrders.length;
     const completedOrders = filteredOrders.filter(o => o.status === "completed").length;
     const cancelledOrders = filteredOrders.filter(o => o.status === "cancelled").length;
@@ -118,6 +139,10 @@ export async function getLaporanStatsAction(period: '7days' | 'this_month' | 'la
           completedOrders,
           cancelledOrders,
           totalRevenue,
+          refundTotal,
+          activeMitraCount: activeMitraCount ?? 0,
+          ordersByStatus,
+          avgVerifyMinutes,
         },
         chartData
       }

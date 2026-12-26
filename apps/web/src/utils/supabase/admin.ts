@@ -1,3 +1,4 @@
+import 'server-only'
 import { createClient } from '@supabase/supabase-js'
 
 // Klien ini menggunakan Service Role Key, sehingga BISA MEMBYPASS RLS.

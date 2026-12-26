@@ -24,7 +24,8 @@ export async function getBookingDataAction() {
       adminClient
         .from('service_packages')
         .select('*')
-        .order('base_price', { ascending: true })
+        .eq('is_active', true)
+        .order('customer_price', { ascending: true })
     ])
 
     return {

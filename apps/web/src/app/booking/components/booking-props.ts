@@ -15,8 +15,8 @@ export type BookingPackage = {
   id: string;
   name?: string | null;
   tier?: string | null;
-  base_price?: number | null;
-  price_per_unit?: number | null;
+  customer_price?: number | null;
+  shift_pattern?: string | null;
   duration_hours?: number | null;
   description?: string | null;
   features?: string[] | null;

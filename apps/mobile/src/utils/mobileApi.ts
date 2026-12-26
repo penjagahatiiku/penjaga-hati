@@ -38,3 +38,47 @@ export async function createOrderViaServer(input: Record<string, unknown>) {
     body: JSON.stringify(input),
   });
 }
+
+/** Batalkan order lewat server web: refund per segmen dihitung server. */
+export async function cancelOrderViaServer(orderId: string, reason: string) {
+  return mobileAuthFetch(`/api/mobile/orders/${orderId}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}
+
+/** Kirim ulasan lewat server web: rating mitra dihitung ulang server. */
+export async function submitReviewViaServer(
+  orderId: string,
+  data: { rating: number; comment: string },
+) {
+  return mobileAuthFetch(`/api/mobile/orders/${orderId}/review`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+/** Terima tawaran lewat server web: segmen dan timeline sama dengan web. */
+export async function acceptOfferViaServer(orderId: string) {
+  return mobileAuthFetch(`/api/mobile/mitra/orders/${orderId}/accept`, { method: 'POST' });
+}
+
+/** Tolak tawaran beralasan lewat server web: tanpa strike untuk tawaran. */
+export async function rejectOfferViaServer(orderId: string, reason: string) {
+  return mobileAuthFetch(`/api/mobile/mitra/orders/${orderId}/reject`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  });
+}
+
+/** Langkah tugas aktif mitra lewat server web: transisi dan foto sama dengan web. */
+export async function advanceMitraStepViaServer(
+  orderId: string,
+  status: string,
+  photoUrl?: string,
+) {
+  return mobileAuthFetch(`/api/mobile/mitra/orders/${orderId}/step`, {
+    method: 'POST',
+    body: JSON.stringify({ status, photoUrl }),
+  });
+}

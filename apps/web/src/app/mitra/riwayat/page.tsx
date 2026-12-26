@@ -1,209 +1,201 @@
 "use client";
 
-import { Search, CalendarCheck, MapPin, Star, UserCircle, Loader2 } from "lucide-react";
-import { useState, useEffect } from "react";
-import { toast } from "@/utils/toast";
-
+/**
+ * Riwayat mitra (PR-30, Bagian 6.3): segmen selesai, rating dari
+ * ulasan nyata atau Belum ada ulasan, total jam dan pendapatan
+ * dari segmen yang tercatat.
+ */
+import { useCallback, useEffect, useState } from "react";
 import { getMitraHistoryAction } from "./actions";
+import { ButtonLink } from "@/components/ui/Button";
+import { TextField } from "@/components/ui/Field";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
+import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
+import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
 
-type HistoryReview = { rating: number; comment: string | null; reviewer_role: string };
+type Segment = {
+  segment_index: number;
+  status: string;
+  starts_at: string;
+  ends_at: string;
+  mitra_earning: number | null;
+};
 
 type HistoryOrder = {
   id: string;
-  patient_name: string;
+  order_number: string | null;
+  patient_name: string | null;
   patient_age: number | null;
   created_at: string | null;
   status: string | null;
+  mitra_earnings: number | null;
   hospitals: { name: string }[] | null;
-  service_packages: { name: string }[] | null;
-  reviews: HistoryReview | HistoryReview[] | null;
+  service_packages: { name: string; duration_hours: number | null }[] | null;
+  reviews: { rating: number; comment: string | null; reviewer_role: string }[] | null;
+  segments?: Segment[];
 };
+
+function jamSegmen(seg: Segment): number {
+  const ms = new Date(seg.ends_at).getTime() - new Date(seg.starts_at).getTime();
+  return Number.isFinite(ms) && ms > 0 ? ms / 3_600_000 : 0;
+}
 
 export default function MitraRiwayatPage() {
   const [loading, setLoading] = useState(true);
-  const [historyData, setHistoryData] = useState<HistoryOrder[]>([]);
-  const [stats, setStats] = useState({
-    totalCompleted: 0,
-    averageRating: null as number | null
-  });
-  const [searchQuery, setSearchQuery] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [orders, setOrders] = useState<HistoryOrder[]>([]);
+  const [averageRating, setAverageRating] = useState<number | null>(null);
+  const [reviewCount, setReviewCount] = useState(0);
+  const [search, setSearch] = useState("");
 
-  const fetchHistory = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getMitraHistoryAction();
       if (!res.success || !res.orders || !res.reviews) {
-        throw new Error(res.error || "Gagal mengambil data riwayat");
+        setError("Riwayat gagal dimuat. Coba lagi beberapa saat.");
+        return;
       }
-
-      const orders = res.orders;
-      const reviews = res.reviews;
-
-      // Calculate stats
-      const totalCompleted = orders.length;
-      let averageRating: number | null = null;
-      if (reviews.length > 0) {
-        const sum = reviews.reduce((acc: number, r) => acc + r.rating, 0);
-        averageRating = Number((sum / reviews.length).toFixed(1));
-      }
-
-      setStats({
-        totalCompleted,
-        averageRating
-      });
-
-      setHistoryData(orders as HistoryOrder[]);
-    } catch (err) {
-      console.error("Error fetching history data:", err);
-      toast.error("Gagal memuat riwayat pendampingan: " + (err instanceof Error ? err.message : "tidak diketahui"));
+      setOrders(res.orders as HistoryOrder[]);
+      setReviewCount(res.reviews.length);
+      setAverageRating(
+        res.reviews.length
+          ? Number((res.reviews.reduce((sum, row) => sum + row.rating, 0) / res.reviews.length).toFixed(1))
+          : null,
+      );
+      setError(null);
+    } catch {
+      setError("Riwayat gagal dimuat. Coba lagi beberapa saat.");
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
-    fetchHistory();
   }, []);
 
-  // Filter history based on search query
-  const filteredHistory = historyData.filter(item => 
-    item.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    item.patient_name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- muat data eksternal saat halaman dibuka
+    void load();
+  }, [load]);
+
+  const allSegments = orders.flatMap((order) => order.segments ?? []);
+  const totalJam = allSegments.reduce((sum, seg) => sum + jamSegmen(seg), 0);
+  const totalHak = allSegments.length
+    ? allSegments.reduce((sum, seg) => sum + Number(seg.mitra_earning ?? 0), 0)
+    : orders.reduce((sum, order) => sum + Number(order.mitra_earnings ?? 0), 0);
+  const visible = orders.filter((order) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return [order.patient_name, order.order_number, order.hospitals?.[0]?.name]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
 
   return (
-    <div className="flex flex-col flex-1 gap-6 p-4 md:p-8 max-w-7xl mx-auto w-full">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-bold text-[#1A2332] text-[22px]">Riwayat Pendampingan</h1>
-          <p className="text-[#6B7B8D] text-[13px]">Daftar tugas yang telah Anda selesaikan beserta ulasan klien</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center rounded-xl py-2.5 px-4 gap-2 bg-white border border-gray-200 focus-within:border-brand-evergreen transition-colors">
-            <Search size={16} className="text-gray-400" />
-            <input 
-              type="text" 
-              placeholder="Cari ID atau Nama Pasien..." 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-transparent outline-none text-[13px] text-brand-navy placeholder:text-gray-400 w-48"
-            />
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="text-[28px] font-bold leading-[1.25] text-ink">Riwayat Pendampingan</h1>
+        <p className="mt-1 text-base text-muted">Tugas selesai, jam shift, hak segmen, dan ulasan keluarga.</p>
+      </div>
+
+      <section aria-label="Ringkasan riwayat" className="rounded-card border border-line bg-surface p-5">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+          <div>
+            <dt className="text-sm font-semibold text-muted">Pesanan selesai</dt>
+            <dd className="mt-1 text-2xl font-bold text-ink">{orders.length}</dd>
           </div>
+          <div>
+            <dt className="text-sm font-semibold text-muted">Total jam shift tercatat</dt>
+            <dd className="mt-1 text-2xl font-bold text-ink">{totalJam.toLocaleString("id-ID", { maximumFractionDigits: 1 })} jam</dd>
+          </div>
+          <div>
+            <dt className="text-sm font-semibold text-muted">Total hak segmen selesai</dt>
+            <dd className="mt-1 text-2xl font-bold text-brand-strong">{formatRupiah(totalHak)}</dd>
+          </div>
+          <div>
+            <dt className="text-sm font-semibold text-muted">Ulasan keluarga</dt>
+            <dd className="mt-1 text-2xl font-bold text-ink">
+              {averageRating !== null ? `${averageRating.toLocaleString("id-ID")} dari 5` : "Belum ada ulasan"}
+            </dd>
+            <dd className="text-sm text-muted">{reviewCount ? `Dari ${reviewCount} ulasan nyata.` : "Ulasan tampil sesudah keluarga memberi ulasan."}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <div className="max-w-md">
+        <TextField
+          id="cari-riwayat"
+          label="Cari riwayat"
+          help="Nama pasien, nomor pesanan, atau nama rumah sakit."
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {loading ? (
+        <LoadingState label="Memuat riwayat pendampingan" />
+      ) : error ? (
+        <ErrorState title="Riwayat gagal dimuat" description={error} onRetry={() => void load()} />
+      ) : visible.length === 0 ? (
+        <EmptyState
+          title="Belum ada riwayat yang cocok"
+          description={search ? "Ubah kata pencarian untuk melihat riwayat lain." : "Tugas selesai akan tampil di sini beserta ulasan keluarga."}
+          action={<ButtonLink href="/mitra/pesanan" variant="secondary">Lihat Tawaran dan Tugas</ButtonLink>}
+        />
+      ) : (
+        <div className="flex flex-col gap-4">
+          {visible.map((order) => {
+            const review = (order.reviews ?? []).find((row) => row.reviewer_role !== "mitra");
+            const segments = order.segments ?? [];
+            const hak = segments.length
+              ? segments.reduce((sum, seg) => sum + Number(seg.mitra_earning ?? 0), 0)
+              : Number(order.mitra_earnings ?? 0);
+            return (
+              <article key={order.id} className="rounded-card border border-line bg-surface p-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold text-ink">
+                    {order.patient_name ?? "Pasien"}{order.patient_age ? `, ${order.patient_age} tahun` : ""}
+                  </h2>
+                  <OrderStatusBadge status={order.status} />
+                </div>
+                <p className="mt-1 text-base text-muted">
+                  {order.hospitals?.[0]?.name ?? "Rumah sakit belum tercatat"} · {order.service_packages?.[0]?.name ?? "Paket belum tercatat"} ·{" "}
+                  {formatTanggalJamWib(order.created_at)}
+                </p>
+                <p className="mt-1 text-base text-muted">
+                  Hak Anda: <span className="font-bold text-brand-strong">{formatRupiah(hak)}</span>
+                  {segments.length ? ` · ${segments.reduce((sum, seg) => sum + jamSegmen(seg), 0).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jam shift` : ""}
+                </p>
+                {segments.length ? (
+                  <ul className="mt-2 flex flex-col gap-1">
+                    {segments.map((seg) => (
+                      <li key={seg.segment_index} className="flex flex-wrap items-center gap-2 text-base text-muted">
+                        <span className="font-semibold text-ink">Shift {seg.segment_index}</span>
+                        <SegmentStatusBadge status={seg.status} />
+                        <span>{formatTanggalJamWib(seg.starts_at)} sampai {formatTanggalJamWib(seg.ends_at)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <div className="mt-3 rounded-control bg-page p-4">
+                  {review ? (
+                    <>
+                      <p className="text-base font-bold text-ink">Ulasan {review.rating} dari 5</p>
+                      <p className="mt-1 text-base leading-relaxed text-muted">{review.comment || "Keluarga memberi rating tanpa komentar."}</p>
+                    </>
+                  ) : (
+                    <p className="text-base text-muted">Belum ada ulasan dari keluarga untuk tugas ini.</p>
+                  )}
+                </div>
+                <div className="mt-3">
+                  <ButtonLink href={`/mitra/pesanan/${order.id}`} variant="secondary">Lihat Detail Tugas</ButtonLink>
+                </div>
+              </article>
+            );
+          })}
         </div>
-      </div>
-
-      {/* History Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full bg-emerald-50 text-brand-evergreen flex items-center justify-center">
-               <CalendarCheck size={24} />
-            </div>
-            <div className="flex flex-col">
-               <span className="text-gray-500 text-xs font-bold uppercase tracking-wider">Total Selesai</span>
-               <span className="text-brand-navy text-2xl font-black">{stats.totalCompleted} <span className="text-sm font-medium text-gray-400">Tugas</span></span>
-            </div>
-         </div>
-         <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center gap-4">
-            <div className="w-12 h-12 rounded-full bg-orange-50 text-brand-alpine flex items-center justify-center">
-               <Star size={24} fill="currentColor" className="text-brand-alpine" />
-            </div>
-            <div className="flex flex-col">
-               <span className="text-gray-500 text-xs font-bold uppercase tracking-wider">Rata-rata Rating</span>
-               <span className="text-brand-navy text-2xl font-black">{stats.averageRating} <span className="text-sm font-medium text-gray-400">/ 5.0</span></span>
-            </div>
-         </div>
-      </div>
-
-      {/* History List */}
-      <div className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden mt-2">
-         {loading ? (
-           <div className="flex items-center justify-center py-20">
-             <Loader2 size={32} className="animate-spin text-brand-evergreen" />
-           </div>
-         ) : filteredHistory.length === 0 ? (
-           <div className="flex flex-col items-center justify-center py-20 text-center px-4">
-             <CalendarCheck size={48} className="text-gray-200 mb-4" />
-             <p className="text-gray-500 font-medium">Belum ada riwayat pendampingan.</p>
-             <p className="text-gray-400 text-sm mt-1">Tugas selesai akan muncul di sini beserta ulasan.</p>
-           </div>
-         ) : (
-           <div className="divide-y divide-gray-100">
-              {filteredHistory.map((item) => {
-                 const review = (Array.isArray(item.reviews) ? item.reviews : item.reviews ? [item.reviews] : []).find((r) => r.reviewer_role !== "mitra");
-                 return (
-                   <div key={item.id} className="p-6 flex flex-col lg:flex-row gap-6 hover:bg-gray-50/50 transition-colors">
-                      {/* Info Panel */}
-                      <div className="flex-1 flex flex-col gap-3">
-                         <div className="flex items-center gap-3">
-                            <span className="font-bold text-brand-evergreen text-sm">#{item.id.slice(0, 8).toUpperCase()}</span>
-                            <span className="rounded-md py-1 px-2 bg-gray-100 text-gray-600 text-[10px] font-bold uppercase tracking-wider border border-gray-200">
-                               Selesai
-                            </span>
-                            <span className="text-xs font-bold text-gray-400 ml-auto">
-                              {new Date(item.created_at ?? "").toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
-                            </span>
-                         </div>
-                         <div className="flex items-center gap-2 mt-1">
-                            <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 shrink-0">
-                               <UserCircle size={20} />
-                            </div>
-                            <span className="font-bold text-[#1A2332] text-base">Pasien: {item.patient_name} ({item.patient_age} Thn)</span>
-                         </div>
-                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-10">
-                            <div className="flex items-center gap-1.5 text-gray-500 text-[13px]">
-                               <MapPin size={14} className="text-gray-400" />
-                               {item.hospitals?.[0]?.name || "Rawat Rumah"}
-                            </div>
-                            <div className="w-1.5 h-1.5 rounded-full bg-gray-300 hidden md:block" />
-                            <div className="flex items-center gap-1.5 text-gray-500 text-[13px] font-medium">
-                               {item.service_packages?.[0]?.name || "Paket Kustom"}
-                            </div>
-                         </div>
-                      </div>
-
-                      {/* Rating Panel */}
-                      <div className="lg:w-80 bg-gray-50 rounded-xl p-4 border border-gray-100 flex flex-col gap-2 relative min-h-[90px]">
-                         {review ? (
-                           <>
-                             <div className="absolute top-0 right-0 p-4 opacity-10">
-                                <Star size={40} fill="currentColor" className="text-brand-alpine" />
-                             </div>
-                             <div className="flex items-center gap-1 relative z-10">
-                                {[...Array(5)].map((_, i) => (
-                                   <Star key={i} size={14} fill={i < review.rating ? "#FBBF24" : "none"} className={i < review.rating ? "text-amber-400" : "text-gray-300"} />
-                                ))}
-                             </div>
-                             <p className="text-gray-600 text-[13px] italic relative z-10 leading-relaxed">
-                                &quot;{review.comment || 'Tanpa komentar.'}&quot;
-                             </p>
-                           </>
-                         ) : (
-                           <div className="flex flex-col justify-center items-center h-full text-center text-gray-400 text-xs py-2">
-                             <span>Belum ada ulasan dari pelanggan.</span>
-                           </div>
-                         )}
-                      </div>
-                   </div>
-                 );
-              })}
-           </div>
-         )}
-      </div>
+      )}
     </div>
   );
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

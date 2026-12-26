@@ -17,12 +17,12 @@ export async function recalcMitraRating(adminClient: AdminClient, mitraId: strin
     .neq('status', 'hidden')
 
   const rows = reviews ?? []
-  const avgRating = rows.length ? rows.reduce((sum, r) => sum + r.rating, 0) / rows.length : 0
+  const avgRating = rows.length ? rows.reduce((sum, r) => sum + r.rating, 0) / rows.length : null
 
   await adminClient
     .from('mitras')
     .update({
-      average_rating: Math.round(avgRating * 100) / 100,
+      average_rating: avgRating === null ? null : Math.round(avgRating * 100) / 100,
       total_reviews: rows.length,
     })
     .eq('id', mitraId)

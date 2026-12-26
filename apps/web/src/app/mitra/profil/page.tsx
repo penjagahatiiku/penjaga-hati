@@ -1,182 +1,199 @@
 "use client";
 
-import { useEffect, useState } from "react";
+/**
+ * Profil mitra (PR-30, Bagian 6.3): nama tampil, foto, area dan
+ * keahlian, status verifikasi per dokumen, jadwal, dokumen,
+ * rekening tersamar, keamanan kata sandi. Satu sumber status aktif.
+ */
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
-import { Camera, Clock, Edit3, FileText, ShieldCheck, Mail, MapPin, Phone, Building2, CreditCard, Lock, Loader2, X, CheckCircle } from "lucide-react";
-import dynamic from "next/dynamic";
-const MotionDiv = dynamic(() => import("@/components/motion").then((m) => m.MotionDiv), { ssr: false });
-const MotionPresence = dynamic(() => import("@/components/motion").then((m) => m.MotionPresence), { ssr: false });
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
 import {
+  getCurrentMitraFullProfileAction,
   updateBankDetailsAction,
+  updateMitraAvatarAction,
   updateMitraNameAction,
   updateMitraPhoneAction,
-  updateMitraAvatarAction,
-  updateMitraAvailabilityAction,
-  updateMitraLocationAction,
-  getCurrentMitraFullProfileAction
 } from "./actions";
-
-// Sub-komponen Modular
 import GeneralInfoForm from "./components/GeneralInfoForm";
 import FinancialForm from "./components/FinancialForm";
 import SecurityForm from "./components/SecurityForm";
+import DocumentForm, { DOKUMEN_MITRA, documentStatusBadge, type MitraDocumentRow } from "./components/DocumentForm";
 import AvailabilityForm from "../jadwal/AvailabilityForm";
-import DocumentForm from "./components/DocumentForm";
 import { getMitraDocumentsAction } from "@/features/mitra_documents/actions";
+import { AvailabilityCard } from "@/components/mitra/MitraWidgets";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { ErrorState, LoadingState, Notice } from "@/components/ui/States";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { formatTanggalJamWib, samarkanRekening } from "@/lib/format";
 
-type MitraProfile = { id: string; user_id?: string; is_available?: boolean | null; is_verified?: boolean | null; bank_name?: string | null; bank_account_number?: string | null; bank_account_name?: string | null; specializations?: string[] | null; password_changed_at?: string | null; email?: string | null; latitude?: number | null; longitude?: number | null; location_updated_at?: string | null; user?: { full_name?: string | null; phone?: string | null; avatar_url?: string | null; created_at?: string | null } | null };
-type MitraDocumentRow = { id: string; document_type?: string | null; file_url?: string | null; verification_status?: string | null; rejection_reason?: string | null };
+type MitraProfile = {
+  id: string;
+  user_id?: string;
+  is_available?: boolean | null;
+  is_verified?: boolean | null;
+  bank_name?: string | null;
+  bank_account_number?: string | null;
+  bank_account_name?: string | null;
+  specializations?: string[] | null;
+  service_area?: string | null;
+  password_changed_at?: string | null;
+  email?: string | null;
+  location_updated_at?: string | null;
+  location_accuracy_meters?: number | null;
+  user?: { full_name?: string | null; phone?: string | null; avatar_url?: string | null; created_at?: string | null } | null;
+};
+
+type ModalKind = "profil" | "rekening" | "jadwal" | "dokumen" | "kata-sandi" | null;
+
+const MODAL_TITLE: Record<Exclude<ModalKind, null>, string> = {
+  profil: "Ubah Profil",
+  rekening: "Ubah Rekening",
+  jadwal: "Jadwal Ketersediaan",
+  dokumen: "Dokumen Verifikasi",
+  "kata-sandi": "Ganti Kata Sandi",
+};
 
 export default function MitraProfilPage() {
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [mitra, setMitra] = useState<MitraProfile | null>(null);
-
-  // Modal states
-  const [activeModal, setActiveModal] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [togglingStatus, setTogglingStatus] = useState(false);
-  const [locationStatus, setLocationStatus] = useState<string | null>(null);
   const [documents, setDocuments] = useState<MitraDocumentRow[]>([]);
-
-  // Form states
-  const [formData, setFormData] = useState({
+  const [modal, setModal] = useState<ModalKind>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [form, setForm] = useState({
     full_name: "",
     phone: "",
-    specializations: "",
     bank_name: "",
     bank_account_number: "",
     bank_account_name: "",
     password: "",
     confirm_password: "",
-    avatar_url: ""
   });
 
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
     setLoading(true);
     try {
       const res = await getCurrentMitraFullProfileAction();
       if (!res.success || !res.data) {
-        throw new Error(res.error || "Gagal memuat profil.");
+        setError("Profil mitra gagal dimuat. Coba lagi beberapa saat.");
+        return;
       }
-      const data = res.data;
-      const userData = data.user;
-      const avatarUrlFallback = userData?.avatar_url || "";
-
-      setMitra(data as MitraProfile);
+      const data = res.data as MitraProfile;
+      setMitra(data);
+      setError(null);
       const docRes = await getMitraDocumentsAction(data.id);
-      if (docRes.success && docRes.data) setDocuments(docRes.data);
-      setFormData({
-        full_name: userData.full_name || "",
-        phone: userData.phone || "",
-        specializations: data.specializations?.join(", ") || "",
-        bank_name: data.bank_name || "",
-        bank_account_number: data.bank_account_number || "",
-        bank_account_name: data.bank_account_name || "",
-        password: "",
-        confirm_password: "",
-        avatar_url: avatarUrlFallback
-      });
-    } catch (error) {
-      toast.error("Gagal memuat profil: " + (error instanceof Error ? error.message : "tidak diketahui"));
+      if (docRes.success && docRes.data) setDocuments(docRes.data as MitraDocumentRow[]);
+      setForm((prev) => ({
+        ...prev,
+        full_name: data.user?.full_name ?? "",
+        phone: data.user?.phone ?? "",
+        bank_name: data.bank_name ?? "",
+        bank_account_number: data.bank_account_number ?? "",
+        bank_account_name: data.bank_account_name ?? "",
+      }));
+    } catch {
+      setError("Profil mitra gagal dimuat. Coba lagi beberapa saat.");
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
-    fetchProfile();
   }, []);
 
-  const handleUpdateProfil = async (e: React.FormEvent) => {
-    if (!mitra?.user) return;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- muat data eksternal saat halaman dibuka
+    void fetchProfile();
+  }, [fetchProfile]);
+
+  useEffect(() => {
+    if (!modal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) setModal(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [modal, submitting]);
+
+  const submitProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
-
+    if (!mitra?.user) return;
+    setSubmitting(true);
     try {
-      // Update name
-      if (formData.full_name !== mitra.user.full_name) {
-        const res = await updateMitraNameAction(mitra.id, formData.full_name);
+      if (form.full_name !== mitra.user.full_name) {
+        const res = await updateMitraNameAction(mitra.id, form.full_name);
         if (!res.success) throw new Error(res.error);
       }
-      // Update phone
-      if (formData.phone !== mitra.user.phone) {
-        const res = await updateMitraPhoneAction(mitra.id, formData.phone);
+      if (form.phone !== mitra.user.phone) {
+        const res = await updateMitraPhoneAction(mitra.id, form.phone);
         if (!res.success) throw new Error(res.error);
       }
-
-      toast.success("Profil berhasil diperbarui!");
-      setActiveModal(null);
-      fetchProfile();
+      toast.success("Profil tersimpan");
+      setModal(null);
+      await fetchProfile();
     } catch (err) {
-      toast.error((err instanceof Error ? err.message : "Terjadi kesalahan."));
+      toast.error("Profil belum tersimpan", err instanceof Error ? err.message : "Coba lagi beberapa saat.");
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   };
 
-  const handleUpdateRekening = async (e: React.FormEvent) => {
-    if (!mitra) return;
+  const submitBank = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
+    if (!mitra) return;
+    setSubmitting(true);
     try {
       const res = await updateBankDetailsAction(mitra.id, {
-        bank_name: formData.bank_name,
-        bank_account_number: formData.bank_account_number,
-        bank_account_name: formData.bank_account_name
+        bank_name: form.bank_name,
+        bank_account_number: form.bank_account_number,
+        bank_account_name: form.bank_account_name,
       });
       if (!res.success) throw new Error(res.error);
-
-      toast.success("Rekening berhasil diperbarui!");
-      setActiveModal(null);
-      fetchProfile();
+      toast.success("Rekening tersimpan", "Rekening tujuan penarikan sudah diperbarui.");
+      setModal(null);
+      await fetchProfile();
     } catch (err) {
-      toast.error((err instanceof Error ? err.message : "Terjadi kesalahan."));
+      toast.error("Rekening belum tersimpan", err instanceof Error ? err.message : "Coba lagi beberapa saat.");
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   };
 
-  const handleUpdatePassword = async (e: React.FormEvent) => {
+  const submitPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (formData.password !== formData.confirm_password) {
-      toast.error("Password baru tidak cocok.");
+    if (form.password !== form.confirm_password) {
+      toast.error("Kata sandi belum sama", "Ulangi kata sandi baru persis sama.");
       return;
     }
-    setIsSubmitting(true);
+    setSubmitting(true);
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.updateUser({
-        password: formData.password,
-        data: { password_changed_at: new Date().toISOString() }
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: form.password,
+        data: { password_changed_at: new Date().toISOString() },
       });
-      if (error) throw error;
-
-      toast.success("Password berhasil diperbarui!");
-      setFormData({ ...formData, password: "", confirm_password: "" });
-      setActiveModal(null);
-      fetchProfile();
-    } catch (err) {
-      toast.error("Gagal merubah password: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
+      if (updateError) throw updateError;
+      toast.success("Kata sandi diganti");
+      setForm((prev) => ({ ...prev, password: "", confirm_password: "" }));
+      setModal(null);
+      await fetchProfile();
+    } catch {
+      toast.error("Kata sandi belum diganti", "Coba lagi beberapa saat.");
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   };
 
-  // Upload foto profil ke bucket 'avatars'
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!mitra) return;
+  const uploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("File harus berupa gambar (JPG/PNG).");
+    e.target.value = "";
+    if (!mitra || !file) return;
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+      toast.error("Format foto tidak didukung", "Foto profil harus JPG atau PNG.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      toast.error("Ukuran gambar maksimal 5MB.");
+      toast.error("Foto terlalu besar", "Ukuran foto profil maksimal 5 MB.");
       return;
     }
     setUploadingAvatar(true);
@@ -184,469 +201,195 @@ export default function MitraProfilPage() {
       const supabase = createClient();
       const ext = file.name.split(".").pop();
       const fileName = `${mitra.user_id}/avatar-${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("avatars")
-        .upload(fileName, file, { upsert: true });
-      if (upErr) throw upErr;
-
+      const { error: uploadError } = await supabase.storage.from("avatars").upload(fileName, file, { upsert: true });
+      if (uploadError) throw uploadError;
       const { data: pub } = supabase.storage.from("avatars").getPublicUrl(fileName);
       const res = await updateMitraAvatarAction(mitra.id, pub.publicUrl);
       if (!res.success) throw new Error(res.error);
-
-      toast.success("Foto profil berhasil diperbarui!");
-      fetchProfile();
-    } catch (err) {
-      toast.error("Gagal mengunggah foto: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
+      toast.success("Foto profil tersimpan");
+      await fetchProfile();
+    } catch {
+      toast.error("Foto profil gagal diunggah", "Coba lagi beberapa saat.");
     } finally {
       setUploadingAvatar(false);
     }
   };
 
-  // Kelengkapan syarat aktivasi mitra (rekening wajib terisi)
-  const hasBankDetails = !!(
-    mitra?.bank_name &&
-    mitra?.bank_account_number &&
-    mitra?.bank_account_name
-  );
-
-  // Aktif/Nonaktif: mitra aktif akan muncul di pilihan customer
-  // GPS foreground mitra (auto-dispatch #15): ambil titik sekali, simpan ke server.
-  // Izin ditolak bukan kegagalan: mitra tetap Aktif untuk pilihan manual,
-  // hanya tidak masuk kandidat otomatis sampai titik segar <15 menit ada.
-  const captureMitraLocation = (announce: boolean) => {
-    if (!navigator.geolocation) {
-      if (announce) setLocationStatus("GPS tidak didukung perangkat ini. Anda tetap bisa dipilih manual.");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const res = await updateMitraLocationAction(pos.coords.latitude, pos.coords.longitude);
-        if (res.success) {
-          setLocationStatus("Titik lokasi tersimpan " + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ". Siap menerima auto-dispatch.");
-        } else if (announce) {
-          setLocationStatus("Gagal menyimpan titik lokasi. Anda tetap bisa dipilih manual.");
-        }
-      },
-      () => {
-        if (announce) setLocationStatus("Izin lokasi ditolak. Anda tetap aktif untuk pilihan manual, tetapi tidak masuk auto-dispatch.");
-      },
-      { enableHighAccuracy: true, timeout: 15000 },
-    );
-  };
-
-  // Segarkan titik tiap 5 menit selama halaman profil terbuka dan mitra Aktif.
-  useEffect(() => {
-    if (!mitra?.is_available) return;
-    const timer = setInterval(() => captureMitraLocation(false), 5 * 60 * 1000);
-    return () => clearInterval(timer);
-  }, [mitra?.is_available]);
-
-  const handleToggleActive = async () => {
-    if (!mitra) return;
-    const next = !mitra.is_available;
-    if (next && !hasBankDetails) {
-      toast.error("Lengkapi rekening dulu", "Anda wajib melengkapi data rekening bank sebelum mengaktifkan status mitra.");
-      return;
-    }
-    if (next && !mitra.is_verified) {
-      toast.error("Belum terverifikasi", "Akun Anda belum diverifikasi admin. Silakan koordinasi dengan admin terlebih dahulu.");
-      return;
-    }
-    setTogglingStatus(true);
-    try {
-      const res = await updateMitraAvailabilityAction(mitra.id, next);
-      if (!res.success) throw new Error(res.error);
-      toast.success(next ? "Mitra Diaktifkan" : "Mitra Dinonaktifkan", next ? "Anda kini muncul di pilihan customer." : "Anda tidak akan muncul di pilihan customer.");
-      if (next) captureMitraLocation(true);
-      fetchProfile();
-    } catch (err) {
-      toast.error("Gagal mengubah status: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
-    } finally {
-      setTogglingStatus(false);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex flex-col flex-1 items-center justify-center p-20 text-brand-evergreen">
-        <Loader2 size={40} className="animate-spin mb-4" />
-        <p className="font-semibold animate-pulse">Memuat profil Anda...</p>
-      </div>
-    );
+  if (loading) return <LoadingState label="Memuat profil mitra" />;
+  if (error || !mitra) {
+    return <ErrorState title="Profil gagal dimuat" description={error ?? "Profil mitra tidak ditemukan."} onRetry={() => void fetchProfile()} />;
   }
 
-  if (!mitra) return null;
+  const hasBank = Boolean(mitra.bank_name && mitra.bank_account_number && mitra.bank_account_name);
+  const initials = (mitra.user?.full_name ?? "M").split(" ").slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
 
   return (
-    <div className="flex flex-col flex-1 gap-8 p-4 md:p-8 max-w-5xl mx-auto w-full font-sans antialiased">
-      {/* Header Profile Area */}
-      <MotionDiv
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-white/75 backdrop-blur-md rounded-[2rem] p-6 md:p-10 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col md:flex-row items-center md:items-start gap-8 relative overflow-hidden"
-      >
-        <div className="absolute top-0 right-0 w-full h-40 bg-gradient-to-r from-brand-evergreen/10 via-emerald-100/20 to-brand-alpine/10 opacity-70 pointer-events-none" />
-
-        <div className="relative z-10 shrink-0 group">
-          <label className="block w-36 h-36 rounded-[2rem] bg-gray-100 border-4 border-white shadow-xl overflow-hidden relative rotate-3 transition-transform duration-300 group-hover:rotate-0 group-hover:scale-105 cursor-pointer">
-            {mitra.user?.avatar_url ? (
-              <Image src={mitra.user.avatar_url} alt="Profile" fill sizes="144px" className="object-cover" />
-            ) : (
-              <div className="w-full h-full bg-gradient-to-br from-[#1A2332] to-[#2A374A] text-white flex items-center justify-center text-5xl font-black">
-                {mitra.user?.full_name ? mitra.user.full_name.substring(0, 2).toUpperCase() : 'M'}
-              </div>
-            )}
-            {/* Overlay ganti foto */}
-            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white gap-1">
-              {uploadingAvatar ? (
-                <Loader2 size={26} className="animate-spin" />
-              ) : (
-                <>
-                  <Camera size={26} />
-                  <span className="text-[10px] font-bold">Ganti Foto</span>
-                </>
-              )}
-            </div>
-            <input
-              type="file"
-              accept="image/png, image/jpeg"
-              className="hidden"
-              onChange={handleAvatarUpload}
-              disabled={uploadingAvatar}
-            />
-          </label>
-          <div className={`absolute -bottom-2 -right-2 w-8 h-8 rounded-full border-[3px] border-white shadow-md flex items-center justify-center ${mitra.is_available ? 'bg-brand-evergreen' : 'bg-gray-400'}`}>
-            <div className={`w-3 h-3 bg-white rounded-full ${mitra.is_available ? 'animate-ping opacity-75 absolute' : 'hidden'}`} />
-            <div className="w-3 h-3 bg-white rounded-full relative" />
-          </div>
-        </div>
-
-        <div className="flex flex-col items-center md:items-start gap-4 relative z-10 w-full mt-2">
-          <div className="flex flex-col items-center md:items-start gap-1">
-            <h1 className="font-black text-[#1A2332] text-4xl tracking-tight drop-shadow-sm">{mitra.user?.full_name}</h1>
-            <div className="flex items-center gap-3 mt-1">
-              <div className="flex items-center gap-1.5 bg-emerald-50 text-brand-evergreen text-xs font-black px-3 py-1.5 rounded-full border border-emerald-100 shadow-sm">
-                <ShieldCheck size={16} /> {mitra.is_verified ? "TERVERIFIKASI" : "MENUNGGU VERIFIKASI"}
-              </div>
-              <span className="text-gray-400 text-sm font-medium bg-gray-50 px-3 py-1.5 rounded-full border border-gray-100">
-                Gabung {new Date(mitra.user?.created_at ?? "").toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 mt-3">
-            <div className="flex items-center gap-2 text-sm text-gray-700 bg-white py-2 px-4 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-              <Mail size={18} className="text-brand-evergreen" /> {mitra.email}
-            </div>
-            <div className="flex items-center gap-2 text-sm text-gray-700 bg-white py-2 px-4 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-              <Phone size={18} className="text-brand-evergreen" /> {mitra.user?.phone || '-'}
-            </div>
-            <div className="flex items-center gap-2 text-sm text-gray-700 bg-white py-2 px-4 rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
-              <MapPin size={18} className="text-brand-evergreen" /> Indonesia
-            </div>
-          </div>
-        </div>
-
-        <button
-          onClick={() => setActiveModal('profil')}
-          className="absolute top-6 right-6 p-3 rounded-2xl border border-gray-200 text-gray-500 bg-white hover:text-brand-evergreen hover:border-brand-evergreen hover:bg-emerald-50 shadow-sm transition-all group"
-        >
-          <Edit3 size={20} className="group-hover:scale-110 transition-transform" />
-        </button>
-      </MotionDiv>
-
-      {/* Content Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* Keahlian & Kualifikasi */}
-        <MotionDiv
-          initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}
-          className="bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-6 relative overflow-hidden group"
-        >
-          <div className="absolute -right-10 -top-10 bg-emerald-50 w-32 h-32 rounded-full opacity-50 group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
-          <div className="flex items-center justify-between border-b border-gray-100 pb-4 relative z-10">
-            <h2 className="font-bold text-[#1A2332] text-xl flex items-center gap-2">
-              <ShieldCheck className="text-brand-evergreen" /> Keahlian & Layanan
-            </h2>
-          </div>
-
-          <div className="flex flex-col gap-5 relative z-10">
-            <div className="flex flex-col gap-3">
-              <span className="text-[11px] font-black text-gray-400 uppercase tracking-widest">Spesialisasi</span>
-              <div className="flex flex-wrap gap-2">
-                {mitra.specializations && mitra.specializations.length > 0 ? (
-                  mitra.specializations.map((spec: string, idx: number) => (
-                    <span key={idx} className="bg-brand-evergreen/10 text-brand-evergreen text-xs font-bold px-4 py-2 rounded-xl border border-brand-evergreen/20">
-                      {spec}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-sm text-gray-500 italic">Belum ada spesialisasi.</span>
-                )}
-              </div>
-            </div>
-          </div>
-        </MotionDiv>
-
-        {/* Informasi Keuangan */}
-        <MotionDiv
-          initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}
-          className="bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-6 relative overflow-hidden"
-        >
-          <div className="flex items-center justify-between border-b border-gray-100 pb-4 relative z-10">
-            <h2 className="font-bold text-[#1A2332] text-xl flex items-center gap-2">
-              <CreditCard className="text-brand-alpine" /> Rekening Bank
-            </h2>
-            <button onClick={() => setActiveModal('rekening')} className="text-brand-alpine font-bold text-sm bg-orange-50 px-4 py-1.5 rounded-full hover:bg-orange-100 transition-colors">Edit</button>
-          </div>
-
-          <div className="flex flex-col gap-4 relative z-10">
-            <div className="p-6 rounded-[1.5rem] bg-gradient-to-br from-[#1A2332] to-[#2A374A] flex flex-col gap-5 relative overflow-hidden shadow-xl shadow-gray-200/50">
-              <div className="absolute -top-10 -right-10 opacity-10 text-white">
-                <Building2 size={120} />
-              </div>
-
-              <div className="flex items-center justify-between relative z-10">
-                <div className="flex flex-col">
-                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Nama Bank</span>
-                  <span className="font-bold text-white text-lg">{mitra.bank_name || 'Belum diatur'}</span>
-                </div>
-                <CreditCard size={28} className="text-brand-alpine" />
-              </div>
-
-              <div className="flex flex-col gap-1 mt-2 relative z-10">
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Nomor Rekening</span>
-                <span className="font-mono font-bold text-white text-2xl tracking-[0.15em] drop-shadow-md">
-                  {mitra.bank_account_number ? mitra.bank_account_number.replace(/(\d{4})/g, '$1 ').trim() : '**** **** ****'}
-                </span>
-                <span className="text-xs font-bold text-gray-300 mt-1 uppercase tracking-widest">{mitra.bank_account_name || 'NAMA PEMILIK'}</span>
-              </div>
-            </div>
-          </div>
-        </MotionDiv>
-
-        {/* Status Aktivasi Mitra */}
-        <MotionDiv
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
-          className="md:col-span-2 bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-6"
-        >
-          <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-            <h2 className="font-bold text-[#1A2332] text-xl flex items-center gap-2">
-              <ShieldCheck className="text-brand-evergreen" /> Status Aktivasi Mitra
-            </h2>
-            <span className={`text-xs font-black px-3 py-1.5 rounded-full border ${
-              mitra.is_available
-                ? "bg-emerald-50 text-brand-evergreen border-emerald-100"
-                : "bg-gray-100 text-gray-500 border-gray-200"
-            }`}>
-              {mitra.is_available ? "AKTIF" : "NONAKTIF"}
+    <div className="flex flex-col gap-5">
+      <section aria-label="Profil mitra" className="rounded-card border border-line bg-surface p-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          {mitra.user?.avatar_url ? (
+            <span className="relative h-24 w-24 shrink-0 overflow-hidden rounded-card">
+              <Image src={mitra.user.avatar_url} alt={`Foto ${mitra.user.full_name ?? "mitra"}`} fill sizes="96px" className="object-cover" />
             </span>
-          </div>
-
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
-            <div className="flex flex-col gap-1 max-w-md">
-              <p className="font-bold text-brand-navy text-sm">
-                {mitra.is_available
-                  ? "Anda sedang aktif dan muncul di pilihan mitra customer."
-                  : "Anda sedang nonaktif dan tidak muncul di pilihan customer."}
-              </p>
-              <p className="text-xs text-gray-500 leading-relaxed">
-                Untuk mengaktifkan status, Anda wajib melengkapi data rekening bank dan sudah
-                diverifikasi oleh admin. Dokumen penting (KTP, sertifikat, SKCK) diunggah oleh
-                admin saat proses pendaftaran &mdash; koordinasikan dengan admin bila belum lengkap.
-              </p>
-              <p className="text-xs text-brand-evergreen font-semibold">
-                {locationStatus ?? (mitra.location_updated_at
-                  ? "Titik terakhir: " + new Date(mitra.location_updated_at).toLocaleString('id-ID') + " (segar <15 menit = kandidat auto-dispatch). Aktifkan GPS lewat tombol di bawah bila sudah basi."
-                  : "Belum ada titik GPS. Klik Aktifkan GPS agar masuk kandidat auto-dispatch; tanpa GPS Anda tetap bisa dipilih manual.")}
-              </p>
-              <button type="button" onClick={() => captureMitraLocation(true)} className="self-start text-xs font-bold text-brand-navy bg-white border border-slate-300 rounded-full px-4 py-1.5 hover:bg-slate-50 transition-colors cursor-pointer">
-                Aktifkan / Perbarui GPS
-              </button>
-            </div>
-
-            {/* Toggle Switch */}
-            <button
-              onClick={handleToggleActive}
-              disabled={togglingStatus}
-              aria-label="Aktifkan atau nonaktifkan status mitra"
-              className={`relative inline-flex h-9 w-16 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${
-                mitra.is_available ? "bg-brand-evergreen" : "bg-gray-300"
-              }`}
-            >
-              <span className={`inline-flex h-7 w-7 items-center justify-center rounded-full bg-white shadow-md transform transition-transform ${
-                mitra.is_available ? "translate-x-8" : "translate-x-1"
-              }`}>
-                {togglingStatus && <Loader2 size={14} className="animate-spin text-gray-500" />}
-              </span>
-            </button>
-          </div>
-
-          {/* Requirement checklist */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-            <div className={`flex items-center gap-3 p-3 rounded-xl border text-sm ${
-              hasBankDetails ? "bg-emerald-50/60 border-emerald-100 text-brand-evergreen" : "bg-amber-50 border-amber-100 text-amber-700"
-            }`}>
-              <CheckCircle size={18} className={hasBankDetails ? "text-brand-evergreen" : "text-amber-500"} />
-              <span className="font-semibold">
-                Data rekening bank {hasBankDetails ? "lengkap" : "belum lengkap"}
-              </span>
-            </div>
-            <div className={`flex items-center gap-3 p-3 rounded-xl border text-sm ${
-              mitra.is_verified ? "bg-emerald-50/60 border-emerald-100 text-brand-evergreen" : "bg-amber-50 border-amber-100 text-amber-700"
-            }`}>
-              <CheckCircle size={18} className={mitra.is_verified ? "text-brand-evergreen" : "text-amber-500"} />
-              <span className="font-semibold">
-                Verifikasi admin {mitra.is_verified ? "selesai" : "menunggu"}
-              </span>
-            </div>
-          </div>
-
-          {!hasBankDetails && (
-            <button
-              onClick={() => setActiveModal('rekening')}
-              className="self-start flex items-center gap-2 text-brand-alpine font-bold text-sm bg-orange-50 px-4 py-2 rounded-full hover:bg-orange-100 transition-colors"
-            >
-              <CreditCard size={16} /> Lengkapi Rekening Sekarang
-            </button>
+          ) : (
+            <span aria-hidden="true" className="flex h-24 w-24 shrink-0 items-center justify-center rounded-card bg-brand-soft text-3xl font-bold text-brand-strong">
+              {initials}
+            </span>
           )}
-        </MotionDiv>
-
-        {/* Jadwal & Dokumen */}
-        <MotionDiv
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.28 }}
-          className="md:col-span-2 bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-5"
-        >
-          <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-            <h2 className="font-bold text-[#1A2332] text-xl flex items-center gap-2">
-              <Clock className="text-brand-evergreen" /> Jadwal & Dokumen
-            </h2>
-            <div className="flex gap-2">
-              <button onClick={() => setActiveModal('jadwal')} className="text-brand-evergreen font-bold text-sm bg-emerald-50 px-4 py-1.5 rounded-full hover:bg-emerald-100 transition-colors">Atur Jadwal</button>
-              <button onClick={() => setActiveModal('dokumen')} className="text-brand-navy font-bold text-sm bg-gray-100 px-4 py-1.5 rounded-full hover:bg-gray-200 transition-colors flex items-center gap-1"><FileText size={14} /> Dokumen</button>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[28px] font-bold leading-[1.25] text-ink">{mitra.user?.full_name ?? "Mitra Penjaga Hati"}</h1>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <StatusBadge
+                label={mitra.is_verified ? "Mitra Terverifikasi" : "Menunggu Verifikasi"}
+                tone={mitra.is_verified ? "success" : "warning"}
+              />
+              <StatusBadge label={mitra.is_available ? "Tersedia" : "Tidak Tersedia"} tone={mitra.is_available ? "brand" : "neutral"} />
             </div>
+            <p className="mt-2 text-base text-muted">
+              {mitra.email ?? "Email belum tercatat"} · {mitra.user?.phone ?? "Nomor telepon belum tercatat"}
+            </p>
+            <p className="text-base text-muted">
+              Area layanan: {mitra.service_area || "belum tercatat, admin memakai jadwal dan titik GPS Anda"}
+            </p>
           </div>
-          <p className="text-sm text-gray-500 leading-relaxed">
-            Jadwal mingguan dan dokumen verifikasi dipakai admin saat menugaskan pesanan dan memeriksa kelayakan akun.
-            Dokumen yang sudah ditolak akan menampilkan alasannya.
+        </div>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <label className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-control border border-line bg-surface px-5 text-base font-semibold text-ink hover:bg-brand-soft">
+            {uploadingAvatar ? "Mengunggah foto..." : "Ganti Foto Profil"}
+            <input type="file" accept="image/png, image/jpeg" className="sr-only" disabled={uploadingAvatar} onChange={uploadAvatar} />
+          </label>
+          <Button variant="secondary" onClick={() => setModal("profil")}>Ubah Profil</Button>
+        </div>
+      </section>
+
+      <AvailabilityCard
+        mitraId={mitra.id}
+        isAvailable={Boolean(mitra.is_available)}
+        isVerified={Boolean(mitra.is_verified)}
+        hasBankDetails={hasBank}
+        locationUpdatedAt={mitra.location_updated_at}
+        accuracyMeters={mitra.location_accuracy_meters}
+      />
+
+      <section aria-label="Verifikasi per dokumen" className="rounded-card border border-line bg-surface p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-ink">Verifikasi per Dokumen</h2>
+          <Button variant="secondary" onClick={() => setModal("dokumen")}>Unggah atau Ganti Dokumen</Button>
+        </div>
+        <p className="mt-1 text-base text-muted">
+          Status tiap dokumen tampil sendiri. Mitra baru bisa tersedia sesudah dokumen wajib terverifikasi dan admin menyetujui akun.
+        </p>
+        <ul className="mt-3 flex flex-col gap-2">
+          {DOKUMEN_MITRA.map((config) => {
+            const doc = documents.find((row) => row.document_type === config.type);
+            return (
+              <li key={config.type} className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line px-4 py-3">
+                <span className="text-base font-semibold text-ink">{config.label}</span>
+                {documentStatusBadge(doc?.verification_status)}
+                {doc?.verification_status === "rejected" && doc.rejection_reason ? (
+                  <span className="w-full text-base text-danger">Alasan ditolak: {doc.rejection_reason}</span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section aria-label="Keahlian" className="rounded-card border border-line bg-surface p-5">
+          <h2 className="text-lg font-bold text-ink">Keahlian</h2>
+          {mitra.specializations?.length ? (
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {mitra.specializations.map((spec) => (
+                <li key={spec} className="rounded-full bg-brand-soft px-3 py-1 text-sm font-semibold text-brand-strong">{spec}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-base text-muted">Keahlian belum tercatat. Admin mencatat keahlian yang terbukti dari dokumen Anda.</p>
+          )}
+        </section>
+
+        <section aria-label="Rekening penarikan" className="rounded-card border border-line bg-surface p-5">
+          <h2 className="text-lg font-bold text-ink">Rekening Penarikan</h2>
+          <p className="mt-2 text-lg font-bold text-ink">{samarkanRekening(mitra.bank_name, mitra.bank_account_number)}</p>
+          <p className="text-base text-muted">
+            {mitra.bank_account_name ? `Atas nama ${mitra.bank_account_name}.` : "Nama pemilik rekening belum tercatat."}
           </p>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="font-semibold text-gray-600">Dokumen terunggah:</span>
-            <span className="font-bold text-brand-navy">{documents.length} berkas</span>
+          <div className="mt-3">
+            <Button variant="secondary" onClick={() => setModal("rekening")}>Ubah Rekening</Button>
           </div>
-        </MotionDiv>
-        {/* Keamanan */}
-        <MotionDiv
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
-          className="md:col-span-2 bg-white/75 backdrop-blur-md rounded-[2rem] p-8 border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col gap-6"
-        >
-          <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-            <h2 className="font-bold text-[#1A2332] text-xl flex items-center gap-2">
-              <Lock className="text-blue-600" /> Keamanan Akun
-            </h2>
-            <button onClick={() => setActiveModal('password')} className="text-blue-600 font-bold text-sm bg-blue-50 px-4 py-1.5 rounded-full hover:bg-blue-100 transition-colors">Ubah Password</button>
-          </div>
+        </section>
 
-          <div className="flex items-center gap-4 bg-gray-50 p-4 rounded-2xl border border-gray-200">
-            <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center shrink-0 border border-gray-200 text-gray-400">
-              <Lock size={20} />
-            </div>
-            <div>
-              <p className="font-bold text-brand-navy">Password</p>
-              <p className="text-sm text-gray-500">
-                Terakhir diubah: {mitra.password_changed_at ? new Date(mitra.password_changed_at).toLocaleString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + " WIB" : "Tidak diketahui"}
-              </p>
-            </div>
+        <section aria-label="Jadwal" className="rounded-card border border-line bg-surface p-5">
+          <h2 className="text-lg font-bold text-ink">Jadwal Ketersediaan</h2>
+          <p className="mt-2 text-base text-muted">Hari dan jam Anda tersedia dipakai sistem dan admin saat menawarkan tugas.</p>
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+            <ButtonLink href="/mitra/jadwal" variant="secondary">Atur Jadwal</ButtonLink>
           </div>
-        </MotionDiv>
+        </section>
+
+        <section aria-label="Keamanan akun" className="rounded-card border border-line bg-surface p-5">
+          <h2 className="text-lg font-bold text-ink">Keamanan Akun</h2>
+          <p className="mt-2 text-base text-muted">
+            Kata sandi terakhir diubah: {mitra.password_changed_at ? formatTanggalJamWib(mitra.password_changed_at) : "belum tercatat"}.
+          </p>
+          <div className="mt-3">
+            <Button variant="secondary" onClick={() => setModal("kata-sandi")}>Ganti Kata Sandi</Button>
+          </div>
+        </section>
       </div>
 
-      {/* Modal Definitions */}
-      <MotionPresence>
-        {activeModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <MotionDiv
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-              onClick={() => !isSubmitting && setActiveModal(null)}
-            />
-            <MotionDiv
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-[2rem] w-full max-w-2xl relative z-10 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-            >
-              <div className="flex items-center justify-between p-6 border-b border-gray-100 bg-gray-50/50">
-                <h3 className="text-xl font-bold text-brand-navy">
-                  {activeModal === 'jadwal' ? 'Jadwal Ketersediaan' : activeModal === 'dokumen' ? 'Dokumen Verifikasi' : activeModal === 'profil' ? 'Edit Profil Pribadi' :
-                    activeModal === 'rekening' ? 'Edit Rekening' : 'Ubah Password'}
-                </h3>
-                <button onClick={() => !isSubmitting && setActiveModal(null)} aria-label="Tutup modal" className="p-2 bg-white rounded-full text-gray-400 hover:text-red-500 shadow-sm transition-colors border border-gray-200">
-                  <X size={20} />
-                </button>
-              </div>
+      {!hasBank ? <Notice tone="warning">Rekening belum lengkap, status Tersedia belum bisa diaktifkan.</Notice> : null}
 
-              <div className="p-6 overflow-y-auto custom-scrollbar">
-                {activeModal === 'profil' && (
-                  <GeneralInfoForm
-                    fullName={formData.full_name}
-                    phone={formData.phone}
-                    email={mitra.email ?? ""}
-                    onFullNameChange={val => setFormData({ ...formData, full_name: val })}
-                    onPhoneChange={val => setFormData({ ...formData, phone: val })}
-                    onSubmit={handleUpdateProfil}
-                    isSubmitting={isSubmitting}
-                  />
-                )}
-
-                {activeModal === 'rekening' && (
-                  <FinancialForm
-                    bankName={formData.bank_name}
-                    bankAccountNumber={formData.bank_account_number}
-                    bankAccountName={formData.bank_account_name}
-                    onBankNameChange={val => setFormData({ ...formData, bank_name: val })}
-                    onBankAccountNumberChange={val => setFormData({ ...formData, bank_account_number: val })}
-                    onBankAccountNameChange={val => setFormData({ ...formData, bank_account_name: val })}
-                    onSubmit={handleUpdateRekening}
-                    isSubmitting={isSubmitting}
-                  />
-                )}
-
-                {activeModal === 'jadwal' && (<AvailabilityForm onSaved={() => setActiveModal(null)} />)}
-                {activeModal === 'dokumen' && (<DocumentForm mitraId={mitra.id} userId={mitra.user_id ?? ""} documents={documents} onRefresh={fetchProfile} />)}
-                {activeModal === 'password' && (
-                  <SecurityForm
-                    password={formData.password}
-                    confirmPassword={formData.confirm_password}
-                    onPasswordChange={val => setFormData({ ...formData, password: val })}
-                    onConfirmPasswordChange={val => setFormData({ ...formData, confirm_password: val })}
-                    onSubmit={handleUpdatePassword}
-                    isSubmitting={isSubmitting}
-                  />
-                )}
-              </div>
-            </MotionDiv>
+      {modal ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={MODAL_TITLE[modal]}>
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-modal bg-surface p-6 shadow-xl">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-bold text-ink">{MODAL_TITLE[modal]}</h2>
+              <Button variant="secondary" onClick={() => setModal(null)} disabled={submitting}>Tutup</Button>
+            </div>
+            <div className="mt-4">
+              {modal === "profil" ? (
+                <GeneralInfoForm
+                  fullName={form.full_name}
+                  phone={form.phone}
+                  email={mitra.email ?? ""}
+                  onFullNameChange={(value) => setForm((prev) => ({ ...prev, full_name: value }))}
+                  onPhoneChange={(value) => setForm((prev) => ({ ...prev, phone: value }))}
+                  onSubmit={submitProfile}
+                  isSubmitting={submitting}
+                />
+              ) : null}
+              {modal === "rekening" ? (
+                <FinancialForm
+                  bankName={form.bank_name}
+                  bankAccountNumber={form.bank_account_number}
+                  bankAccountName={form.bank_account_name}
+                  onBankNameChange={(value) => setForm((prev) => ({ ...prev, bank_name: value }))}
+                  onBankAccountNumberChange={(value) => setForm((prev) => ({ ...prev, bank_account_number: value }))}
+                  onBankAccountNameChange={(value) => setForm((prev) => ({ ...prev, bank_account_name: value }))}
+                  onSubmit={submitBank}
+                  isSubmitting={submitting}
+                />
+              ) : null}
+              {modal === "jadwal" ? <AvailabilityForm onSaved={() => setModal(null)} /> : null}
+              {modal === "dokumen" ? (
+                <DocumentForm mitraId={mitra.id} userId={mitra.user_id ?? ""} documents={documents} onRefresh={fetchProfile} />
+              ) : null}
+              {modal === "kata-sandi" ? (
+                <SecurityForm
+                  password={form.password}
+                  confirmPassword={form.confirm_password}
+                  onPasswordChange={(value) => setForm((prev) => ({ ...prev, password: value }))}
+                  onConfirmPasswordChange={(value) => setForm((prev) => ({ ...prev, confirm_password: value }))}
+                  onSubmit={submitPassword}
+                  isSubmitting={submitting}
+                />
+              ) : null}
+            </div>
           </div>
-        )}
-      </MotionPresence>
+        </div>
+      ) : null}
     </div>
   );
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

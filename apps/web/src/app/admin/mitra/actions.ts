@@ -4,6 +4,8 @@ import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { requireAdmin } from '@/utils/auth/admin'
 import { revalidatePath } from 'next/cache'
+import { missingMitraRequirements } from '@/utils/server/mitraDocuments'
+import { revokeSuspendedSession } from '@/utils/auth/revoke-session'
 
 export async function registerMitraAction(formData: FormData) {
   try {
@@ -28,20 +30,10 @@ export async function registerMitraAction(formData: FormData) {
 
     const adminClient = createAdminClient()
 
-    // 1. Buat User di Supabase Auth menggunakan Admin API
-    // Password acak per akun; mitra wajib reset lewat alur lupa password
-    // sebelum bisa login aman. Jangan pernah hardcode password bersama.
-    const tempPassword = crypto.randomUUID() + crypto.randomUUID().slice(0, 8) + '!A1'
-    const { data: authData, error: authError } = await adminClient.auth.admin.createUser({
-      email,
-      password: tempPassword,
-      email_confirm: true, // Otomatis terkonfirmasi karena didaftarkan admin
-      user_metadata: {
-        full_name: fullName
-      },
-      // B1/M3: role disimpan di app_metadata — hanya service_role yang bisa
-      // menulisnya, jadi tidak bisa dipalsukan klien (user_metadata bisa).
-      app_metadata: { role: 'mitra', is_active: true }
+    // 1. Undangan atur password sendiri lewat email (PR-13), tanpa password
+    // yang diketahui admin dan tanpa toast password.
+    const { data: authData, error: authError } = await adminClient.auth.admin.inviteUserByEmail(email, {
+      data: { full_name: fullName },
     })
 
     if (authError) {
@@ -81,7 +73,7 @@ export async function registerMitraAction(formData: FormData) {
       bank_account_number: bankAccountNumber,
       bank_account_name: bankAccountName,
       is_verified: false, // Pending verification by admin
-      is_available: true
+      is_available: false // baru: tidak tampil sampai terverifikasi + jadwal diatur
     })
 
     if (mitraError) {
@@ -215,7 +207,13 @@ export async function approveMitraAction(mitraId: string, notes?: string) {
       return { success: false, error: 'Unauthorized' }
     }
 
-    // Update mitra
+    const { data: mitraRow } = await adminClient.from('mitras')
+      .select('bank_name, bank_account_number, bank_account_name').eq('id', mitraId).maybeSingle()
+    if (!mitraRow) return { success: false, error: 'Mitra tidak ditemukan.' }
+    const { data: docs } = await adminClient.from('mitra_documents')
+      .select('document_type, verification_status, expires_at').eq('mitra_id', mitraId)
+    const missing = missingMitraRequirements(docs ?? [], mitraRow)
+    if (missing.length) return { success: false, error: `Belum bisa diverifikasi, kurang: ${missing.join(', ')}.` }
     const { data: updatedApprove, error } = await adminClient
       .from('mitras')
       .update({ is_verified: true })
@@ -346,6 +344,9 @@ export async function suspendMitraAction(mitraId: string, reason: string, durati
       .update({ is_active: false })
       .eq('id', mitraRow.user_id)
     if (userError) throw userError
+
+    // Cabut sesi berjalan mitra yang disuspend (PR-26).
+    await revokeSuspendedSession(adminClient, mitraRow.user_id)
 
     // Log action
     await adminClient.from('admin_activity_log').insert({

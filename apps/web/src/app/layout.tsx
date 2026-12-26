@@ -4,6 +4,13 @@ import "./globals.css";
 import { Toaster } from "sonner";
 import FloatingWhatsApp from "@/components/layout/FloatingWhatsApp";
 import { WebProviders } from "@/providers";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_OG_IMAGE,
+  SITE_URL,
+  organizationJsonLd,
+} from "@/lib/site";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -11,9 +18,30 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://penjaga-hati.com"),
-  title: "Penjaga Hati - Kami Siap Hadir Mendampingi Pasien Rumah Sakit",
-  description: "Platform penyedia jasa pendamping pasien profesional di rumah sakit yang terpercaya.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Penjaga Hati | Pendamping Pasien di Rumah Sakit",
+    template: "%s | Penjaga Hati",
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: "Penjaga Hati | Pendamping Pasien di Rumah Sakit",
+    description: SITE_DESCRIPTION,
+    images: [{ url: SITE_OG_IMAGE, alt: "Logo Penjaga Hati" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Penjaga Hati | Pendamping Pasien di Rumah Sakit",
+    description: SITE_DESCRIPTION,
+    images: [SITE_OG_IMAGE],
+  },
+  robots: { index: true, follow: true },
   icons: {
     icon: [
       { url: "/icon.png", type: "image/png" },
@@ -36,9 +64,13 @@ export default function RootLayout({
       className={`${inter.variable} antialiased`}
     >
       <body
-        className="min-h-screen flex flex-col font-sans bg-brand-light text-brand-dark"
+        className="flex min-h-screen flex-col bg-page font-sans text-ink"
         suppressHydrationWarning
       >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()) }}
+        />
         <WebProviders>
           <Toaster position="top-center" richColors />
           {children}

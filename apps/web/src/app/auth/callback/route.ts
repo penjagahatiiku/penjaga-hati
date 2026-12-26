@@ -59,6 +59,19 @@ export async function GET(request: Request) {
         console.warn("Could not save security_token to auth metadata in callback:", authErr)
       }
 
+      // Gerbang MFA peran staf juga berlaku jalur Google (PR-26).
+      if (role === 'admin' || role === 'owner' || role === 'keuangan') {
+        const dashboard =
+          role === 'owner'
+            ? '/owner/dashboard'
+            : role === 'keuangan'
+              ? '/admin/verifikasi'
+              : '/admin/dashboard'
+        return NextResponse.redirect(
+          `${origin}/auth/mfa?next=${encodeURIComponent(dashboard)}`
+        )
+      }
+
       // Redirect to correct dashboard based on role
       if (role === 'admin') {
         return NextResponse.redirect(`${origin}/admin/dashboard`)

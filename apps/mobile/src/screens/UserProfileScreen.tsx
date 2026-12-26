@@ -6,6 +6,7 @@ import { colors } from '../theme/colors';
 import Button from '../components/Button';
 import FullScreenSheet from '../components/FullScreenSheet';
 import { supabase } from '../utils/supabase';
+import { orderStatusLabel } from '@penjaga-hati/utils';
 
 interface UserProfileScreenProps {
   userId: string;
@@ -13,22 +14,21 @@ interface UserProfileScreenProps {
 }
 
 // Label & warna status pesanan (samakan dengan status di web)
-const STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
-  pending_payment: { label: 'Menunggu Pembayaran', color: '#B45309', bg: '#FEF3C7' },
-  waiting_mitra: { label: 'Mencari Mitra', color: '#B45309', bg: '#FEF3C7' },
-  accepted: { label: 'Mitra Ditugaskan', color: '#1D4ED8', bg: '#DBEAFE' },
-  in_transit: { label: 'Mitra Menuju Lokasi', color: '#1D4ED8', bg: '#DBEAFE' },
-  transit: { label: 'Mitra Menuju Lokasi', color: '#1D4ED8', bg: '#DBEAFE' },
-  arrived: { label: 'Mitra Tiba', color: '#1D4ED8', bg: '#DBEAFE' },
-  in_progress: { label: 'Sedang Berjalan', color: '#086257', bg: '#ECFDF5' },
-  service_done: { label: 'Menunggu Konfirmasi', color: '#086257', bg: '#ECFDF5' },
-  completed: { label: 'Selesai', color: '#086257', bg: '#ECFDF5' },
-  cancelled: { label: 'Dibatalkan', color: '#EF4444', bg: '#FEE2E2' },
-  rejected: { label: 'Ditolak', color: '#EF4444', bg: '#FEE2E2' },
+const STATUS_META: Record<string, { color: string; bg: string }> = {
+  pending_payment: { color: '#B45309', bg: '#FEF3C7' },
+  waiting_mitra: { color: '#B45309', bg: '#FEF3C7' },
+  accepted: { color: '#1D4ED8', bg: '#DBEAFE' },
+  in_transit: { color: '#1D4ED8', bg: '#DBEAFE' },
+  arrived: { color: '#1D4ED8', bg: '#DBEAFE' },
+  in_progress: { color: '#086257', bg: '#ECFDF5' },
+  service_done: { color: '#086257', bg: '#ECFDF5' },
+  completed: { color: '#086257', bg: '#ECFDF5' },
+  cancelled: { color: '#EF4444', bg: '#FEE2E2' },
+  rejected: { color: '#EF4444', bg: '#FEE2E2' },
 };
 
 const TERMS_TEXT = `1. Ketentuan Umum
-PINA (Penjaga Hati Indonesia) adalah platform yang menghubungkan keluarga pasien dengan mitra pendamping terverifikasi. Dengan menggunakan aplikasi ini, Anda menyetujui seluruh ketentuan berikut.
+Penjaga Hati (PT Penjaga Hati Indonesia) adalah platform yang menghubungkan keluarga pasien dengan mitra pendamping terverifikasi. Dengan menggunakan aplikasi ini, Anda menyetujui seluruh ketentuan berikut.
 
 2. Layanan Pendampingan
 Mitra pendamping bertugas menemani dan membantu pasien selama proses berobat (administrasi, antar-jemput area rumah sakit, dan pendampingan non-medis). Mitra BUKAN tenaga medis dan tidak melakukan tindakan medis apa pun.
@@ -43,7 +43,7 @@ Pembatalan sebelum layanan berjalan berhak atas pengembalian dana penuh (100%). 
 Anda wajib memberikan informasi pasien yang benar dan memperlakukan mitra dengan hormat. Segala bentuk pelecehan akan mengakibatkan pemblokiran akun.
 
 6. Batasan Tanggung Jawab
-PINA tidak bertanggung jawab atas keputusan medis yang diambil oleh pihak rumah sakit maupun keluarga pasien.
+Penjaga Hati tidak bertanggung jawab atas keputusan medis yang diambil oleh pihak rumah sakit maupun keluarga pasien.
 
 7. Perubahan Ketentuan
 Kami dapat memperbarui ketentuan ini kapan saja. Perubahan penting akan diinformasikan melalui aplikasi.`;
@@ -104,7 +104,7 @@ function MenuRow({
 export default function UserProfileScreen({ userId, onLogout }: UserProfileScreenProps) {
   const [historyOrders, setHistoryOrders] = useState<any[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
-  const [profileName, setProfileName] = useState('Pengguna PINA');
+  const [profileName, setProfileName] = useState('Pengguna Penjaga Hati');
   const [profileEmail, setProfileEmail] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [memberSince, setMemberSince] = useState<string | null>(null);
@@ -470,7 +470,7 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
         favorites.map((fav) => {
           const m = fav.mitras;
           const name = m?.users?.full_name || 'Mitra Pendamping';
-          const rating = Number(m?.average_rating ?? m?.rating ?? 5).toFixed(1);
+          const rating = m?.average_rating ? Number(m.average_rating).toFixed(1) : 'Belum ada ulasan';
           return (
             <View key={fav.id} style={styles.favCard}>
               {m?.users?.avatar_url ? (
@@ -508,7 +508,7 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
         </View>
       ) : (
         historyOrders.map((order) => {
-          const s = STATUS_META[order.status] || { label: order.status, color: colors.textLight, bg: colors.gray100 };
+          const s = STATUS_META[order.status] || { color: colors.textLight, bg: colors.gray100 };
           return (
             <View key={order.id} style={styles.historyCard}>
               <View style={styles.historyHeader}>
@@ -526,7 +526,7 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
                 <Text style={styles.historyMitra}>Mitra: {order.mitras.users.full_name}</Text>
               )}
               <View style={styles.historyFooter}>
-                <Text style={[styles.statusBadge, { color: s.color, backgroundColor: s.bg }]}>{s.label}</Text>
+                <Text style={[styles.statusBadge, { color: s.color, backgroundColor: s.bg }]}>{orderStatusLabel(order.status)}</Text>
                 <Text style={styles.historyPrice}>{formatRupiah(order.total_amount)}</Text>
               </View>
             </View>
@@ -690,7 +690,7 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
         <View style={styles.aboutLogoWrap}>
           <Ionicons name="heart-circle" size={72} color={colors.primary} />
         </View>
-        <Text style={styles.aboutAppName}>PINA</Text>
+        <Text style={styles.aboutAppName}>Penjaga Hati</Text>
         <Text style={styles.aboutVersion}>Penjaga Hati Indonesia · Versi 1.0.0</Text>
         <Text style={styles.aboutDesc}>
           Platform pendamping pasien terverifikasi yang menghubungkan keluarga dengan
@@ -700,7 +700,7 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
           <Ionicons name="business-outline" size={14} color={colors.textLight} />
           <Text style={styles.aboutMetaText}>PT Penjaga Hati Peduli Nusantara</Text>
         </View>
-        <Text style={styles.aboutCopyright}>© 2026 PINA. Seluruh hak cipta dilindungi.</Text>
+        <Text style={styles.aboutCopyright}>© 2026 Penjaga Hati. Seluruh hak cipta dilindungi.</Text>
       </FullScreenSheet>
 
       {/* Dokumen Legal (Syarat & Kebijakan) */}

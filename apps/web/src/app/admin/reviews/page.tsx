@@ -20,6 +20,7 @@ export default function AdminReviewsPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | "published" | "hidden">("all");
   const [ratingFilter, setRatingFilter] = useState<string>("all");
+  const [hideReason, setHideReason] = useState<Record<string, string>>({});
   const [unansweredOnly, setUnansweredOnly] = useState(false);
 
   const fetchReviews = async () => {
@@ -69,7 +70,7 @@ export default function AdminReviewsPage() {
   const toggleStatus = (review: ReviewRow) => {
     const next = (review.status || "published") === "hidden" ? "published" : "hidden";
     startTransition(async () => {
-      const res = await setReviewStatusAction(review.id, next);
+      const res = await setReviewStatusAction(review.id, next, hideReason[review.id]);
       if (res.success) { toast.success("Berhasil", next === "hidden" ? "Ulasan disembunyikan." : "Ulasan ditampilkan kembali."); await fetchReviews(); }
       else toast.error("Gagal", res.error || "Gagal mengubah status ulasan.");
     });
@@ -104,80 +105,80 @@ export default function AdminReviewsPage() {
   };
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden gap-6 p-8 relative">
+    <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex items-center justify-between shrink-0 mb-2">
         <div className="flex flex-col gap-1">
-          <h1 className="font-serif font-bold text-brand-navy text-2xl">Ulasan & Penilaian</h1>
-          <p className="text-gray-500 text-sm">Pantau kepuasan pelanggan terhadap layanan mitra dan berikan tanggapan resmi · Rata-rata {avgRating} dari {reviews.length} ulasan</p>
+          <h1 className="font-bold text-ink text-2xl">Ulasan</h1>
+          <p className="text-muted text-sm">Pantau kepuasan pelanggan terhadap layanan mitra dan berikan tanggapan resmi · Rata-rata {avgRating} dari {reviews.length} ulasan</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <select aria-label="Filter status ulasan" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "all" | "published" | "hidden")} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold bg-white">
+          <select aria-label="Filter status ulasan" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "all" | "published" | "hidden")} className="rounded-control border border-line px-3 py-2 text-sm font-bold bg-white">
             <option value="all">Semua status</option><option value="published">Ditampilkan</option><option value="hidden">Disembunyikan</option>
           </select>
-          <select aria-label="Filter rating" value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold bg-white">
-            <option value="all">Semua rating</option><option value="5">5 bintang</option><option value="4">4 bintang</option><option value="3">3 bintang</option><option value="2">2 bintang</option><option value="1">1 bintang</option>
+          <select aria-label="Filter bintang" value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)} className="rounded-control border border-line px-3 py-2 text-sm font-bold bg-white">
+            <option value="all">Semua bintang</option><option value="5">5 bintang</option><option value="4">4 bintang</option><option value="3">3 bintang</option><option value="2">2 bintang</option><option value="1">1 bintang</option>
           </select>
-          <label className="flex items-center gap-2 text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-3 py-2">
+          <label className="flex items-center gap-2 text-sm font-bold text-muted bg-white border border-line rounded-control px-3 py-2">
             <input type="checkbox" checked={unansweredOnly} onChange={(e) => setUnansweredOnly(e.target.checked)} /> Belum dibalas
           </label>
         </div>      </div>
 
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 flex-1">
-          <Loader2 className="w-8 h-8 animate-spin text-brand-evergreen" />
+          <Loader2 className="w-8 h-8 animate-spin text-brand" />
         </div>
       ) : errorMsg ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center bg-white rounded border border-slate-200 shadow-sm flex-1">
-          <AlertCircle size={42} className="text-red-400 mb-4" />
-          <p className="text-brand-navy font-bold text-lg font-serif">Gagal Memuat Ulasan</p>
-          <p className="text-gray-500 text-sm mt-1 max-w-md">{errorMsg}</p>
-          <button onClick={() => fetchReviews()} className="mt-5 text-xs font-bold py-2 px-4 rounded-xl bg-brand-evergreen text-white hover:bg-brand-evergreen/90 shadow-sm transition-all">Coba Lagi</button>
+        <div className="flex flex-col items-center justify-center py-20 text-center bg-white rounded border border-line  flex-1">
+          <AlertCircle size={42} className="text-danger mb-4" />
+          <p className="text-ink font-bold text-lg font-serif">Gagal Memuat Ulasan</p>
+          <p className="text-muted text-sm mt-1 max-w-md">{errorMsg}</p>
+          <button onClick={() => fetchReviews()} className="mt-5 text-sm font-bold py-2 px-4 rounded-control bg-brand text-white hover:bg-brand/90  transition-all">Coba Lagi</button>
         </div>      ) : reviews.length > 0 ? (
-        <div className="flex flex-col flex-1 overflow-hidden rounded bg-white border border-slate-200 shadow-sm">
+        <div className="flex flex-col flex-1 overflow-hidden rounded bg-white border border-line ">
           <div className="overflow-x-auto flex-1">
             <table className="w-full text-left border-collapse min-w-[900px]">
-              <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 z-10">
+              <thead className="sticky top-0 bg-page border-b border-line z-10">
                 <tr>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px] w-40">Pelanggan</th>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px] w-40">Mitra Pendamping</th>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px] w-24">Rating</th>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px]">Ulasan & Tanggapan</th>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px] w-28">Tanggal</th>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px] w-28 text-center">Aksi</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px] w-40">Pelanggan</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px] w-40">Mitra Pendamping</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px] w-24">Bintang</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Ulasan dan Tanggapan</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px] w-28">Tanggal</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px] w-28 text-center">Tindakan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 overflow-y-auto">
+              <tbody className="divide-y divide-line overflow-y-auto">
                 {visibleReviews.map(review => (
-                  <tr key={review.id} className="hover:bg-slate-50 transition-colors">
+                  <tr key={review.id} className="hover:bg-page transition-colors">
                     <td className="py-4 px-4 align-top">
-                      <span className="font-semibold text-brand-navy text-sm">{review.users?.[0]?.full_name || "Pengguna Anonim"}</span>
+                      <span className="font-semibold text-ink text-sm">{review.users?.[0]?.full_name || "Pengguna Anonim"}</span>
                     </td>
                     <td className="py-4 px-4 align-top">
-                      <span className="text-sm font-semibold text-gray-700">{review.mitras?.[0]?.users?.[0]?.full_name || "Mitra Anonim"}</span>
+                      <span className="text-sm font-semibold text-ink">{review.mitras?.[0]?.users?.[0]?.full_name || "Mitra Anonim"}</span>
                     </td>
                     <td className="py-4 px-4 align-top">
-                      <div className="flex items-center gap-1 bg-amber-50 w-fit px-2 py-0.5 rounded border border-amber-200">
-                        <Star size={13} fill="#F59E0B" className="text-amber-500" />
-                        <span className="font-bold text-amber-700 text-xs">{review.rating}.0</span>
+                      <div className="flex items-center gap-1 bg-warning-soft w-fit px-2 py-0.5 rounded border border-line">
+                        <Star size={13} fill="#F59E0B" className="text-warning-soft0" />
+                        <span className="font-bold text-warning text-sm">{review.rating}.0</span>
                       </div>
                     </td>
                     <td className="py-4 px-4 align-top">
                       <div className="flex flex-col gap-2 max-w-lg">
                         <div className="flex items-start gap-2">
-                          <Quote size={12} className="text-gray-300 shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-600 leading-relaxed">{review.comment}</span>
+                          <Quote size={12} className="text-line shrink-0 mt-0.5" />
+                          <span className="text-sm text-muted leading-relaxed">{review.comment}</span>
                         </div>
                         
                         {/* Tanggapan Admin jika ada */}
                         {review.admin_response && (
-                          <div className="mt-2 text-xs bg-emerald-50/70 border border-emerald-100 p-3 rounded-lg flex items-start gap-2 text-slate-700 shadow-sm animate-in fade-in slide-in-from-top-1 duration-150">
-                            <CornerDownRight size={14} className="text-brand-evergreen shrink-0 mt-0.5" />
+                          <div className="mt-2 text-sm bg-success-soft/70 border border-line p-3 rounded-lg flex items-start gap-2 text-ink  animate-in fade-in slide-in-from-top-1 duration-150">
+                            <CornerDownRight size={14} className="text-brand shrink-0 mt-0.5" />
                             <div className="flex flex-col gap-0.5">
-                              <span className="font-bold text-brand-navy text-[11px]">Tanggapan CS/Admin:</span>
+                              <span className="font-bold text-ink text-[13px]">Tanggapan Penjaga Hati:</span>
                               <p className="italic text-[11.5px] leading-relaxed">&quot;{review.admin_response}&quot;</p>
                               {review.admin_response_at && (
-                                <span className="text-[10px] text-gray-400 mt-1">
+                                <span className="text-[13px] text-muted mt-1">
                                   Dijawab pada {new Date(review.admin_response_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                                 </span>
                               )}
@@ -186,24 +187,39 @@ export default function AdminReviewsPage() {
                         )}
                       </div>
                     </td>
-                    <td className="py-4 px-4 text-xs text-gray-500 align-top">
+                    <td className="py-4 px-4 text-sm text-muted align-top">
                       {new Date(review.created_at ?? "").toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>
                     <td className="py-4 px-4 align-top text-center">
                       <div className="flex flex-col gap-1.5 items-center">
-                      <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${(review.status || "published") === "hidden" ? "bg-red-50 text-red-600 border border-red-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"}`}>{(review.status || "published") === "hidden" ? "Disembunyikan" : "Ditampilkan"}</span>
+                      <span className={`text-[13px] font-black px-2 py-0.5 rounded-full ${(review.status || "published") === "hidden" ? "bg-danger-soft text-danger border border-line" : "bg-success-soft text-success border border-line"}`}>{(review.status || "published") === "hidden" ? "Disembunyikan" : "Ditampilkan"}</span>
                       <button
                         onClick={() => handleOpenResponseModal(review)}
-                        className={`text-xs font-bold py-1.5 px-3 rounded-md transition-colors ${
+                        className={`text-sm font-bold py-1.5 px-3 rounded-md transition-colors ${
                           review.admin_response
-                            ? "bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200"
-                            : "bg-brand-evergreen hover:bg-brand-evergreen/90 text-white shadow-sm"
+                            ? "bg-line hover:bg-line text-muted border border-line"
+                            : "bg-brand hover:bg-brand/90 text-white "
                         }`}
                       >
-                        {review.admin_response ? "Edit Respon" : "Tanggapi"}
+                        {review.admin_response ? "Ubah Tanggapan" : "Tanggapi Ulasan"}
                       </button>
-                      <button onClick={() => toggleStatus(review)} disabled={isPending} className="text-xs font-bold py-1.5 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center gap-1 disabled:opacity-50">
-                        {(review.status || "published") === "hidden" ? <><Eye size={12} /> Tampilkan</> : <><EyeOff size={12} /> Sembunyikan</>}
+                      {(review.status || "published") !== "hidden" ? (
+                        <label className="flex w-full flex-col gap-1 text-left text-sm font-semibold text-ink">
+                          Alasan menyembunyikan
+                          <input
+                            value={hideReason[review.id] ?? ""}
+                            onChange={(e) => setHideReason((prev) => ({ ...prev, [review.id]: e.target.value }))}
+                            placeholder="Wajib, minimal 5 karakter"
+                            className="min-h-[44px] rounded-control border border-line bg-surface px-3 text-base text-ink"
+                          />
+                        </label>
+                      ) : null}
+                      <button
+                        onClick={() => toggleStatus(review)}
+                        disabled={isPending || ((review.status || "published") !== "hidden" && (hideReason[review.id] ?? "").trim().length < 5)}
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft disabled:opacity-50"
+                      >
+                        {(review.status || "published") === "hidden" ? <><Eye size={14} /> Tampilkan Ulasan</> : <><EyeOff size={14} /> Sembunyikan Ulasan</>}
                       </button>
                       </div>
                     </td>
@@ -214,40 +230,40 @@ export default function AdminReviewsPage() {
           </div>
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-20 text-center bg-white rounded border border-slate-200 shadow-sm flex-1">
-          <MessageSquare size={48} className="text-slate-300 mb-4" />
-          <p className="text-brand-navy font-bold text-lg font-serif">Belum ada Ulasan</p>
-          <p className="text-gray-500 text-sm mt-1">Ulasan dari pelanggan akan muncul di sini setelah layanan selesai.</p>
+        <div className="flex flex-col items-center justify-center py-20 text-center bg-white rounded border border-line  flex-1">
+          <MessageSquare size={48} className="text-line mb-4" />
+          <p className="text-ink font-bold text-lg font-serif">Belum ada ulasan</p>
+          <p className="text-muted text-sm mt-1">Ulasan customer muncul di sini setelah layanan selesai.</p>
         </div>
       )}
 
       {/* Response Modal Dialog */}
       {respondingReview && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl border border-slate-100 shadow-xl max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-200">
-            <h3 className="font-serif font-bold text-brand-navy text-lg mb-2">Tanggapan Ulasan Resmi</h3>
-            <p className="text-xs text-gray-500 mb-4">
+          <div className="bg-white rounded-card border border-line shadow-xl max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-200">
+            <h3 className="font-bold text-ink text-lg mb-2">Tanggapan Ulasan</h3>
+            <p className="text-sm text-muted mb-4">
               Berikan tanggapan untuk ulasan dari pelanggan **{respondingReview.users?.[0]?.full_name || "Pelanggan"}**. Tanggapan ini akan muncul secara publik di halaman pelanggan.
             </p>
             
-            <div className="bg-slate-50 border border-slate-100 p-3 rounded-xl mb-4 text-xs text-gray-600">
-              <span className="font-bold text-brand-navy block mb-1">Ulasan Pelanggan:</span>
+            <div className="bg-page border border-line p-3 rounded-control mb-4 text-sm text-muted">
+              <span className="font-bold text-ink block mb-1">Ulasan Pelanggan:</span>
               <p className="italic">&quot;{respondingReview.comment}&quot;</p>
             </div>
 
             <form onSubmit={handleSubmitResponse} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold text-brand-navy uppercase tracking-wider">Tanggapan Anda</label>
+                <label className="text-[13px] font-bold text-ink uppercase tracking-wider">Tanggapan Anda</label>
                 <textarea
                   required
                   rows={4}
-                  className="w-full text-sm p-3 border border-slate-200 rounded-xl focus:border-brand-evergreen focus:ring-1 focus:ring-brand-evergreen focus:outline-none transition-all resize-none"
+                  className="w-full text-sm p-3 border border-line rounded-control focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none transition-all resize-none"
                   placeholder="Tuliskan tanggapan penyedia layanan/CS..."
                   value={responseText}
                   onChange={(e) => setResponseText(e.target.value.slice(0, 500))}
                   maxLength={500}
                 />
-                <span className="text-[10px] text-gray-400 text-right">{responseText.length}/500</span>
+                <span className="text-[13px] text-muted text-right">{responseText.length}/500</span>
               </div>
 
               <div className="flex justify-end gap-2.5 mt-2">
@@ -255,14 +271,14 @@ export default function AdminReviewsPage() {
                   type="button"
                   onClick={handleCloseModal}
                   disabled={isPending}
-                  className="text-xs font-semibold py-2 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors text-gray-500"
+                  className="text-sm font-semibold py-2 px-4 rounded-control border border-line hover:bg-page transition-colors text-muted"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="flex items-center justify-center text-xs font-bold py-2 px-5 rounded-xl bg-brand-evergreen text-white hover:bg-brand-evergreen/90 shadow-sm transition-all disabled:opacity-50"
+                  className="flex items-center justify-center text-sm font-bold py-2 px-5 rounded-control bg-brand text-white hover:bg-brand/90  transition-all disabled:opacity-50"
                 >
                   {isPending ? (
                     <>

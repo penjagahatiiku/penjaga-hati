@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
+import { restoreSuspendedSession, revokeSuspendedSession } from '@/utils/auth/revoke-session'
 
 /**
  * Get all active users
@@ -81,6 +82,9 @@ export async function suspendUserAction(
 
     if (updateError) throw updateError
 
+    // Cabut sesi berjalan, bukan hanya tandai nonaktif (PR-26).
+    await revokeSuspendedSession(adminClient, userId)
+
     // Log to audit trail
     await adminClient.from('admin_activity_log').insert({
       admin_id: user.id,
@@ -137,6 +141,8 @@ export async function reactivateUserAction(userId: string) {
       .eq('id', userId)
 
     if (updateError) throw updateError
+
+    await restoreSuspendedSession(adminClient, userId)
 
     // Log action
     await adminClient.from('admin_activity_log').insert({

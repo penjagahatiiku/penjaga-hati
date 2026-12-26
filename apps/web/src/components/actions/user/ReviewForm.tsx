@@ -1,136 +1,117 @@
 "use client";
 
 import { useState } from "react";
-import { Star, MessageSquare, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { submitReviewAction } from "@/app/user/orders/reviews";
-import { toast } from "@/utils/toast";
+import { Button } from "@/components/ui/Button";
+import { TextAreaField } from "@/components/ui/Field";
+import { Notice } from "@/components/ui/States";
 
-interface ReviewFormProps {
+const RATING_LABELS = ["", "Buruk sekali", "Buruk", "Cukup", "Baik", "Sangat baik"];
+
+/**
+ * Ulasan sesudah pesanan selesai (PR-29, Bagian 6.2): bintang 1
+ * sampai 5 dengan label kata, teks opsional, tombol Kirim Ulasan.
+ * Satu ulasan per pesanan ditegakkan server.
+ */
+export default function ReviewForm({
+  orderId,
+  mitraId,
+  onSuccess,
+}: {
   orderId: string;
-  mitraId: string;
+  mitraId: string | null;
   onSuccess?: () => void;
-}
-
-export default function ReviewForm({ orderId, mitraId, onSuccess }: ReviewFormProps) {
-  const [rating, setRating] = useState<number>(0);
-  const [hoverRating, setHoverRating] = useState<number>(0);
+}) {
+  const router = useRouter();
+  const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
+  async function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
     if (rating === 0) {
-      toast.warning("Peringatan", "Silakan pilih rating bintang terlebih dahulu.");
+      setError("Pilih bintang penilaian dulu, 1 sampai 5.");
       return;
     }
-
-    if (!comment.trim()) {
-      toast.warning("Peringatan", "Silakan tulis ulasan/komentar Anda.");
-      return;
-    }
-
     setSubmitting(true);
+    setError("");
     try {
-      const res = await submitReviewAction(orderId, mitraId, {
+      const result = await submitReviewAction(orderId, mitraId, {
         rating,
         comment: comment.trim(),
       });
-
-      if (res.success) {
-        toast.success("Ulasan Dikirim", "Terima kasih atas ulasan yang Anda berikan.");
-        if (onSuccess) onSuccess();
-      } else {
-        toast.error("Gagal", res.error || "Gagal mengirimkan ulasan.");
+      if (!result.success) {
+        setError(result.error || "Ulasan gagal terkirim. Coba lagi.");
+        return;
       }
+      setDone(true);
+      if (onSuccess) onSuccess();
+      else router.refresh();
     } catch {
-      toast.error("Error", "Terjadi kesalahan sistem saat mengirim ulasan.");
+      setError("Ulasan gagal terkirim. Periksa koneksi lalu coba lagi.");
     } finally {
       setSubmitting(false);
     }
-  };
+  }
+
+  if (done) {
+    return <Notice tone="success">Ulasan terkirim. Terima kasih atas penilaian Anda.</Notice>;
+  }
 
   return (
-    <div className="flex flex-col rounded-2xl bg-white border border-gray-100 p-7 shadow-sm">
-      <h2 className="font-semibold text-brand-navy text-base mb-2">Berikan Ulasan Layanan</h2>
-      <p className="text-gray-500 text-xs mb-5">
-        Bagikan pengalaman Anda menggunakan jasa mitra ini untuk membantu meningkatkan kualitas pelayanan kami.
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <p className="text-base leading-relaxed text-muted">
+        Ulasan Anda membantu keluarga lain memilih pendamping.
       </p>
-      
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        {/* Star Rating Selector */}
-        <div className="flex flex-col gap-2 items-center justify-center p-4 bg-slate-50 rounded-xl border border-slate-100">
-          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Rating Layanan</span>
-          <div className="flex items-center gap-2 mt-1">
-            {[1, 2, 3, 4, 5].map((star) => (
-              <button
-                key={star}
-                type="button"
-                className="p-1 focus:outline-none transition-transform hover:scale-110 active:scale-95"
-                onClick={() => setRating(star)}
-                onMouseEnter={() => setHoverRating(star)}
-                onMouseLeave={() => setHoverRating(0)}
-              >
-                <Star
-                  size={32}
-                  className={`transition-colors duration-150 ${
-                    star <= (hoverRating || rating)
-                      ? "text-amber-500 fill-amber-500"
-                      : "text-gray-300"
-                  }`}
-                />
-              </button>
-            ))}
-          </div>
-          <span className="text-[13px] font-bold text-brand-navy mt-1.5 min-h-[20px]">
-            {rating === 1 && "Buruk sekali 😞"}
-            {rating === 2 && "Buruk 🙁"}
-            {rating === 3 && "Cukup Baik 😐"}
-            {rating === 4 && "Sangat Baik 🙂"}
-            {rating === 5 && "Sempurna! 🤩"}
-            {!rating && "Pilih rating"}
-          </span>
+      <fieldset>
+        <legend className="text-base font-bold text-ink">
+          Penilaian pendampingan <span className="text-danger">(wajib)</span>
+        </legend>
+        <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Bintang penilaian">
+          {[1, 2, 3, 4, 5].map((star) => (
+            <button
+              key={star}
+              type="button"
+              role="radio"
+              aria-checked={rating === star}
+              aria-label={`${star} bintang, ${RATING_LABELS[star]}`}
+              onClick={() => setRating(star)}
+              className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-control border text-2xl ${
+                star <= rating
+                  ? "border-2 border-brand bg-brand-soft text-brand-strong"
+                  : "border-line bg-surface text-muted"
+              }`}
+            >
+              <span aria-hidden="true">{star <= rating ? "★" : "☆"}</span>
+            </button>
+          ))}
         </div>
+        <p className="mt-2 text-base font-semibold text-ink" aria-live="polite">
+          {rating > 0 ? `${rating} bintang, ${RATING_LABELS[rating]}` : "Belum memilih bintang"}
+        </p>
+      </fieldset>
 
-        {/* Comment Textarea */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-brand-navy uppercase tracking-wider">
-            Tulis Ulasan Anda
-          </label>
-          <div className="relative">
-            <textarea
-              className="w-full min-h-[100px] max-h-[180px] p-3.5 text-sm border border-gray-200 rounded-xl focus:border-brand-evergreen focus:ring-1 focus:ring-brand-evergreen focus:outline-none transition-all pr-8"
-              placeholder="Ceritakan pengalaman Anda mengenai sikap, kerapian, dan ketepatan waktu mitra..."
-              value={comment}
-              onChange={(e) => setComment(e.target.value.slice(0, 500))}
-              disabled={submitting}
-              maxLength={500}
-            />
-            <MessageSquare size={16} className="absolute right-3.5 top-3.5 text-gray-300 pointer-events-none" />
-          </div>
-          <div className="flex justify-between items-center text-[11px] text-gray-400">
-            <span>Ulasan Anda akan dimoderasi oleh admin.</span>
-            <span>{comment.length}/500</span>
-          </div>
-        </div>
+      <TextAreaField
+        id="reviewComment"
+        label="Tulis ulasan (opsional)"
+        help="Ceritakan sikap, ketepatan waktu, dan bantuan mitra selama pendampingan."
+        value={comment}
+        onChange={(event) => setComment(event.target.value)}
+        maxLength={500}
+      />
 
-        {/* Submit Button */}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="flex items-center justify-center w-full py-3 px-4 bg-brand-evergreen text-white font-bold text-sm rounded-xl hover:bg-brand-evergreen/90 active:scale-[0.99] transition-all shadow-sm disabled:opacity-50 disabled:pointer-events-none"
-        >
-          {submitting ? (
-            <>
-              <Loader2 size={16} className="animate-spin mr-2" />
-              Mengirimkan Ulasan...
-            </>
-          ) : (
-            "Kirim Ulasan"
-          )}
-        </button>
-      </form>
-    </div>
+      {error ? (
+        <p role="alert" className="text-sm font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      <Button type="submit" disabled={submitting} className="w-full sm:w-auto">
+        {submitting ? "Mengirim ulasan..." : "Kirim Ulasan"}
+      </Button>
+    </form>
   );
 }
-

@@ -31,7 +31,7 @@ export default function ApproveMitraButton({
         toast.error("Gagal Menyetujui Mitra", result.error || "Terjadi kesalahan.");
       }
     } catch (err) {
-      toast.error("Error Sistem", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
+      toast.error("Gagal menghubungi server", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
     } finally {
       setIsPending(false);
     }
@@ -41,7 +41,7 @@ export default function ApproveMitraButton({
     <button
       onClick={handleVerify}
       disabled={isPending || disabled}
-      className="px-4 py-2 bg-brand-evergreen text-white rounded-xl shadow-sm text-sm font-semibold hover:bg-emerald-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+      className="px-4 py-2 bg-brand text-white rounded-control  text-sm font-semibold hover:bg-success transition-colors disabled:opacity-50 flex items-center gap-2"
     >
       {isPending ? (
         <Loader2 size={16} className="animate-spin" />

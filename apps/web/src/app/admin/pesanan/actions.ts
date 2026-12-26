@@ -4,6 +4,8 @@ import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { computeCancellationRefund } from "@/utils/server/refund";
+import { hasSegmentConflict } from "@/utils/server/segmentConflict";
+import { parseOfferTimeoutMinutes, offerExpiresAt, OFFER_TIMEOUT_SETTING_KEY } from "@/utils/server/offer";
 
 // checkAndAutoCompleteOrders dipindah ke `@/utils/server/auto-complete`
 // (server-only internal; dulu ter-export dari file 'use server' ini).
@@ -58,6 +60,19 @@ export async function assignMitraAction(orderId: string, mitraId: string) {
       .eq('order_id', orderId)
       .eq('status', 'verified');
     if (!verifiedPayments) return { success: false, error: "Pembayaran belum diverifikasi, mitra belum dapat ditugaskan." };
+    // Bentrok segmen ditolak server (PR-15). Admin mengambil alih hanya
+    // segmen yang belum diterima mitra (menunggu/ditawarkan, termasuk
+    // exhausted PR-17); segmen diterima/berjalan tidak ditimpa.
+    const { data: targetSegments } = await adminClient.from('order_segments')
+      .select('id, starts_at, ends_at, dispatch_exhausted_at').eq('order_id', orderId)
+      .in('status', ['menunggu_mitra', 'ditawarkan']);
+    if (targetSegments?.length) {
+      const { data: mitraSegments } = await adminClient.from('order_segments')
+        .select('starts_at, ends_at').eq('mitra_id', mitraId).neq('order_id', orderId)
+        .in('status', ['ditawarkan','diterima','berangkat','tiba','berlangsung','serah_terima']);
+      if (hasSegmentConflict(targetSegments, mitraSegments ?? []))
+        return { success: false, error: "Mitra bentrok jadwal segmen dengan pesanan lain." };
+    }
 
     // Update order: assign mitra and set status to 'waiting_mitra'
     const { data: updatedRows, error } = await adminClient
@@ -85,13 +100,66 @@ export async function assignMitraAction(orderId: string, mitraId: string) {
       new_values: { mitra_id: mitraId, status: 'waiting_mitra' }
     });
 
-    // Log to order timeline
+    const takeoverExhausted = (targetSegments ?? []).filter((seg) => seg.dispatch_exhausted_at);
+    // Tawaran manual admin kedaluwarsa dengan batas yang sama seperti
+    // dispatch otomatis (order_acceptance_timeout_minutes, PR-18).
+    const { data: timeoutSetting } = await adminClient
+      .from('system_settings').select('setting_value')
+      .eq('setting_key', OFFER_TIMEOUT_SETTING_KEY).maybeSingle();
+    const offerTimeoutMinutes = parseOfferTimeoutMinutes(timeoutSetting?.setting_value);
+    const offeredAt = new Date();
+    if (targetSegments?.length) {
+      await adminClient.from('order_segments')
+        .update({ mitra_id: mitraId, assignment_source: 'admin', status: 'ditawarkan',
+          offered_at: offeredAt.toISOString(),
+          offer_expires_at: offerExpiresAt(offeredAt, offerTimeoutMinutes).toISOString(),
+          updated_at: offeredAt.toISOString(),
+          dispatch_exhausted_at: null, dispatch_next_retry_at: null,
+          dispatch_last_reason: null, dispatch_notified_at: null,
+          dispatch_escalation_level: 0, dispatch_last_escalated_at: null })
+        .eq('order_id', orderId).in('status', ['menunggu_mitra', 'ditawarkan']);
+    }
+    // Tawaran manual juga dikirim push dan WA; kegagalan tercatat (PR-18).
+    const { data: mitraContact } = await adminClient
+      .from('mitras')
+      .select('user_id, users!mitras_user_id_fkey(full_name, phone)')
+      .eq('id', mitraId).maybeSingle();
+    const mitraUser = Array.isArray(mitraContact?.users) ? mitraContact.users[0] : mitraContact?.users;
+    let pushQueued = false;
+    if (mitraContact?.user_id) {
+      const { error: pushErr } = await adminClient.from('push_outbox').insert({
+        user_id: mitraContact.user_id,
+        title: 'Pesanan baru ditawarkan ke Anda',
+        body: `Admin menawarkan pesanan ke Anda. Terima atau tolak dalam ${offerTimeoutMinutes} menit; menolak tidak dikenai strike.`,
+        data: { order_id: orderId, recipient: 'mitra', source: 'manual_admin' },
+      });
+      pushQueued = !pushErr;
+    }
+    let waSent = false;
+    let waError: string | null = mitraUser?.phone ? null : 'nomor WA mitra tidak ada';
+    if (mitraUser?.phone) {
+      const { sendWhatsAppNotification } = await import('@/utils/whatsapp');
+      const waResult = await sendWhatsAppNotification(
+        mitraUser.phone,
+        `*Penjaga Hati*\nAdmin menawarkan pesanan ke Anda. Buka aplikasi untuk menerima atau menolak dalam ${offerTimeoutMinutes} menit. Menolak tawaran tidak dikenai strike.`,
+      );
+      waSent = waResult.success;
+      waError = waResult.success ? null : (waResult.error ?? 'WA gagal terkirim');
+    }
     await adminClient.from('order_timeline').insert({
       order_id: orderId,
       event_type: 'mitra_assigned',
       status_before: oldOrder?.status,
       status_after: 'waiting_mitra',
-      details: { mitra_id: mitraId },
+      details: { mitra_id: mitraId, assignment_source: 'manual_admin', assigned_by: user.id, assigned_at: new Date().toISOString(),
+        segment_ids: (targetSegments ?? []).map((seg) => seg.id),
+        segment_status: 'ditawarkan',
+        offer_expires_at: offerExpiresAt(offeredAt, offerTimeoutMinutes).toISOString(),
+        push_queued: pushQueued, wa_sent: waSent, wa_error: waError,
+        takeover_exhausted_segment_ids: takeoverExhausted.map((seg) => seg.id),
+        note: takeoverExhausted.length
+          ? 'Admin mengambil alih segmen yang pencarian otomatisnya habis dan menugaskan mitra manual.'
+          : 'Admin menugaskan mitra manual.' },
       triggered_by: 'admin',
       created_by: user.id
     });
@@ -312,7 +380,7 @@ export async function fetchAdminOrderDetailAction(orderId: string) {
         total_amount,
         mitra_earnings,
         users:user_id (full_name, phone, email),
-        mitras:mitra_id (id, user_id, latitude, longitude, location_updated_at, users!mitras_user_id_fkey(full_name, phone)),
+        mitras:mitra_id (id, user_id, latitude, longitude, location_accuracy_meters, location_updated_at, users!mitras_user_id_fkey(full_name, phone)),
         hospitals:hospital_id (name, address, latitude, longitude),
         service_packages:package_id (name, description, duration_hours, base_price),
         payments (id, status, amount, proof_of_transfer_url, verified_by:verified_by_admin_id, created_at, bank_name_from, bank_account_name_from, reference_number)
@@ -322,7 +390,23 @@ export async function fetchAdminOrderDetailAction(orderId: string) {
 
     if (error) throw error;
 
-    return { success: true, data };
+    // Status perjalanan per segmen dari timeline segmen (PR-19).
+    const [{ data: segments }, { data: timeline }, { data: cancellation }] = await Promise.all([
+      adminClient.from('order_segments')
+        .select('id, segment_index, status, mitra_id, starts_at, ends_at, assignment_source, mitra_earning, mitras:mitra_id (users!mitras_user_id_fkey (full_name))')
+        .eq('order_id', orderId).order('segment_index', { ascending: true }),
+      adminClient.from('order_timeline')
+        .select('event_type, created_at, details')
+        .eq('order_id', orderId).order('created_at', { ascending: true }),
+      adminClient.from('order_cancellations')
+        .select('refund_status, refund_amount, refund_proof_path, cancelled_at, reason')
+        .eq('order_id', orderId)
+        .order('cancelled_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    return { success: true, data: { ...data, segments: segments ?? [], timeline: timeline ?? [], cancellation: cancellation ?? null } };
   } catch (err) {
     console.error("Fetch Admin Order Detail Error:", err);
     return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal mengambil detail pesanan." };
@@ -421,13 +505,23 @@ export async function getAdminSidebarStatsAction() {
 
     if (err4) throw err4;
 
+    // Antrean exhausted (PR-17): badge segmen belum ada mitra.
+    const { count: exhaustedSegmentsCount, error: err5 } = await adminClient
+      .from('order_segments')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'menunggu_mitra')
+      .is('mitra_id', null)
+      .not('dispatch_exhausted_at', 'is', null);
+    if (err5) throw err5;
+
     return {
       success: true,
       data: {
         pendingOrders: pendingOrdersCount || 0,
         pendingPayments: pendingPaymentsCount || 0,
         pendingMitra: pendingMitraCount || 0,
-        pendingWithdrawals: pendingWithdrawalsCount || 0
+        pendingWithdrawals: pendingWithdrawalsCount || 0,
+        exhaustedSegments: exhaustedSegmentsCount || 0
       }
     };
   } catch (err) {
@@ -522,12 +616,21 @@ export async function getAdminDashboardDataAction() {
       .maybeSingle();
     const autoCompleteAfterHours = Math.max(1, parseInt(acSetting?.setting_value ?? '5', 10) || 5);
 
+    // Antrean exhausted (PR-17) tampil pertama di dashboard admin.
+    const { count: exhaustedSegments } = await adminClient
+      .from('order_segments')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'menunggu_mitra')
+      .is('mitra_id', null)
+      .not('dispatch_exhausted_at', 'is', null);
+
     return {
       success: true,
       data: {
         stats,
         recentOrders: recentRes.data || [],
-        autoCompleteAfterHours
+        autoCompleteAfterHours,
+        exhaustedSegments: exhaustedSegments || 0
       }
     };
   } catch (err) {
@@ -576,3 +679,24 @@ export async function markOrderAsViewedAction(orderId: string) {
   }
 }
 
+
+/** PR-12: admin/owner menandai refund processed dengan bukti transfer. */
+export async function markRefundProcessedAction(orderId: string, proofPath: string) {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: "Not authenticated" };
+    const adminClient = createAdminClient();
+    const { data: adminUser } = await adminClient.from('users').select('role').eq('id', user.id).single();
+    if (adminUser?.role !== 'admin' && adminUser?.role !== 'owner') return { success: false, error: "Unauthorized" };
+    if (!proofPath?.trim()) return { success: false, error: "Bukti transfer refund wajib diisi." };
+    const { data, error } = await adminClient.rpc('process_refund_transaction', {
+      p_order_id: orderId, p_actor_id: user.id, p_proof_path: proofPath.trim(),
+    });
+    if (error) return { success: false, error: error.message };
+    revalidatePath('/admin/pesanan'); revalidatePath('/owner/keuangan');
+    return { success: true, data };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Gagal memproses refund." };
+  }
+}

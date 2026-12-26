@@ -14,11 +14,11 @@ export default async function OwnerAdminsPage() {
   if (!adminsRes.success || !logsRes.success) {
     return (
       <div className="p-8 max-w-5xl mx-auto text-center flex flex-col items-center gap-4 py-20">
-        <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center text-red-500">
+        <div className="w-16 h-16 rounded-full bg-danger flex items-center justify-center text-danger">
           <ShieldCheck size={32} />
         </div>
         <h2 className="text-2xl font-black text-brand-navy">Gagal memuat data administrasi</h2>
-        <p className="text-slate-500 text-sm max-w-md">
+        <p className="text-muted text-sm max-w-md">
           {adminsRes.error || logsRes.error || "Pastikan Anda masuk sebagai Owner dengan kredensial yang valid."}
         </p>
       </div>
@@ -33,7 +33,7 @@ export default async function OwnerAdminsPage() {
       {/* Header */}
       <div>
         <h1 className="text-3xl font-black text-brand-navy tracking-tight">Kelola &amp; Kinerja Staf Admin</h1>
-        <p className="text-slate-500 text-sm mt-1">
+        <p className="text-muted text-sm mt-1">
           Pantau kinerja operasional, verifikasi aktivitas, dan perbarui profil akses Admin 1 dan Admin 2.
         </p>
       </div>

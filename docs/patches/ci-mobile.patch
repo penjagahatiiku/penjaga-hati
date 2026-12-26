@@ -1,0 +1,16 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index cdb49b0..cc25277 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -32,5 +32,11 @@ jobs:
+       - name: Test
+         run: pnpm --filter @penjaga-hati/web test
+ 
++      - name: Typecheck mobile
++        run: pnpm --filter @penjaga-hati/mobile typecheck
++
++      - name: Test mobile
++        run: pnpm --filter @penjaga-hati/mobile test
++
+       - name: Build web
+         run: pnpm --filter @penjaga-hati/web build

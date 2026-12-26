@@ -1,146 +1,157 @@
-import { Camera, Loader2, Save, CheckCircle2 } from "lucide-react";
 import React from "react";
 import Image from "next/image";
+import { Button } from "@/components/ui/Button";
+import { TextAreaField, TextField } from "@/components/ui/Field";
+import { Notice } from "@/components/ui/States";
 
-interface ProfileData {
+export type ProfileData = {
   full_name: string;
   email: string;
   phone: string;
   address: string;
-}
+  emergency_contact: string;
+};
 
-interface ProfileTabProps {
-  profileData: ProfileData;
-  handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
-  handleSaveProfile: () => Promise<void>;
-  isSaving: boolean;
-  saveSuccess: boolean;
-  avatarUrl: string | null;
-  handleAvatarClick: () => void;
-  isUploading: boolean;
-  fileInputRef: React.RefObject<HTMLInputElement | null>;
-  handleAvatarChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
-}
-
+/**
+ * Tab profil (PR-29, Bagian 6.2): nama, email, WhatsApp, alamat,
+ * kontak darurat, tombol simpan nyata, keadaan tersimpan tampil di
+ * halaman.
+ */
 export default function ProfileTab({
   profileData,
   handleChange,
   handleSaveProfile,
   isSaving,
   saveSuccess,
+  saveError,
   avatarUrl,
   handleAvatarClick,
   isUploading,
   fileInputRef,
   handleAvatarChange,
-}: ProfileTabProps) {
+}: {
+  profileData: ProfileData;
+  handleChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
+  handleSaveProfile: () => Promise<void>;
+  isSaving: boolean;
+  saveSuccess: boolean;
+  saveError: string;
+  avatarUrl: string | null;
+  handleAvatarClick: () => void;
+  isUploading: boolean;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
+  handleAvatarChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
+}) {
   return (
-    <div className="flex flex-col rounded-2xl bg-white border border-gray-100 shadow-sm p-6 md:p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="font-bold text-brand-navy text-lg">Informasi Pribadi</h2>
-        {saveSuccess && (
-          <span className="flex items-center gap-1.5 text-brand-evergreen text-sm font-medium animate-in fade-in">
-            <CheckCircle2 size={16} /> Tersimpan
+    <section aria-labelledby="profil-judul" className="rounded-card border border-line bg-surface px-5 py-6 sm:px-8">
+      <h2 id="profil-judul" className="text-lg font-bold text-ink">
+        Profil Saya
+      </h2>
+
+      {saveSuccess ? (
+        <div className="mt-4">
+          <Notice tone="success">Profil tersimpan. Perubahan Anda sudah tercatat.</Notice>
+        </div>
+      ) : null}
+      {saveError ? (
+        <div className="mt-4">
+          <Notice tone="danger">{saveError}</Notice>
+        </div>
+      ) : null}
+
+      <div className="mt-6 flex flex-wrap items-center gap-5">
+        {avatarUrl ? (
+          <Image
+            src={avatarUrl}
+            alt="Foto profil Anda"
+            width={96}
+            height={96}
+            className="h-24 w-24 rounded-full border border-line object-cover"
+          />
+        ) : (
+          <span
+            aria-hidden="true"
+            className="flex h-24 w-24 items-center justify-center rounded-full bg-brand-soft text-3xl font-bold text-brand-strong"
+          >
+            {profileData.full_name ? profileData.full_name.charAt(0).toUpperCase() : "P"}
           </span>
         )}
+        <div>
+          <p className="text-base font-bold text-ink">Foto profil</p>
+          <p className="mt-1 text-sm text-muted">JPG, PNG, atau GIF, maksimum 2 MB.</p>
+          <Button variant="secondary" onClick={handleAvatarClick} disabled={isUploading} className="mt-3">
+            {isUploading ? "Mengunggah foto..." : "Ganti Foto Profil"}
+          </Button>
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleAvatarChange}
+            className="sr-only"
+            accept="image/png,image/jpeg,image/gif"
+            aria-label="Pilih berkas foto profil"
+          />
+        </div>
       </div>
 
-      {/* Photo Profile Section */}
-      <div className="flex items-center gap-6 mb-8">
-        <div className="relative cursor-pointer" onClick={handleAvatarClick}>
-          {avatarUrl ? (
-            <div className="w-24 h-24 rounded-full border-4 border-white shadow-md overflow-hidden relative bg-emerald-50">
-              <Image src={avatarUrl} alt="Foto profil" fill sizes="96px" className="object-cover" />
-            </div>
-          ) : (
-            <div className="w-24 h-24 rounded-full bg-emerald-100 flex items-center justify-center text-brand-evergreen text-3xl font-bold border-4 border-white shadow-md">
-              <span>{profileData.full_name ? profileData.full_name.charAt(0).toUpperCase() : 'U'}</span>
-            </div>
-          )}
-          <button 
-            type="button"
-            onClick={(e) => { e.stopPropagation(); handleAvatarClick(); }}
-            disabled={isUploading}
-            className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-brand-alpine text-white flex items-center justify-center border-2 border-white hover:bg-orange-600 transition-colors shadow-sm disabled:opacity-50"
-          >
-            {isUploading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Camera size={14} />
-            )}
-          </button>
-          <input 
-            type="file" 
-            ref={fileInputRef} 
-            onChange={handleAvatarChange} 
-            className="hidden" 
-            accept="image/png, image/jpeg, image/gif" 
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <span className="font-semibold text-brand-navy text-sm">Foto Profil</span>
-          <span className="text-[#9CA3AF] text-xs">Pilih file JPG, PNG, atau GIF (Maks 2MB)</span>
-        </div>
-      </div>
-      
-      <div className="w-full h-px bg-gray-100 mb-6" />
-      
-      {/* Form Fields */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        <div className="flex flex-col gap-2">
-          <label className="font-medium text-brand-navy text-sm">Nama Lengkap</label>
-          <input 
-            type="text" 
-            name="full_name"
-            value={profileData.full_name}
-            onChange={handleChange}
-            className="w-full rounded-xl py-3 px-4 bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none transition-all text-sm"
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label className="font-medium text-brand-navy text-sm">Email <span className="text-gray-400 text-xs font-normal">(Read Only)</span></label>
-          <input 
-            type="email" 
-            name="email"
-            value={profileData.email}
-            readOnly
-            className="w-full rounded-xl py-3 px-4 bg-gray-100 border border-gray-200 outline-none text-sm text-gray-500 cursor-not-allowed"
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label className="font-medium text-brand-navy text-sm">Nomor Telepon</label>
-          <input 
-            type="tel" 
-            name="phone"
-            value={profileData.phone}
-            onChange={handleChange}
-            className="w-full rounded-xl py-3 px-4 bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none transition-all text-sm"
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label className="font-medium text-brand-navy text-sm">Alamat Lengkap</label>
-          <textarea 
+      <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
+        <TextField
+          id="full_name"
+          name="full_name"
+          label="Nama lengkap"
+          required
+          value={profileData.full_name}
+          onChange={handleChange}
+          autoComplete="name"
+        />
+        <TextField
+          id="email"
+          name="email"
+          label="Email"
+          help="Email akun tidak dapat diubah dari halaman ini. Hubungi admin bila email Anda berubah."
+          type="email"
+          value={profileData.email}
+          readOnly
+          autoComplete="email"
+        />
+        <TextField
+          id="phone"
+          name="phone"
+          label="Nomor WhatsApp"
+          help="Nomor aktif format Indonesia, contoh 081234567890."
+          type="tel"
+          required
+          pattern="[0-9+\-\s]{8,15}"
+          inputMode="tel"
+          value={profileData.phone}
+          onChange={handleChange}
+          autoComplete="tel"
+        />
+        <TextField
+          id="emergency_contact"
+          name="emergency_contact"
+          label="Kontak darurat (opsional)"
+          help="Nama dan nomor keluarga yang dapat dihubungi admin bila Anda tidak terjangkau."
+          value={profileData.emergency_contact}
+          onChange={handleChange}
+          placeholder="Contoh: Ibu Sari, 081234567890"
+        />
+        <div className="md:col-span-2">
+          <TextAreaField
+            id="address"
             name="address"
+            label="Alamat (opsional)"
             value={profileData.address}
             onChange={handleChange}
-            rows={3}
-            className="w-full rounded-xl py-3 px-4 bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none transition-all text-sm resize-none"
+            maxLength={300}
           />
         </div>
       </div>
-      
-      <div className="flex justify-end pt-4 border-t border-gray-100">
-        <button 
-          onClick={handleSaveProfile}
-          disabled={isSaving}
-          className="flex items-center rounded-[10px] py-3 px-6 gap-2 bg-brand-evergreen hover:bg-emerald-700 transition-colors shadow-sm disabled:opacity-50"
-        >
-          {isSaving ? <Loader2 size={16} className="text-white animate-spin" /> : <Save size={16} className="text-white" />}
-          <span className="font-semibold text-white text-sm">Simpan Perubahan</span>
-        </button>
+
+      <div className="mt-8 border-t border-line pt-6">
+        <Button onClick={handleSaveProfile} disabled={isSaving} className="w-full sm:w-auto">
+          {isSaving ? "Menyimpan profil..." : "Simpan Profil"}
+        </Button>
       </div>
-    </div>
+    </section>
   );
 }
-
-

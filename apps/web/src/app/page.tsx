@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import HomeClient from "@/components/home/HomeClient";
+import HomePage from "@/components/home/HomePage";
+import { getHomePackagesAction } from "./home-actions";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-export default function Home() {
-  return <HomeClient />;
+export default async function Home() {
+  const result = await getHomePackagesAction();
+  return <HomePage packages={result.packages ?? []} loadFailed={!result.success} />;
 }

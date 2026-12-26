@@ -1,490 +1,310 @@
 "use client";
 
-import { ArrowLeft, Calendar, Clock, MapPin, MessageCircle, Phone, FileText, User, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+/**
+ * Detail tugas mitra (PR-30, Bagian 6.3). Urutan isi: status segmen,
+ * pasien dan rumah sakit dan ruang, jam segmen, catatan keluarga,
+ * daftar langkah, satu tombol langkah berikutnya. Hak segmen tampil
+ * sejak diterima, tidak ada Rp0 selama tugas.
+ */
+import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { use, useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
-import { useRouter } from "next/navigation";
-import AcceptOrderButton from "@/components/actions/mitra/AcceptOrderButton";
-import RejectOrderButton from "@/components/actions/mitra/RejectOrderButton";
-import StartTransitButton from "@/components/actions/mitra/StartTransitButton";
-import ArriveAtLocationButton from "@/components/actions/mitra/ArriveAtLocationButton";
-import StartServiceButton from "@/components/actions/mitra/StartServiceButton";
-import CompleteServiceButton from "@/components/actions/mitra/CompleteServiceButton";
+import { getMitraOrderDetailAction } from "../actions";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { EmptyState, ErrorState, LoadingState, Notice } from "@/components/ui/States";
+import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
+import { OfferCountdown } from "@/components/mitra/MitraWidgets";
+import MitraNextStepCard from "@/components/actions/mitra/MitraNextStepCard";
+import MitraReviewForm from "@/components/actions/mitra/MitraReviewForm";
+import ReportProblemButton from "@/components/actions/ReportProblemButton";
 import AttendanceCard from "../components/AttendanceCard";
+import HandoverCheckInCard from "../components/HandoverCheckInCard";
 import WorkflowPhotosHistory from "../components/WorkflowPhotosHistory";
 import OrderChatPanel from "../components/OrderChatPanel";
-import ReportProblemButton from "@/components/actions/ReportProblemButton";
-import MitraReviewForm from "@/components/actions/mitra/MitraReviewForm";
-import MitraNextStepCard from "@/components/actions/mitra/MitraNextStepCard";
-import { 
-  getMitraOrderDetailAction, 
- 
-} from "../actions";
+import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
+
+type Segment = {
+  id: string;
+  segment_index: number;
+  status: string;
+  mitra_id: string | null;
+  starts_at: string;
+  ends_at: string;
+  mitra_earning: number | null;
+  offer_expires_at: string | null;
+  handover_check_in_at: string | null;
+};
 
 type DetailOrder = {
-  id: string; order_number: string; status: string; created_at: string;
-  patient_name?: string | null; patient_age?: number | null; patient_condition?: string | null; photo_count?: number | null;
-  hospitals?: { name?: string | null; city?: string | null; address?: string | null; latitude?: number | null; longitude?: number | null } | { name?: string | null; city?: string | null; address?: string | null; latitude?: number | null; longitude?: number | null }[] | null;
-  service_packages?: { name?: string | null; duration_hours?: number | null; base_price?: number | null } | { name?: string | null; duration_hours?: number | null; base_price?: number | null }[] | null;
-  users?: { full_name?: string | null; phone?: string | null } | { full_name?: string | null; phone?: string | null }[] | null;
+  id: string;
+  order_number: string | null;
+  status: string;
+  created_at: string;
+  patient_name: string | null;
+  patient_age: number | null;
+  patient_condition: string | null;
+  photo_count: number | null;
+  order_notes?: string | null;
+  hospitals: { name: string | null; city: string | null; address: string | null; latitude: number | null; longitude: number | null } | { name: string | null; city: string | null; address: string | null; latitude: number | null; longitude: number | null }[] | null;
+  service_packages: { name: string | null; duration_hours: number | null } | { name: string | null; duration_hours: number | null }[] | null;
+  users: { full_name: string | null; phone: string | null } | { full_name: string | null; phone: string | null }[] | null;
+  segments?: Segment[];
 };
-type DetailMitra = { id: string } & Record<string, unknown>;
+
+function first<T>(value: T | T[] | null | undefined): T | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}
+
+const LANGKAH = [
+  { status: "accepted", label: "Mulai Perjalanan" },
+  { status: "in_transit", label: "Saya Tiba di Rumah Sakit, foto wajib" },
+  { status: "arrived", label: "Mulai Pendampingan, foto wajib" },
+  { status: "in_progress", label: "Serah Terima Shift atau Selesaikan Shift, foto dan catatan wajib" },
+] as const;
+
+const URUTAN_STATUS = ["waiting_mitra", "accepted", "in_transit", "arrived", "in_progress", "service_done", "completed"];
 
 export default function MitraOrderDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
   const params = use(paramsPromise);
   const router = useRouter();
-  const supabase = createClient();
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [order, setOrder] = useState<DetailOrder | null>(null);
-  const [mitra, setMitra] = useState<DetailMitra | null>(null);
-  const [processingAction] = useState(false);
+  const [mitra, setMitra] = useState<{ id: string; latitude: number | null; longitude: number | null } | null>(null);
 
-  const fetchOrderDetail = async () => {
+  const fetchDetail = useCallback(async () => {
     setLoading(true);
     try {
-      // 1. Get authenticated user
+      const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        toast.error("Silakan login terlebih dahulu.");
         router.push("/auth/login");
         return;
       }
-
-      // Check role
-      const { data: profile } = await supabase
-        .from('users')
-        .select('role')
-        .eq('id', user.id)
-        .single();
-
-      if (!profile || profile.role !== 'mitra') {
-        toast.error("Akses ditolak. Halaman ini khusus untuk Mitra.");
-        router.push("/auth/login");
-        return;
-      }
-
-      // 2. Get mitra details
       const { data: mitraData } = await supabase
-        .from('mitras')
-        .select('id, latitude, longitude')
-        .eq('user_id', user.id)
-        .single();
-
+        .from("mitras")
+        .select("id, latitude, longitude")
+        .eq("user_id", user.id)
+        .maybeSingle();
       if (!mitraData) {
-        toast.error("Profil mitra tidak ditemukan.");
+        setError("Profil mitra tidak ditemukan. Hubungi admin Penjaga Hati.");
         return;
       }
       setMitra(mitraData);
-
-      // 3. Fetch order detail
       const res = await getMitraOrderDetailAction(params.id, mitraData.id);
       if (res.success && res.data) {
-        setOrder(res.data);
+        setOrder(res.data as DetailOrder);
+        setError(null);
       } else {
-        toast.error(res.error || "Pesanan tidak ditemukan.");
+        setError("Pesanan tidak ditemukan atau bukan tugas Anda.");
       }
-    } catch (err) {
-      toast.error("Gagal mengambil data detail pesanan: " + (err instanceof Error ? err.message : "Terjadi kesalahan."));
+    } catch {
+      setError("Detail tugas gagal dimuat. Coba lagi beberapa saat.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [params.id, router]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
-    fetchOrderDetail();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch sekali saat mount
-  }, [params.id]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- muat data eksternal saat halaman dibuka
+    void fetchDetail();
+  }, [fetchDetail]);
 
-
-
-  const getStatusBadge = (status: string) => {
-    const badges: Record<string, { label: string, cls: string }> = {
-      pending_payment: { label: "Menunggu Pembayaran", cls: "bg-blue-50 text-blue-600 border-blue-100" },
-      waiting_mitra: { label: "Menunggu Mitra", cls: "bg-orange-50 text-orange-600 border-orange-100" },
-      accepted: { label: "Diterima", cls: "bg-indigo-50 text-indigo-600 border-indigo-100" },
-      in_transit: { label: "Dalam Perjalanan", cls: "bg-amber-50 text-amber-600 border-amber-100" },
-      arrived: { label: "Tiba di Lokasi", cls: "bg-sky-50 text-sky-600 border-sky-100" },
-      in_progress: { label: "Sedang Didampingi", cls: "bg-purple-50 text-purple-600 border-purple-100" },
-      service_done: { label: "Menunggu Konfirmasi User", cls: "bg-purple-50 text-purple-600 border-purple-100" },
-      completed: { label: "Selesai", cls: "bg-emerald-50 text-brand-evergreen border-emerald-100" },
-      cancelled: { label: "Dibatalkan", cls: "bg-red-50 text-red-600 border-red-100" }
-    };
-    const badge = badges[status] || { label: status, cls: "bg-gray-50 text-gray-600 border-gray-100" };
+  if (loading) return <LoadingState label="Memuat detail tugas" />;
+  if (error || !order || !mitra) {
     return (
-      <span className={`rounded-md py-1 px-2.5 text-[10px] font-bold uppercase tracking-wider border ${badge.cls}`}>
-        {badge.label}
-      </span>
-    );
-  };
-
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price);
-  };
-
-  if (loading) {
-    return (
-      <div className="flex flex-col flex-1 items-center justify-center p-20 text-brand-evergreen h-full">
-        <Loader2 size={40} className="animate-spin mb-4" />
-        <p className="font-semibold animate-pulse">Memuat detail pesanan...</p>
-      </div>
+      <ErrorState
+        title="Detail tugas tidak tampil"
+        description={error ?? "Pesanan tidak ditemukan atau bukan tugas Anda."}
+        onRetry={() => void fetchDetail()}
+        action={<ButtonLink href="/mitra/pesanan" variant="secondary">Kembali ke Tawaran dan Tugas</ButtonLink>}
+      />
     );
   }
 
-  if (!order) {
-    return (
-      <div className="flex flex-col flex-1 items-center justify-center p-20 text-center">
-        <AlertCircle size={48} className="text-red-500 mb-4" />
-        <h1 className="text-xl font-bold text-brand-navy">Pesanan Tidak Ditemukan</h1>
-        <p className="text-gray-500 mt-2">Pesanan tidak terdaftar atau Anda tidak memiliki akses ke pesanan ini.</p>
-        <Link href="/mitra/dashboard" className="mt-6 text-brand-evergreen font-bold">Kembali ke Dashboard</Link>
-      </div>
-    );
-  }
-
-  const pkg = Array.isArray(order.service_packages) ? order.service_packages[0] : order.service_packages;
-  const hosp = Array.isArray(order.hospitals) ? order.hospitals[0] : order.hospitals;
-  const durationHours = pkg?.duration_hours || 0;
-  const basePrice = pkg?.base_price || 0;
-  const commissionRate = Number((order as { commission_rate?: number | null }).commission_rate ?? 15);
-  const adminCommission = basePrice * (commissionRate / 100);
-  const netEarnings = basePrice - adminCommission;
+  const hospital = first(order.hospitals);
+  const pkg = first(order.service_packages);
+  const client = first(order.users);
+  const segments = order.segments ?? [];
+  const mySegments = segments.filter((seg) => seg.mitra_id === mitra.id);
+  const hakSaya = mySegments.reduce((sum, seg) => sum + Number(seg.mitra_earning ?? 0), 0);
+  const myMaxIndex = mySegments.reduce((max, seg) => Math.max(max, seg.segment_index), 0);
+  const hasNextSegment = segments.some((seg) => seg.segment_index > myMaxIndex && seg.status !== "batal");
+  const offerSegment = mySegments.find((seg) => seg.status === "ditawarkan");
+  const statusIndex = URUTAN_STATUS.indexOf(order.status);
+  const handoverSegment = mySegments.find(
+    (seg) => seg.segment_index > 1 && !seg.handover_check_in_at && ["diterima", "berangkat", "tiba", "berlangsung"].includes(seg.status),
+  );
+  const waHref = client?.phone
+    ? `https://wa.me/${client.phone.replace(/\D/g, "").startsWith("0") ? `62${client.phone.replace(/\D/g, "").slice(1)}` : client.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Halo ${client.full_name ?? ""}, saya mitra pendamping dari Penjaga Hati untuk pesanan ${order.order_number ?? ""}.`)}`
+    : null;
 
   return (
-    <div className="flex flex-col flex-1 gap-6 p-4 md:p-8 max-w-6xl mx-auto w-full">
-        {/* Back Button */}
-        <Link href="/mitra/dashboard" className="flex items-center gap-3 w-fit group">
-          <div className="flex items-center justify-center rounded-xl bg-white border border-gray-200 w-10 h-10 group-hover:bg-gray-50 group-hover:border-gray-300 transition-all shadow-sm">
-            <ArrowLeft size={18} className="text-gray-600 group-hover:text-brand-navy transition-colors" />
-          </div>
-          <span className="font-semibold text-gray-600 group-hover:text-brand-navy text-sm transition-colors">
-            Kembali ke Dashboard
-          </span>
+    <div className="flex flex-col gap-5">
+      <div>
+        <Link href="/mitra/pesanan" className="inline-flex min-h-[44px] items-center text-base font-semibold text-brand-strong underline">
+          Kembali ke Tawaran dan Tugas
         </Link>
-
-        {/* Header Area */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-               <h1 className="font-black text-brand-navy text-2xl tracking-tight">Detail Pesanan #{order.id.slice(0, 8).toUpperCase()}</h1>
-               {getStatusBadge(order.status)}
-            </div>
-            <div className="flex items-center gap-2 text-gray-500 text-sm">
-              <Clock size={14} />
-              <span>Dipesan pada: {new Date(order.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })} WIB</span>
-            </div>
-          </div>
-          
-          {/* Dynamic Action Buttons based on Status */}
-          <div className="flex gap-3 shrink-0">
-            {processingAction ? (
-              <div className="flex items-center gap-2 px-6 py-3 border border-gray-200 rounded-xl bg-gray-50">
-                <Loader2 size={16} className="animate-spin text-brand-evergreen" />
-                <span className="text-sm text-gray-500 font-semibold">Memproses...</span>
-              </div>
-            ) : (
-              <>
-                {order.status === 'waiting_mitra' && (
-                  <>
-                    <RejectOrderButton
-                      orderId={order.id}
-                      mitraId={mitra?.id ?? ""}
-                      onSuccess={async () => {
-                        router.push("/mitra/pesanan");
-                      }}
-                    />
-                    <AcceptOrderButton
-                      orderId={order.id}
-                      mitraId={mitra?.id ?? ""}
-                      onSuccess={fetchOrderDetail}
-                    />
-                  </>
-                )}
-                {order.status === 'accepted' && (
-                  <StartTransitButton
-                    orderId={order.id}
-                    mitraId={mitra?.id ?? ""}
-                    onSuccess={fetchOrderDetail}
-                  />
-                )}
-                {order.status === 'in_transit' && (
-                  <ArriveAtLocationButton
-                    orderId={order.id}
-                    mitraId={mitra?.id ?? ""}
-                    onSuccess={fetchOrderDetail}
-                  />
-                )}
-                {order.status === 'arrived' && (
-                  <StartServiceButton
-                    orderId={order.id}
-                    mitraId={mitra?.id ?? ""}
-                    onSuccess={fetchOrderDetail}
-                  />
-                )}
-                {order.status === 'in_progress' && (
-                  <CompleteServiceButton
-                    orderId={order.id}
-                    mitraId={mitra?.id ?? ""}
-                    onSuccess={fetchOrderDetail}
-                  />
-                )}
-                {order.status === 'service_done' && (
-                  <div className="flex items-center gap-2 text-purple-600 font-bold text-sm py-2 px-4 bg-purple-50 rounded-xl border border-purple-100 shadow-sm">
-                    <CheckCircle2 size={16} />
-                    <span>Menunggu Konfirmasi User</span>
-                  </div>
-                )}
-                {order.status === 'completed' && (
-                  <div className="flex items-center gap-2 text-brand-evergreen font-bold text-sm py-2 px-4 bg-emerald-50 rounded-xl border border-emerald-100 shadow-sm">
-                    <CheckCircle2 size={16} />
-                    <span>Pendampingan Selesai</span>
-                  </div>
-                )}
-                {order.status === 'cancelled' && (
-                  <div className="flex items-center gap-2 text-red-500 font-bold text-sm py-2 px-4 bg-red-50 rounded-xl border border-red-100 shadow-sm">
-                    <AlertCircle size={16} />
-                    <span>Pesanan Dibatalkan</span>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <h1 className="text-[28px] font-bold leading-[1.25] text-ink">Detail Tugas</h1>
+          <OrderStatusBadge status={order.status} />
         </div>
-
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* Left Column (Info Pendampingan & Pasien) */}
-          <div className="lg:col-span-2 flex flex-col gap-6">
-            
-            {/* Langkah Berikutnya — Fase A: satu konteks, ditonjolkan GPS di area RS */}
-            <MitraNextStepCard
-              orderId={order.id}
-              mitraId={mitra?.id ?? ""}
-              status={order.status}
-              mitraPoint={{ latitude: (mitra as { latitude?: number | null } | null)?.latitude, longitude: (mitra as { longitude?: number | null } | null)?.longitude }}
-              hospitalPoint={{ latitude: hosp?.latitude, longitude: hosp?.longitude }}
-              onSuccess={fetchOrderDetail}
-              onRejected={async () => { router.push("/mitra/pesanan"); }}
-            />
-
-            {/* Informasi Pendampingan */}
-            <div className="flex flex-col rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-              <div className="py-5 px-6 border-b border-gray-100 bg-gray-50/50">
-                <h2 className="font-bold text-brand-navy text-lg flex items-center gap-2">
-                   <FileText size={20} className="text-brand-evergreen" />
-                   Informasi Pendampingan
-                </h2>
-              </div>
-              <div className="p-6 flex flex-col gap-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="flex items-start gap-4">
-                    <div className="flex items-center justify-center shrink-0 rounded-xl bg-emerald-50 text-brand-evergreen w-12 h-12 shadow-inner">
-                      <Calendar size={20} />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <span className="font-medium text-gray-500 text-xs uppercase tracking-wider">Tanggal Mulai</span>
-                      <span className="font-bold text-brand-navy text-base">
-                        {new Date(order.created_at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-4">
-                    <div className="flex items-center justify-center shrink-0 rounded-xl bg-orange-50 text-brand-alpine w-12 h-12 shadow-inner">
-                      <Clock size={20} />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <span className="font-medium text-gray-500 text-xs uppercase tracking-wider">Durasi Layanan</span>
-                      <span className="font-bold text-brand-navy text-base">
-                        {pkg?.name} ({durationHours} Jam)
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="w-full h-px bg-gray-100" />
-                
-                <div className="flex items-start gap-4">
-                  <div className="flex items-center justify-center shrink-0 rounded-xl bg-blue-50 text-blue-600 w-12 h-12 shadow-inner">
-                    <MapPin size={20} />
-                  </div>
-                  <div className="flex flex-col gap-1.5 w-full">
-                    <span className="font-medium text-gray-500 text-xs uppercase tracking-wider">Lokasi Rumah Sakit</span>
-                    <span className="font-bold text-brand-navy text-base">{hosp?.name || "Rawat Rumah / Mandiri"}</span>
-                    {hosp?.address && (
-                      <span className="text-gray-600 text-sm bg-gray-50 py-1.5 px-3 rounded-lg border border-gray-200 mt-1 max-w-lg leading-relaxed">
-                        {hosp.address} {hosp.city ? `, ${hosp.city}` : ''}
-                      </span>
-                    )}
-                    {hosp && (
-                      <a
-                        href={hosp.latitude != null && hosp.longitude != null ? `https://www.google.com/maps/dir/?api=1&destination=${hosp.latitude},${hosp.longitude}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([hosp.name, hosp.address, hosp.city].filter(Boolean).join(', '))}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-lg border-2 border-brand-evergreen px-3 py-1.5 text-xs font-bold text-brand-evergreen hover:bg-emerald-50 transition-colors"
-                      >
-                        <MapPin size={14} /> Buka Rute ke RS
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Informasi Pasien */}
-            <div className="flex flex-col rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-              <div className="py-5 px-6 border-b border-gray-100 bg-gray-50/50">
-                <h2 className="font-bold text-brand-navy text-lg flex items-center gap-2">
-                   <User size={20} className="text-brand-alpine" />
-                   Profil Pasien
-                </h2>
-              </div>
-              <div className="p-6 flex flex-col gap-5">
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-6 pb-5 border-b border-gray-100 border-dashed">
-                  <div className="flex flex-col gap-1">
-                    <span className="text-gray-500 text-xs font-medium uppercase">Nama Pasien</span>
-                    <span className="font-bold text-brand-navy text-sm">{order.patient_name}</span>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="text-gray-500 text-xs font-medium uppercase">Usia</span>
-                    <span className="font-bold text-brand-navy text-sm">{order.patient_age} Tahun</span>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <span className="text-gray-500 text-xs font-medium uppercase">Status</span>
-                    <span className="font-bold text-brand-navy text-sm">Aktif</span>
-                  </div>
-                </div>
-                
-                <div className="flex flex-col gap-2">
-                  <span className="text-gray-500 text-xs font-medium uppercase">Kondisi Umum / Catatan Khusus</span>
-                  <div className="rounded-xl p-4 bg-yellow-50/50 border border-yellow-100/50">
-                    <p className="text-brand-navy text-[13.5px] leading-relaxed">
-                      {order.patient_condition || "Tidak ada catatan kondisi khusus yang diberikan."}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Absensi Berkala (hanya saat pendampingan berlangsung) */}
-            {order.status === 'in_progress' && mitra && (
-              <AttendanceCard orderId={order.id} mitraId={mitra?.id ?? ""} />
-            )}
-
-            {/* Foto & Catatan Progres */}
-            {['arrived', 'in_progress', 'service_done', 'completed'].includes(order.status) && (
-              <WorkflowPhotosHistory orderId={order.id} refreshKey={order.photo_count || 0} />
-            )}
-          </div>
-
-          {/* Right Column (Pendapatan & Pemesan) */}
-          <div className="flex flex-col gap-6">
-            
-            {/* Estimasi Pendapatan */}
-            <div className="flex flex-col rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-              <div className="py-4 px-6 border-b border-gray-100 bg-emerald-50/30">
-                <h2 className="font-bold text-brand-navy text-base">Estimasi Pendapatan</h2>
-              </div>
-              <div className="p-6 flex flex-col gap-3">
-                 <div className="flex justify-between items-center">
-                   <span className="text-gray-500 text-sm font-medium">Harga Layanan</span>
-                   <span className="font-bold text-brand-navy text-sm">{formatPrice(basePrice)}</span>
-                 </div>
-                 <div className="flex justify-between items-center text-xs text-gray-400">
-                   <span>Potongan platform ({commissionRate}%)</span>
-                   <span>- {formatPrice(adminCommission)}</span>
-                 </div>
-                 <div className="w-full h-px bg-gray-100 my-1" />
-                 <div className="flex justify-between items-start">
-                    <div className="flex flex-col gap-1">
-                       <span className="font-bold text-brand-navy text-sm">Pendapatan Bersih</span>
-                    </div>
-                    <span className="font-black text-brand-evergreen text-xl tracking-tight">{formatPrice(netEarnings)}</span>
-                 </div>
-              </div>
-            </div>
-
-            {/* Info Pemesan & Kontak */}
-            {(() => {
-              const clientProfile = order.users ? (Array.isArray(order.users) ? order.users[0] : order.users) : null;
-              if (!clientProfile) return null;
-              return (
-                <div className="flex flex-col rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-                  <div className="py-4 px-6 border-b border-gray-100 bg-gray-50/50">
-                    <h2 className="font-bold text-brand-navy text-base">Kontak Pemesan</h2>
-                  </div>
-                  <div className="p-6 flex flex-col gap-6">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-full bg-brand-navy flex items-center justify-center text-white font-bold text-lg shadow-inner">
-                         {clientProfile.full_name ? clientProfile.full_name.substring(0, 2).toUpperCase() : 'U'}
-                      </div>
-                      <div className="flex flex-col gap-0.5">
-                         <span className="font-bold text-brand-navy text-base">{clientProfile.full_name}</span>
-                         <span className="text-gray-500 text-xs font-medium">Klien Penjaga Hati</span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      {clientProfile.phone ? (
-                        <a 
-                          href={`https://wa.me/${clientProfile.phone.replace(/[^0-9]/g, '').startsWith('0') ? '62' + clientProfile.phone.replace(/[^0-9]/g, '').slice(1) : clientProfile.phone.replace(/[^0-9]/g, '')}?text=Halo%20${encodeURIComponent(clientProfile.full_name ?? '')},%20saya%20mitra%20pendamping%20dari%20Penjaga%20Hati%20untuk%20pesanan%20%23${order.order_number}`} 
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-gray-100 text-gray-600 font-bold text-xs hover:bg-gray-50 hover:border-gray-200 transition-all text-center"
-                        >
-                           <MessageCircle size={16} />
-                           Kirim WA
-                        </a>
-                      ) : (
-                        <button 
-                          type="button"
-                          onClick={() => toast.warning("Nomor WhatsApp pemesan tidak tersedia.")}
-                          className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-gray-400 font-bold text-xs cursor-pointer text-center"
-                        >
-                           <MessageCircle size={16} />
-                           Kirim WA (Kosong)
-                        </button>
-                      )}
-
-                      {clientProfile.phone ? (
-                        <a 
-                          href={`tel:${clientProfile.phone}`}
-                          className="flex items-center justify-center gap-2 py-2.5 rounded-xl border-2 border-brand-evergreen text-brand-evergreen font-bold text-xs hover:bg-emerald-50 transition-all text-center"
-                        >
-                           <Phone size={16} />
-                           Telepon
-                        </a>
-                      ) : (
-                        <button 
-                          type="button"
-                          onClick={() => toast.warning("Nomor telepon pemesan tidak tersedia.")}
-                          className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-brand-evergreen/30 text-brand-evergreen/40 font-bold text-xs cursor-pointer text-center"
-                        >
-                           <Phone size={16} />
-                           Telepon (Kosong)
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Chat in-app dengan pemesan */}
-                  <OrderChatPanel orderId={order.id} clientName={clientProfile.full_name ?? ''} />
-
-                  <ReportProblemButton orderId={order.id} />
-
-                  {order.status === "completed" && <MitraReviewForm orderId={order.id} />}
-                </div>
-              );
-            })()}
-
-          </div>
-        </div>
+        <p className="mt-1 text-base text-muted">
+          Nomor pesanan {order.order_number ?? order.id.slice(0, 8).toUpperCase()} · Dipesan {formatTanggalJamWib(order.created_at)}
+        </p>
+        {order.status === "waiting_mitra" ? (
+          <p className="mt-2 text-base"><OfferCountdown expiresAt={offerSegment?.offer_expires_at} /></p>
+        ) : null}
       </div>
+
+      <MitraNextStepCard
+        orderId={order.id}
+        mitraId={mitra.id}
+        status={order.status}
+        mitraPoint={{ latitude: mitra.latitude, longitude: mitra.longitude }}
+        hospitalPoint={{ latitude: hospital?.latitude, longitude: hospital?.longitude }}
+        hasNextSegment={hasNextSegment}
+        onSuccess={fetchDetail}
+        onRejected={async () => router.push("/mitra/pesanan")}
+      />
+
+      {handoverSegment ? (
+        <HandoverCheckInCard orderId={order.id} mitraId={mitra.id} segmentIndex={handoverSegment.segment_index} onSuccess={fetchDetail} />
+      ) : null}
+
+      <section aria-label="Pasien dan rumah sakit" className="rounded-card border border-line bg-surface p-5">
+        <h2 className="text-lg font-bold text-ink">Pasien dan Rumah Sakit</h2>
+        <dl className="mt-3 grid grid-cols-1 gap-3 text-base text-muted sm:grid-cols-2">
+          <div>
+            <dt className="text-sm font-semibold text-ink">Pasien</dt>
+            <dd>{order.patient_name ?? "Nama pasien belum tercatat"}{order.patient_age ? `, ${order.patient_age} tahun` : ""}</dd>
+          </div>
+          <div>
+            <dt className="text-sm font-semibold text-ink">Rumah sakit dan ruang</dt>
+            <dd>
+              {hospital?.name ?? "Rumah sakit belum tercatat"}
+              {", ruang tanyakan ke keluarga atau admin bila belum diberi tahu"}
+              {hospital?.address ? `. ${hospital.address}${hospital.city ? `, ${hospital.city}` : ""}` : ""}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm font-semibold text-ink">Paket</dt>
+            <dd>{pkg?.name ?? "Paket belum tercatat"}{pkg?.duration_hours ? `, ${pkg.duration_hours} jam` : ""}</dd>
+          </div>
+          <div>
+            <dt className="text-sm font-semibold text-ink">Hak Anda, segmen Anda</dt>
+            <dd className="font-bold text-brand-strong">
+              {mySegments.length ? formatRupiah(hakSaya) : "Hak segmen belum tercatat untuk tugas ini"}
+            </dd>
+          </div>
+        </dl>
+        <div className="mt-4">
+          <h3 className="text-sm font-semibold text-ink">Catatan keluarga dan kondisi pasien</h3>
+          <p className="mt-1 text-base leading-relaxed text-muted">
+            {order.patient_condition || order.order_notes || "Tidak ada catatan khusus dari keluarga."}
+          </p>
+        </div>
+        {hospital ? (
+          <div className="mt-4">
+            <ButtonLink
+              href={hospital.latitude != null && hospital.longitude != null
+                ? `https://www.google.com/maps/dir/?api=1&destination=${hospital.latitude},${hospital.longitude}`
+                : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([hospital.name, hospital.address, hospital.city].filter(Boolean).join(", "))}`}
+              variant="secondary"
+              external
+            >
+              Buka Rute ke Rumah Sakit
+            </ButtonLink>
+          </div>
+        ) : null}
+      </section>
+
+      <section aria-label="Shift Anda" className="rounded-card border border-line bg-surface p-5">
+        <h2 className="text-lg font-bold text-ink">Shift Anda</h2>
+        {mySegments.length === 0 ? (
+          <p className="mt-2 text-base text-muted">Belum ada segmen atas nama Anda pada pesanan ini.</p>
+        ) : (
+          <ul className="mt-3 flex flex-col gap-3">
+            {mySegments.map((seg) => (
+              <li key={seg.id} className="flex flex-wrap items-center gap-2 text-base text-muted">
+                <span className="font-semibold text-ink">Shift {seg.segment_index}</span>
+                <SegmentStatusBadge status={seg.status} />
+                <span>{formatTanggalJamWib(seg.starts_at)} sampai {formatTanggalJamWib(seg.ends_at)}</span>
+                <span>Hak {formatRupiah(seg.mitra_earning)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {segments.length > mySegments.length ? (
+          <p className="mt-3 text-base text-muted">
+            Pesanan ini punya {segments.length} shift. Shift lain dipegang mitra berikutnya atau masih dicarikan mitra.
+          </p>
+        ) : null}
+      </section>
+
+      <section aria-label="Daftar langkah tugas" className="rounded-card border border-line bg-surface p-5">
+        <h2 className="text-lg font-bold text-ink">Daftar Langkah Tugas</h2>
+        <ol className="mt-3 flex flex-col gap-2">
+          {LANGKAH.map((langkah, index) => {
+            const langkahIndex = URUTAN_STATUS.indexOf(langkah.status);
+            const state = statusIndex > langkahIndex || order.status === "completed"
+              ? "Selesai"
+              : statusIndex === langkahIndex
+                ? "Langkah berikutnya"
+                : "Belum";
+            return (
+              <li key={langkah.status} className="flex min-h-[44px] flex-wrap items-center gap-2 text-base">
+                <span aria-hidden="true" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${state === "Selesai" ? "bg-success-soft text-success" : state === "Langkah berikutnya" ? "bg-brand text-white" : "bg-page text-muted"}`}>
+                  {index + 1}
+                </span>
+                <span className={state === "Belum" ? "text-muted" : "font-semibold text-ink"}>{langkah.label}</span>
+                <span className="text-sm text-muted">({state})</span>
+              </li>
+            );
+          })}
+        </ol>
+        {hasNextSegment && order.status === "in_progress" ? (
+          <div className="mt-3">
+            <Notice>
+              Ada mitra shift berikutnya. Shift Anda belum tertutup sebelum mitra berikutnya konfirmasi serah terima atau admin mengambil alih.
+            </Notice>
+          </div>
+        ) : null}
+      </section>
+
+      {order.status === "in_progress" ? <AttendanceCard orderId={order.id} mitraId={mitra.id} /> : null}
+      {["arrived", "in_progress", "service_done", "completed"].includes(order.status) ? (
+        <WorkflowPhotosHistory orderId={order.id} refreshKey={order.photo_count ?? 0} />
+      ) : null}
+
+      <section aria-label="Kontak pemesan" className="rounded-card border border-line bg-surface p-5">
+        <h2 className="text-lg font-bold text-ink">Kontak Pemesan</h2>
+        {client ? (
+          <>
+            <p className="mt-2 text-base text-muted">{client.full_name ?? "Pemesan"}{client.phone ? ` · ${client.phone}` : " · Nomor telepon belum tercatat"}</p>
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+              {waHref ? (
+                <ButtonLink href={waHref} variant="secondary" external>Kirim WhatsApp</ButtonLink>
+              ) : (
+                <Button variant="secondary" onClick={() => toast.warning("Nomor WhatsApp pemesan tidak tersedia.")}>Kirim WhatsApp</Button>
+              )}
+              {client.phone ? (
+                <ButtonLink href={`tel:${client.phone}`} variant="secondary" external>Telepon Pemesan</ButtonLink>
+              ) : null}
+            </div>
+            <div className="mt-4 flex flex-col gap-4">
+              <OrderChatPanel orderId={order.id} clientName={client.full_name ?? "Pemesan"} />
+              <ReportProblemButton orderId={order.id} />
+              {order.status === "completed" ? <MitraReviewForm orderId={order.id} /> : null}
+            </div>
+          </>
+        ) : (
+          <EmptyState title="Kontak pemesan belum tercatat" description="Hubungi admin bila Anda perlu menghubungi keluarga untuk tugas ini." />
+        )}
+      </section>
+    </div>
   );
 }
-
-
-
-

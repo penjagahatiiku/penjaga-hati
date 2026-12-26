@@ -1,338 +1,148 @@
 @import "tailwindcss";
 
+/*
+ * Sistem desain Arah A Klinik Tenang (PR-27, Rencana Finishing Bagian 5
+ * dan REFERENSI-DESAIN-REDESIGN Bagian 2). Satu aksen brand dipakai
+ * hemat, warna status selalu berpasangan label teks, tanpa gradasi
+ * dekoratif. Kontras terhitung rumus WCAG terhadap pasangan pakainya:
+ * putih di brand 6,41:1, brand-strong di putih 8,12:1, brand di
+ * brand-soft 5,59:1, ink di putih 16,66:1, muted di putih 7,26:1 dan
+ * di page 6,87:1, warning 4,98:1, danger 5,75:1, success 5,70:1,
+ * focus di putih 3,64:1 (cincin 3px dengan offset, jadi cincin duduk
+ * di latar halaman, bukan di atas tombol brand).
+ */
 @theme {
-  --color-brand-navy: #1E3A5F;
-  --color-brand-evergreen: #16A34A;
-  --color-brand-alpine: #CA8A04;
-  --color-brand-light: #F8FAFC;
-  --color-brand-dark: #1E3A5F;
+  --color-brand: #0e6b5c;
+  --color-brand-strong: #0b5a4e;
+  --color-brand-soft: #e6f2ef;
+  --color-ink: #17201d;
+  --color-muted: #4b5a55;
+  --color-line: #d8e0dc;
+  --color-surface: #ffffff;
+  --color-page: #f7f9f8;
+  --color-warning: #9a5b00;
+  --color-warning-soft: #fff4e0;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-success: #146c43;
+  --color-success-soft: #e7f4ec;
+  --color-focus: #b7791f;
 
-  --color-background: #F8FAFC;
-  --color-foreground: #1E3A5F;
-  
-  --font-sans: var(--font-inter);
-  --font-serif: Georgia, 'Times New Roman', serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Nama lama dipetakan ke token baru agar layar peran lain yang belum
+     didesain ulang (mitra, admin, owner) ikut palet yang sama dan
+     tidak ada dua hijau berjalan bersamaan. */
+  --color-brand-navy: #17201d;
+  --color-brand-evergreen: #0e6b5c;
+  --color-brand-alpine: #9a5b00;
+  --color-brand-light: #f7f9f8;
+  --color-brand-dark: #17201d;
+  --color-background: #f7f9f8;
+  --color-foreground: #17201d;
+
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Radius konsisten: input dan tombol 8, kartu 12, modal 16.
+     Badge status satu-satunya bentuk pil. */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-modal: 16px;
+
+  /* Jarak kelipatan 4px mengikuti skala bawaan Tailwind.
+     Lebar isi: publik 1120px, dashboard 1280px, form 640px. */
+  --container-public: 1120px;
+  --container-dashboard: 1280px;
+  --container-form: 640px;
 }
 
-body {
-  background-color: #f4fbf8;
-  background-image: url('/dashboard.webp');
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
-  color: var(--color-foreground);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
-}
-
-/* Define keyframes outside of theme */
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-
-@keyframes bounce {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-12px);
-  }
-}
-
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes slideInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes rotateIn {
-  from {
-    opacity: 0;
-    transform: rotate(-5deg);
-  }
-  to {
-    opacity: 1;
-    transform: rotate(0deg);
-  }
-}
-
-/* Floating Leaves Animation */
-@keyframes floatLeaf {
-  0% {
-    opacity: 0;
-    transform: translateY(-10px) translateX(0px) rotate(0deg);
-  }
-  10% {
-    opacity: 1;
-  }
-  90% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(100vh) translateX(100px) rotate(360deg);
-  }
-}
-
-/* Particle Rise Animation */
-@keyframes particleRise {
-  0% {
-    opacity: 0;
-    transform: translateY(0px) scale(1);
-  }
-  10% {
-    opacity: 1;
-  }
-  90% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-150px) scale(0);
-  }
-}
-
-/* Heartbeat Animation */
-@keyframes heartbeat {
-  0%, 100% {
-    transform: scale(1);
-  }
-  10%, 30% {
-    transform: scale(0.9);
-  }
-  20%, 40%, 60%, 80% {
-    transform: scale(1);
-  }
-  50%, 70% {
-    transform: scale(1.1);
-  }
-}
-
-/* Pulsing Rings Animation */
-@keyframes pulseRing {
-  0% {
-    box-shadow: 0 0 0 0 rgba(26, 158, 114, 0.7);
-  }
-  50% {
-    box-shadow: 0 0 0 15px rgba(26, 158, 114, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(26, 158, 114, 0);
-  }
-}
-
-/* Progress Bar Fill */
-@keyframes progressFill {
-  0% {
-    transform: scaleX(0);
-  }
-  100% {
-    transform: scaleX(1);
-  }
-}
-
-/* Timeline Shift Right */
-@keyframes shiftRight {
-  0%, 100% {
-    transform: translateX(0px);
-  }
-  50% {
-    transform: translateX(8px);
-  }
-}
-
-/* Shine/Glow Effect */
-@keyframes shine {
-  0% {
-    text-shadow: 0 0 5px rgba(26, 158, 114, 0);
-  }
-  50% {
-    text-shadow: 0 0 20px rgba(26, 158, 114, 1), 0 0 30px rgba(43, 181, 160, 0.7);
-  }
-  100% {
-    text-shadow: 0 0 5px rgba(26, 158, 114, 0);
-  }
-}
-
-/* Underline Grow Animation */
-@keyframes underlineGrow {
-  from {
-    transform: scaleX(0);
-    transform-origin: left;
-  }
-  to {
-    transform: scaleX(1);
-    transform-origin: left;
-  }
-}
-
-/* Fade In Up Animation */
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Smooth scroll behavior */
 html {
   scroll-behavior: smooth;
 }
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
+body {
+  background-color: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  /* Angka uang dan jam sejajar kolom di mana pun tampil. */
+  font-variant-numeric: tabular-nums;
+  overflow-x: clip;
 }
 
-::-webkit-scrollbar-track {
-  background: #f1f1f1;
+/* Fokus keyboard selalu terlihat dan tidak pernah dihilangkan.
+   Offset membuat cincin duduk di latar halaman sehingga kontrasnya
+   terhitung terhadap page dan surface, bukan terhadap tombol. */
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
-::-webkit-scrollbar-thumb {
-  background: #1a9e72;
-  border-radius: 4px;
+/* Target sentuh minimum 44px untuk semua kontrol. Tombol utama
+   memakai 48px lewat komponen Button. */
+button,
+a[href],
+input,
+select,
+textarea,
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) {
+  touch-action: manipulation;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #0d6b4e;
+input,
+select,
+textarea {
+  font-size: 16px; /* cegah zoom otomatis iOS saat fokus */
 }
 
-/* Animation utilities */
-@layer utilities {
-  .animate-pulse {
-    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
-  }
+/* Tabel tidak meluber di HP: pembungkus .table-scroll menggulir di
+   dalam kartunya sendiri, halaman tidak pernah gulir horizontal.
+   Tabel data admin berubah jadi daftar kartu di bawah 768px lewat
+   komponennya masing-masing. */
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.table-scroll table {
+  min-width: 560px;
+}
 
-  .animate-bounce {
-    animation: bounce 2s infinite !important;
-  }
+img,
+video,
+svg {
+  max-width: 100%;
+}
 
-  .animate-float {
-    animation: float 3s ease-in-out infinite !important;
+/* Gerak minim: hanya perubahan keadaan 150-200ms. Hormati
+   prefers-reduced-motion di seluruh aplikasi. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
-
-  .animate-reveal {
-    animation: reveal 0.6s ease-out forwards !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
+}
 
-  .animate-slideInUp {
-    animation: slideInUp 0.6s ease-out forwards !important;
-  }
-
-  .animate-fadeIn {
-    animation: fadeIn 0.6s ease-out forwards !important;
-  }
-
-  .animate-scaleIn {
-    animation: scaleIn 0.5s ease-out forwards !important;
-  }
-
-  .animate-rotateIn {
-    animation: rotateIn 0.6s ease-out forwards !important;
-  }
-
-  .animate-floatLeaf {
-    animation: floatLeaf 8s linear forwards !important;
-  }
-
-  .animate-particleRise {
-    animation: particleRise 3s ease-out forwards !important;
-  }
-
-  .animate-heartbeat {
-    animation: heartbeat 1.3s ease-in-out infinite !important;
-  }
-
-  .animate-pulseRing {
-    animation: pulseRing 2s infinite !important;
-  }
-
-  .animate-progressFill {
-    animation: progressFill 0.3s ease-out forwards !important;
-  }
-
-  .animate-shiftRight {
-    animation: shiftRight 0.4s ease-in-out !important;
-  }
-
-  .animate-shine {
-    animation: shine 2s ease-in-out infinite !important;
-  }
-
-  .animate-underlineGrow {
-    animation: underlineGrow 0.3s ease-out forwards !important;
-  }
-
-  /* Fade In Animation for Cards */
-  .animate-fade-in {
-    animation: fadeInUp 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+/* Utilitas animasi lama yang masih dipakai layar peran lain.
+   Halaman publik dan customer tidak lagi memakainya (PR-28, PR-29). */
+@keyframes fadeInUp {
+  from {
     opacity: 0;
+    transform: translateY(12px);
   }
-
-  /* Staggered animations */
-  .animate-stagger-1 {
-    animation-delay: 0.1s !important;
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
+}
 
-  .animate-stagger-2 {
-    animation-delay: 0.2s !important;
-  }
-
-  .animate-stagger-3 {
-    animation-delay: 0.3s !important;
+@layer utilities {
+  .animate-fade-in {
+    animation: fadeInUp 200ms ease-out forwards;
   }
 }

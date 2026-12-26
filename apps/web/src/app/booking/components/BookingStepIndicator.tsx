@@ -1,43 +1,44 @@
-import { CheckCircle2 } from "lucide-react";
+/**
+ * Penanda langkah booking berlabel teks (PR-29): langkah selesai,
+ * berjalan, dan berikutnya dibedakan teks dan bentuk.
+ */
+const STEPS = ["Pasien dan Rumah Sakit", "Jadwal dan Paket", "Ringkasan dan Pembayaran"];
 
-interface BookingStepIndicatorProps {
-  step: number;
-}
-
-export default function BookingStepIndicator({ step }: BookingStepIndicatorProps) {
+export default function BookingStepIndicator({ step }: { step: number }) {
   return (
-    <div className="flex items-center w-full max-w-4xl overflow-x-auto pb-4 md:pb-0">
-      {/* Step 1 */}
-      <div className="flex items-center gap-2.5 shrink-0">
-        <div className={`flex items-center justify-center rounded-full shrink-0 w-9 h-9 ${
-          step >= 1 ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-200 text-slate-500'
-        }`}>
-          {step > 1 ? <CheckCircle2 className="w-5 h-5" /> : <span className="text-sm">1</span>}
-        </div>
-        <span className={`font-bold text-sm ${step >= 1 ? 'text-indigo-950' : 'text-slate-400'}`}>Detail Pasien</span>
-      </div>
-      <div className={`grow h-0.5 mx-4 min-w-[20px] ${step >= 2 ? 'bg-indigo-600' : 'bg-slate-200'}`} />
-
-      {/* Step 2 */}
-      <div className="flex items-center gap-2.5 shrink-0">
-        <div className={`flex items-center justify-center rounded-full shrink-0 w-9 h-9 ${
-          step >= 2 ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-200 text-slate-500'
-        }`}>
-          {step > 2 ? <CheckCircle2 className="w-5 h-5" /> : <span className="text-sm">2</span>}
-        </div>
-        <span className={`font-bold text-sm ${step >= 2 ? 'text-indigo-950' : 'text-slate-400'}`}>Jadwal & Paket</span>
-      </div>
-      <div className={`grow h-0.5 mx-4 min-w-[20px] ${step >= 3 ? 'bg-indigo-600' : 'bg-slate-200'}`} />
-
-      {/* Step 3 */}
-      <div className="flex items-center gap-2.5 shrink-0">
-        <div className={`flex items-center justify-center rounded-full shrink-0 w-9 h-9 ${
-          step >= 3 ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-200 text-slate-500'
-        }`}>
-          <span className="text-sm">3</span>
-        </div>
-        <span className={`font-bold text-sm ${step >= 3 ? 'text-indigo-950' : 'text-slate-400'}`}>Konfirmasi & Bayar</span>
-      </div>
-    </div>
+    <ol aria-label="Langkah pemesanan" className="flex w-full flex-col gap-2 sm:flex-row sm:gap-3">
+      {STEPS.map((label, index) => {
+        const number = index + 1;
+        const state = number < step ? "Selesai" : number === step ? "Sedang diisi" : "Berikutnya";
+        return (
+          <li
+            key={label}
+            aria-current={number === step ? "step" : undefined}
+            className={`flex flex-1 items-center gap-3 rounded-card border px-4 py-3 ${
+              number === step ? "border-brand bg-brand-soft" : "border-line bg-surface"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base font-bold ${
+                number < step
+                  ? "bg-brand text-white"
+                  : number === step
+                    ? "border-2 border-brand bg-surface text-brand-strong"
+                    : "border-2 border-line bg-surface text-muted"
+              }`}
+            >
+              {number < step ? "✓" : number}
+            </span>
+            <span>
+              <span className="block text-base font-bold text-ink">{label}</span>
+              <span className="block text-sm text-muted">
+                Langkah {number} dari 3, {state}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

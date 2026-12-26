@@ -18,61 +18,40 @@ interface Setting {
 const SETTINGS_CONFIG: Setting[] = [
   {
     key: 'commission_percentage',
-    label: 'Persentase Komisi',
+    label: 'Komisi Penjaga Hati',
     type: 'number',
     unit: '%',
     min: 0,
     max: 100,
-    help: 'Komisi yang diambil Penjaga Hati dari setiap order'
-  },
-  {
-    key: 'min_order_amount',
-    label: 'Jumlah Pesanan Minimum',
-    type: 'number',
-    unit: 'IDR',
-    help: 'Jumlah minimum untuk membuat pesanan baru'
-  },
-  {
-    key: 'max_order_amount',
-    label: 'Jumlah Pesanan Maksimum',
-    type: 'number',
-    unit: 'IDR',
-    help: 'Jumlah maksimum untuk membuat pesanan dalam satu kali'
+    help: 'Bagian Penjaga Hati dari harga customer. Mengubah ini mengubah hak mitra pada pesanan berikutnya, bukan pesanan berjalan.'
   },
   {
     key: 'min_withdrawal_amount',
-    label: 'Jumlah Penarikan Minimum',
+    label: 'Minimum Penarikan Saldo Mitra',
     type: 'number',
-    unit: 'IDR',
-    help: 'Jumlah minimum untuk mitra melakukan penarikan dana'
+    unit: 'rupiah',
+    help: 'Saldo mitra di bawah jumlah ini belum dapat diajukan penarikan. Nilai rencana Rp100.000.'
   },
   {
     key: 'max_withdrawal_amount',
-    label: 'Jumlah Penarikan Maksimum',
+    label: 'Maksimum Penarikan per Pengajuan',
     type: 'number',
-    unit: 'IDR',
-    help: 'Jumlah maksimum per permintaan penarikan'
+    unit: 'rupiah',
+    help: 'Batas satu pengajuan penarikan saldo mitra.'
   },
   {
     key: 'order_acceptance_timeout_minutes',
-    label: 'Waktu Penerimaan Pesanan',
+    label: 'Batas Waktu Mitra Menerima Tawaran',
     type: 'number',
     unit: 'menit',
-    help: 'Waktu yang diberikan mitra untuk menerima atau menolak pesanan'
-  },
-  {
-    key: 'mitra_active_orders_limit',
-    label: 'Batas Pesanan Aktif per Mitra',
-    type: 'number',
-    unit: 'pesanan',
-    help: 'Jumlah maksimum pesanan yang dapat ditangani mitra secara bersamaan'
+    help: 'Sesudah batas ini tawaran kedaluwarsa dan pencarian mitra berlanjut.'
   },
   {
     key: 'cancellation_refund_percentage',
-    label: 'Persentase Refund Pembatalan',
+    label: 'Refund Pembatalan',
     type: 'number',
     unit: '%',
-    help: 'Persentase pengembalian dana jika user membatalkan sebelum mitra menerima'
+    help: 'Bagian pembayaran terverifikasi yang kembali ke customer bila membatalkan sebelum mitra menerima.'
   }
 ]
 
@@ -90,7 +69,7 @@ export default function SettingsForm() {
       if (result.success) {
         setSettings(result.data)
       } else {
-        toast.error(`Gagal memuat pengaturan sistem: ${result.error || 'Kesalahan database'}`)
+        toast.error(`Gagal memuat pengaturan: ${result.error || 'Kesalahan database'}`)
       }
       setLoading(false)
     }
@@ -136,30 +115,30 @@ export default function SettingsForm() {
 
   if (loading) {
     return (
-      <div className="bg-white rounded border border-slate-200 p-8 text-center shadow-sm">
-        <Loader2 className="animate-spin mx-auto mb-3 text-brand-navy" size={32} />
-        <p className="text-gray-500 text-sm">Memuat pengaturan sistem...</p>
+      <div className="bg-white rounded border border-line p-8 text-center ">
+        <Loader2 className="animate-spin mx-auto mb-3 text-ink" size={32} />
+        <p className="text-muted text-sm">Memuat pengaturan sistem...</p>
       </div>
     )
   }
 
   return (
-    <div className="bg-white rounded border border-slate-200 shadow-sm p-8">
-      <h2 className="font-serif font-bold text-2xl mb-6 text-brand-navy border-b border-slate-100 pb-4">Pengaturan Sistem</h2>
+    <div className="bg-white rounded border border-line  p-8">
+      <h2 className="font-bold text-2xl mb-6 text-ink border-b border-line pb-4">Pengaturan</h2>
 
       <div className="space-y-6 max-w-2xl">
         {SETTINGS_CONFIG.map(config => (
           <div
             key={config.key}
-            className={`pb-6 border-b border-slate-100 last:border-b-0 ${
-              edited.has(config.key) ? 'bg-blue-50/50 p-4 rounded -mx-4 px-4 border border-blue-100' : ''
+            className={`pb-6 border-b border-line last:border-b-0 ${
+              edited.has(config.key) ? 'bg-brand-soft/50 p-4 rounded -mx-4 px-4 border border-line' : ''
             }`}
           >
             <div className="flex items-center justify-between mb-2">
-              <label className="block text-sm font-semibold text-brand-navy tracking-wide">
+              <label className="block text-sm font-semibold text-ink tracking-wide">
                 {config.label}
                 {edited.has(config.key) && (
-                  <span className="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-sm ml-2 font-medium">
+                  <span className="text-[13px] bg-line text-brand-strong px-2 py-0.5 rounded-sm ml-2 font-medium">
                     Diubah
                   </span>
                 )}
@@ -173,29 +152,29 @@ export default function SettingsForm() {
                 onChange={(e) => handleChange(config.key, e.target.value)}
                 min={config.min}
                 max={config.max}
-                className="flex-1 px-3 py-2 border border-slate-300 rounded text-sm focus:outline-none focus:border-brand-navy focus:ring-1 focus:ring-brand-navy disabled:bg-slate-50 transition-all"
+                className="flex-1 px-3 py-2 border border-line rounded text-sm focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink disabled:bg-page transition-all"
                 disabled={saving}
               />
               {config.unit && (
-                <span className="text-gray-500 text-sm font-medium whitespace-nowrap">
+                <span className="text-muted text-sm font-medium whitespace-nowrap">
                   {config.unit}
                 </span>
               )}
             </div>
 
             {config.help && (
-              <p className="text-[13px] text-gray-500 mt-1.5">{config.help}</p>
+              <p className="text-[13px] text-muted mt-1.5">{config.help}</p>
             )}
           </div>
         ))}
       </div>
 
       {/* Save Button */}
-      <div className="mt-8 pt-6 border-t border-slate-100 flex gap-3">
+      <div className="mt-8 pt-6 border-t border-line flex gap-3">
         <button
           onClick={handleSaveAll}
           disabled={saving || edited.size === 0}
-          className="flex items-center gap-2 px-6 py-2 bg-brand-navy text-white rounded font-medium text-sm hover:bg-blue-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm cursor-pointer"
+          className="flex items-center gap-2 px-6 py-2 bg-ink text-white rounded font-medium text-sm hover:bg-blue-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed  cursor-pointer"
         >
           {saving ? (
             <>
@@ -225,7 +204,7 @@ export default function SettingsForm() {
               fetchSettings()
             }}
             disabled={saving}
-            className="px-6 py-2 bg-white text-brand-navy border border-slate-300 rounded font-medium text-sm hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer"
+            className="px-6 py-2 bg-white text-ink border border-line rounded font-medium text-sm hover:bg-page transition-colors disabled:opacity-50 cursor-pointer"
           >
             Batal
           </button>
@@ -233,9 +212,9 @@ export default function SettingsForm() {
       </div>
 
       {/* Info Box */}
-      <div className="mt-8 p-4 bg-blue-50 border border-blue-100 rounded">
+      <div className="mt-8 p-4 bg-brand-soft border border-line rounded">
         <p className="text-sm text-blue-900">
-          <strong>💡 Catatan:</strong> Semua perubahan pengaturan akan tercatat dalam audit trail dan dapat dipulihkan jika diperlukan.
+          <strong>Catatan:</strong> Semua perubahan pengaturan tercatat di log aktivitas dan dapat dipulihkan jika diperlukan.
         </p>
       </div>
     </div>

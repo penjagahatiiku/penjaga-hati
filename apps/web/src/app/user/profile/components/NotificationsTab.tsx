@@ -1,56 +1,94 @@
-interface NotificationsTabProps {
-  preferences: {
-    notifications_email: boolean;
-    notifications_whatsapp: boolean;
-  };
-  handleTogglePreference: (key: "notifications_email" | "notifications_whatsapp") => Promise<void>;
-}
+import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/States";
 
+export type NotificationPreferences = {
+  notifications_email: boolean;
+  notifications_whatsapp: boolean;
+};
+
+/**
+ * Tab notifikasi (PR-29, Bagian 6.2): pilihan diubah lalu tombol
+ * "Simpan Pengaturan" yang benar-benar menyimpan ke server,
+ * keadaan tersimpan tampil di halaman.
+ */
 export default function NotificationsTab({
   preferences,
-  handleTogglePreference,
-}: NotificationsTabProps) {
+  onChangePreference,
+  onSave,
+  isSaving,
+  saveSuccess,
+  saveError,
+}: {
+  preferences: NotificationPreferences;
+  onChangePreference: (key: keyof NotificationPreferences, value: boolean) => void;
+  onSave: () => Promise<void>;
+  isSaving: boolean;
+  saveSuccess: boolean;
+  saveError: string;
+}) {
+  const options: { key: keyof NotificationPreferences; label: string; description: string }[] = [
+    {
+      key: "notifications_email",
+      label: "Notifikasi email",
+      description: "Pembaruan status pesanan dikirim ke email akun Anda.",
+    },
+    {
+      key: "notifications_whatsapp",
+      label: "Notifikasi WhatsApp",
+      description: "Pembaruan pesanan dikirim ke nomor WhatsApp profil Anda.",
+    },
+  ];
+
   return (
-    <div className="flex flex-col rounded-2xl bg-white border border-gray-100 shadow-sm p-6 md:p-8">
-      <h2 className="font-bold text-brand-navy text-lg mb-6">Preferensi Notifikasi</h2>
-      
-      <div className="flex flex-col gap-6">
-        {/* Email Notifications */}
-        <div className="flex items-center justify-between py-2">
-          <div className="flex flex-col gap-1">
-            <span className="font-semibold text-brand-navy text-sm">Notifikasi Email</span>
-            <span className="text-[#6B7B8D] text-[13px]">Terima pembaruan status pesanan via email</span>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input 
-              type="checkbox" 
-              className="sr-only peer" 
-              checked={preferences.notifications_email}
-              onChange={() => handleTogglePreference("notifications_email")}
-            />
-            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-evergreen"></div>
-          </label>
+    <section aria-labelledby="notifikasi-judul" className="rounded-card border border-line bg-surface px-5 py-6 sm:px-8">
+      <h2 id="notifikasi-judul" className="text-lg font-bold text-ink">
+        Notifikasi
+      </h2>
+      <p className="mt-2 text-base leading-relaxed text-muted">
+        Pilih saluran pembaruan pesanan, lalu simpan pengaturan.
+      </p>
+
+      {saveSuccess ? (
+        <div className="mt-4">
+          <Notice tone="success">Pengaturan notifikasi tersimpan.</Notice>
         </div>
-        
-        <div className="w-full h-px bg-gray-100" />
-        
-        {/* WhatsApp Notifications */}
-        <div className="flex items-center justify-between py-2">
-          <div className="flex flex-col gap-1">
-            <span className="font-semibold text-brand-navy text-sm">Notifikasi WhatsApp</span>
-            <span className="text-[#6B7B8D] text-[13px]">Terima pesan langsung dari mitra via WhatsApp</span>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input 
-              type="checkbox" 
-              className="sr-only peer" 
-              checked={preferences.notifications_whatsapp}
-              onChange={() => handleTogglePreference("notifications_whatsapp")}
-            />
-            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-evergreen"></div>
-          </label>
+      ) : null}
+      {saveError ? (
+        <div className="mt-4">
+          <Notice tone="danger">{saveError}</Notice>
         </div>
+      ) : null}
+
+      <div className="mt-6 flex flex-col gap-4">
+        {options.map((option) => (
+          <label
+            key={option.key}
+            className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-card border border-line bg-page px-4 py-4"
+          >
+            <input
+              type="checkbox"
+              checked={preferences[option.key]}
+              onChange={(event) => onChangePreference(option.key, event.target.checked)}
+              className="mt-1 h-6 w-6 shrink-0 accent-[#0e6b5c]"
+            />
+            <span>
+              <span className="block text-base font-bold text-ink">{option.label}</span>
+              <span className="mt-1 block text-base leading-relaxed text-muted">
+                {option.description}
+              </span>
+              <span className="mt-1 block text-sm font-semibold text-brand-strong">
+                {preferences[option.key] ? "Aktif" : "Tidak aktif"}
+              </span>
+            </span>
+          </label>
+        ))}
       </div>
-    </div>
+
+      <div className="mt-8 border-t border-line pt-6">
+        <Button onClick={onSave} disabled={isSaving} className="w-full sm:w-auto">
+          {isSaving ? "Menyimpan pengaturan..." : "Simpan Pengaturan"}
+        </Button>
+      </div>
+    </section>
   );
 }

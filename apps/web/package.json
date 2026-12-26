@@ -14,6 +14,7 @@
     "gen:types": "npx supabase gen types typescript --project-id ycywlgkzxbfplnceqqxr > src/types/database.types.ts"
   },
   "dependencies": {
+    "@penjaga-hati/utils": "workspace:*",
     "@sentry/nextjs": "^11.28.0",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.105.4",

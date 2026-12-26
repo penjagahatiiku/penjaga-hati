@@ -106,6 +106,30 @@ export async function updateSession(request: NextRequest) {
       return redirectWithLogout('/auth/login', 'Akun Anda dinonaktifkan. Hubungi admin.')
     }
 
+    // Gerbang MFA peran staf (PR-26): staf yang sudah mendaftarkan
+    // TOTP wajib sesi aal2 untuk area admin dan owner. Staf yang
+    // belum mendaftar diarahkan login action ke halaman pengaturan
+    // MFA, tetapi tidak dikunci di sini supaya aktivasi dashboard
+    // yang belum beres tidak mengunci pemilik dari areanya sendiri.
+    if ((isAdminPath || isOwnerPath) && ['admin', 'owner', 'keuangan'].includes(role)) {
+      try {
+        const { data: factors } = await supabase.auth.mfa.listFactors()
+        const hasVerifiedTotp = factors?.totp?.some((f) => f.status === 'verified')
+        if (hasVerifiedTotp) {
+          const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+          if (aal && aal.currentLevel !== 'aal2') {
+            const url = request.nextUrl.clone()
+            url.pathname = '/auth/mfa'
+            url.search = ''
+            url.searchParams.set('next', pathname)
+            return NextResponse.redirect(url)
+          }
+        }
+      } catch (mfaErr) {
+        console.warn('Pemeriksaan MFA dilewati:', mfaErr)
+      }
+    }
+
     // Role-based restrictions
     if (isOwnerPath && role !== 'owner') {
       return NextResponse.redirect(new URL(dashboardFor(role), request.url))

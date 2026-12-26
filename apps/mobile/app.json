@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "PINA",
+    "name": "Penjaga Hati",
     "slug": "penjaga-hati",
     "scheme": "penjagahati",
     "version": "1.0.0",
@@ -13,7 +13,11 @@
       "backgroundColor": "#F2F7F5"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Penjaga Hati memerlukan akses galeri untuk memilih foto bukti pembayaran dan foto profil yang Anda unggah.",
+        "NSLocationWhenInUseUsageDescription": "Penjaga Hati memakai lokasi Anda saat aplikasi terbuka untuk menghitung jarak ke rumah sakit dan membantu penugasan mitra. Lokasi tidak dipakai saat aplikasi tertutup."
+      }
     },
     "android": {
       "package": "com.penjagahati.mobile",
@@ -26,12 +30,12 @@
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.RECORD_AUDIO",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -43,7 +47,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "PINA memerlukan akses galeri untuk mengunggah bukti transfer pembayaran."
+          "photosPermission": "Penjaga Hati memerlukan akses galeri untuk memilih foto bukti pembayaran dan foto profil yang Anda unggah."
         }
       ],
       "@react-native-community/datetimepicker",
@@ -56,7 +60,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "PINA memakai lokasi Anda saat aplikasi terbuka untuk menghitung jarak ke rumah sakit dan menerima penugasan otomatis."
+          "locationWhenInUsePermission": "Penjaga Hati memakai lokasi Anda saat aplikasi terbuka untuk menghitung jarak ke rumah sakit dan membantu penugasan mitra. Lokasi tidak dipakai saat aplikasi tertutup."
         }
       ]
     ],

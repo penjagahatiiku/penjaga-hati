@@ -1,14 +1,15 @@
 import { MetadataRoute } from "next";
+import { ROBOTS_DISALLOW, SITE_URL } from "@/lib/site";
 
+// Robots selaras sitemap (PR-25): halaman publik diizinkan, area
+// peran, auth, API, dan booking ditutup.
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = "https://penjaga-hati.com";
-  
   return {
     rules: {
       userAgent: "*",
       allow: ["/"],
-      disallow: ["/admin/", "/mitra/", "/owner/", "/user/", "/auth/", "/api/"],
+      disallow: [...ROBOTS_DISALLOW],
     },
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

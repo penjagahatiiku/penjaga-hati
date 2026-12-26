@@ -71,21 +71,21 @@ export default function DashboardChartsClient({
     : "";
 
   return (
-    <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm flex flex-col gap-6">
+    <div className="bg-white rounded-3xl p-6 border border-line shadow-sm flex flex-col gap-6">
       {/* Title and Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center text-brand-evergreen">
+            <div className="w-8 h-8 rounded-xl bg-success/10 flex items-center justify-center text-brand-evergreen">
               <TrendingUp size={18} />
             </div>
-            <h3 className="font-black text-brand-navy text-lg">Tren Pendapatan Transaksi</h3>
+            <h3 className="font-black text-brand-navy text-lg">Tren Omzet</h3>
           </div>
-          <p className="text-slate-500 text-xs mt-1">Grafik visual omzet terverifikasi (Daily, Weekly, Monthly).</p>
+          <p className="text-muted text-sm mt-1">Grafik visual omzet terverifikasi (Daily, Weekly, Monthly).</p>
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex bg-slate-50 p-1.5 rounded-2xl border border-slate-100 self-start sm:self-auto shadow-sm">
+        <div className="flex bg-page p-1.5 rounded-2xl border border-line self-start sm:self-auto shadow-sm">
           {[
             { id: "daily", label: "Harian", icon: Calendar },
             { id: "weekly", label: "Mingguan", icon: BarChart2 },
@@ -97,10 +97,10 @@ export default function DashboardChartsClient({
                 setActiveTab(tab.id as typeof activeTab);
                 setHoveredPoint(null);
               }}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 ${
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 ${
                 activeTab === tab.id
                   ? "bg-white text-brand-navy shadow-sm ring-1 ring-black/5"
-                  : "text-slate-400 hover:text-slate-600"
+                  : "text-muted hover:text-muted"
               }`}
             >
               <tab.icon size={14} />
@@ -247,17 +247,17 @@ export default function DashboardChartsClient({
         {/* Hover Tooltip HTML representation for absolute accuracy */}
         {hoveredPoint && (
           <div
-            className="absolute bg-slate-900 text-white p-3 rounded-2xl shadow-xl pointer-events-none z-10 flex flex-col border border-white/10 backdrop-blur-md text-[11px] transition-all duration-150"
+            className="absolute bg-page text-white p-3 rounded-2xl shadow-xl pointer-events-none z-10 flex flex-col border border-white/10 backdrop-blur-md text-[13px] transition-all duration-150"
             style={{
               left: `${(hoveredPoint.x / width) * 100}%`,
               top: `${(hoveredPoint.y / height) * 100 - 25}%`,
               transform: "translate(-50%, -100%)",
             }}
           >
-            <span className="text-slate-400 font-bold uppercase text-[9px] tracking-wider mb-0.5">{hoveredPoint.label}</span>
-            <span className="font-black text-xs text-emerald-400">{formatCurrency(hoveredPoint.amount)}</span>
+            <span className="text-muted font-bold uppercase text-[9px] tracking-wider mb-0.5">{hoveredPoint.label}</span>
+            <span className="font-black text-sm text-success">{formatCurrency(hoveredPoint.amount)}</span>
             {/* Tooltip arrow */}
-            <div className="absolute left-1/2 bottom-0 w-2.5 h-2.5 bg-slate-900 border-r border-b border-white/10 transform -translate-x-1/2 translate-y-1/2 rotate-45" />
+            <div className="absolute left-1/2 bottom-0 w-2.5 h-2.5 bg-page border-r border-b border-white/10 transform -translate-x-1/2 translate-y-1/2 rotate-45" />
           </div>
         )}
       </div>

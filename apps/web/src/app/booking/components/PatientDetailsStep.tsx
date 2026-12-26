@@ -1,12 +1,16 @@
-import { ArrowRight } from "lucide-react";
+import React, { useState } from "react";
 import Link from "next/link";
-import React from "react";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { SelectField, TextAreaField, TextField } from "@/components/ui/Field";
+import { EmptyState, Notice } from "@/components/ui/States";
+import { waAdminHref } from "@/config/whatsapp";
 import type { BookingHospital } from "./booking-props";
 
 interface PatientDetailsStepProps {
   formData: {
     patientName: string;
     patientAge: string;
+    patientGender: string;
     hospitalId: string;
     roomNumber: string;
     diagnosis: string;
@@ -17,127 +21,192 @@ interface PatientDetailsStepProps {
   handleNext: () => void;
 }
 
+/**
+ * Booking langkah 1 (PR-29, Bagian 6.2): pasien dan rumah sakit,
+ * label bantuan data sensitif persis rencana, tombol bawah
+ * "Lanjut ke Jadwal dan Paket" dan sekunder "Kembali".
+ */
 export default function PatientDetailsStep({
   formData,
   handleChange,
   hospitals,
   handleNext,
 }: PatientDetailsStepProps) {
-  const isNextDisabled = 
-    !formData.patientName || 
-    !formData.patientAge || 
-    !formData.hospitalId || 
-    !formData.diagnosis;
+  const [showErrors, setShowErrors] = useState(false);
+  const age = Number(formData.patientAge);
+  const errors = {
+    patientName: formData.patientName.trim().length < 2 ? "Isi nama pasien, minimal 2 karakter." : "",
+    patientAge:
+      formData.patientAge === "" || Number.isNaN(age) || age < 0 || age > 120
+        ? "Isi umur pasien dengan angka 0 sampai 120."
+        : "",
+    hospitalId: !formData.hospitalId ? "Pilih rumah sakit tempat pasien dirawat." : "",
+    diagnosis:
+      formData.diagnosis.trim().length < 3
+        ? "Tulis kondisi umum pasien secara singkat, minimal 3 karakter."
+        : "",
+  };
+  const hasError = Object.values(errors).some(Boolean);
+
+  function onNext() {
+    if (hasError) {
+      setShowErrors(true);
+      return;
+    }
+    handleNext();
+  }
+
+  if (hospitals.length === 0) {
+    return (
+      <EmptyState
+        title="Daftar rumah sakit belum tersedia"
+        description="Belum ada rumah sakit aktif yang dapat dipilih, atau data gagal dimuat. Hubungi admin agar pemesanan Anda dibantu."
+        action={
+          <ButtonLink
+            href={waAdminHref("Halo Admin Penjaga Hati, saya ingin memesan pendamping tetapi daftar rumah sakit belum tampil.")}
+            external
+          >
+            Hubungi Admin
+          </ButtonLink>
+        }
+      />
+    );
+  }
 
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col gap-1.5 mb-7">
-        <h1 className="font-extrabold text-indigo-950 text-2xl">Detail Pasien & Rumah Sakit</h1>
-        <p className="text-slate-500 text-sm">Isikan informasi mengenai anggota keluarga yang memerlukan pendampingan</p>
-      </div>
+    <div>
+      <h1 className="text-2xl font-bold text-ink">Pasien dan Rumah Sakit</h1>
+      <p className="mt-2 text-base leading-relaxed text-muted">
+        Isi data keluarga yang akan didampingi. Data ini hanya dibagikan kepada mitra yang
+        ditugaskan dan admin yang menangani pesanan.
+      </p>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="font-bold text-indigo-950 text-xs uppercase tracking-wider">
-            Nama Pasien <span className="text-rose-500">*</span>
-          </label>
-          <input
-            name="patientName" 
-            value={formData.patientName} 
+      {showErrors && hasError ? (
+        <div className="mt-5">
+          <Notice tone="danger">
+            Ada isian yang belum lengkap. Periksa pesan di bawah tiap isian, lalu lanjut lagi.
+          </Notice>
+        </div>
+      ) : null}
+
+      <div className="mt-6 flex flex-col gap-5">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <TextField
+            id="patientName"
+            name="patientName"
+            label="Nama pasien"
+            required
+            value={formData.patientName}
             onChange={handleChange}
-            type="text" 
+            autoComplete="off"
             placeholder="Nama lengkap pasien"
-            className="w-full rounded-2xl py-3.5 px-4 bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 outline-none transition-all text-sm font-medium"
+            error={showErrors ? errors.patientName || undefined : undefined}
           />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="font-bold text-indigo-950 text-xs uppercase tracking-wider">
-            Usia Pasien (Tahun) <span className="text-rose-500">*</span>
-          </label>
-          <input
-            name="patientAge" 
-            value={formData.patientAge} 
+          <TextField
+            id="patientAge"
+            name="patientAge"
+            label="Umur pasien (tahun)"
+            required
+            type="number"
+            min={0}
+            max={120}
+            inputMode="numeric"
+            value={formData.patientAge}
             onChange={handleChange}
-            type="number" 
-            placeholder="Contoh: 65" 
-            min="0"
-            className="w-full rounded-2xl py-3.5 px-4 bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 outline-none transition-all text-sm font-medium"
+            placeholder="Contoh: 65"
+            error={showErrors ? errors.patientAge || undefined : undefined}
           />
         </div>
-      </div>
 
-      <div className="flex flex-col gap-1.5 mb-4">
-        <label className="font-bold text-indigo-950 text-xs uppercase tracking-wider">
-          Pilihan Rumah Sakit <span className="text-rose-500">*</span>
-        </label>
-        <select
-          name="hospitalId" 
-          value={formData.hospitalId} 
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold text-ink">Jenis kelamin pasien</legend>
+          <div className="grid grid-cols-2 gap-3">
+            {["Laki-laki", "Perempuan"].map((gender) => (
+              <label
+                key={gender}
+                className={`flex min-h-[48px] cursor-pointer items-center gap-3 rounded-control border px-4 text-base ${
+                  formData.patientGender === gender
+                    ? "border-2 border-brand bg-brand-soft font-bold text-brand-strong"
+                    : "border-line bg-surface text-ink"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="patientGender"
+                  value={gender}
+                  checked={formData.patientGender === gender}
+                  onChange={handleChange}
+                  className="h-5 w-5 accent-[#0e6b5c]"
+                />
+                {gender}
+                {formData.patientGender === gender ? <span aria-hidden="true">✓</span> : null}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <SelectField
+          id="hospitalId"
+          name="hospitalId"
+          label="Rumah sakit"
+          required
+          value={formData.hospitalId}
           onChange={handleChange}
-          className="w-full rounded-2xl py-3.5 px-4 bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 outline-none transition-all text-sm font-medium"
+          error={showErrors ? errors.hospitalId || undefined : undefined}
         >
-          <option value="" disabled>Pilih Rumah Sakit Rujukan</option>
+          <option value="" disabled>
+            Pilih rumah sakit
+          </option>
           {hospitals.map((rs) => (
-            <option key={rs.id} value={rs.id}>{rs.name} ({rs.city})</option>
+            <option key={rs.id} value={rs.id}>
+              {rs.name}
+              {rs.city ? ` (${rs.city})` : ""}
+            </option>
           ))}
-        </select>
-      </div>
+        </SelectField>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="font-bold text-indigo-950 text-xs uppercase tracking-wider">
-            Nomor Kamar / Bangsal
-          </label>
-          <input
-            name="roomNumber" 
-            value={formData.roomNumber} 
-            onChange={handleChange}
-            type="text" 
-            placeholder="Contoh: Lantai 3 - Kamar 302"
-            className="w-full rounded-2xl py-3.5 px-4 bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 outline-none transition-all text-sm font-medium"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="font-bold text-indigo-950 text-xs uppercase tracking-wider">
-            Diagnosa / Keluhan Utama <span className="text-rose-500">*</span>
-          </label>
-          <input
-            name="diagnosis" 
-            value={formData.diagnosis} 
-            onChange={handleChange}
-            type="text" 
-            placeholder="Kondisi umum pasien"
-            className="w-full rounded-2xl py-3.5 px-4 bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 outline-none transition-all text-sm font-medium"
-          />
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label className="font-bold text-indigo-950 text-xs uppercase tracking-wider">
-          Catatan / Penanganan Khusus (Opsional)
-        </label>
-        <textarea
-          name="specialNotes" 
-          value={formData.specialNotes} 
+        <TextField
+          id="roomNumber"
+          name="roomNumber"
+          label="Ruang atau bangsal (opsional)"
+          value={formData.roomNumber}
           onChange={handleChange}
-          placeholder="Instruksi khusus untuk pendamping (misal: pantau jam minum obat, butuh bantuan mobilitas)..."
-          className="w-full min-h-[90px] rounded-2xl py-3.5 px-4 bg-slate-50 border border-slate-200 focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 outline-none transition-all text-sm font-medium resize-y"
+          placeholder="Contoh: Lantai 3, Kamar 302"
+        />
+
+        <TextField
+          id="diagnosis"
+          name="diagnosis"
+          label="Kondisi umum pasien"
+          help="Tulis kondisi umum saja. Jangan tulis nomor rekam medis atau data sensitif lain."
+          required
+          value={formData.diagnosis}
+          onChange={handleChange}
+          placeholder="Contoh: pemulihan pascaoperasi, perlu bantuan berpindah"
+          error={showErrors ? errors.diagnosis || undefined : undefined}
+        />
+
+        <TextAreaField
+          id="specialNotes"
+          name="specialNotes"
+          label="Catatan untuk mitra (opsional)"
+          help="Contoh: ingatkan jadwal obat dari rumah sakit, pasien perlu bantuan ke kamar mandi."
+          value={formData.specialNotes}
+          onChange={handleChange}
+          maxLength={500}
         />
       </div>
 
-      <div className="flex items-center justify-end pt-6 gap-3 mt-8 border-t border-slate-100">
-        <Link href="/" className="rounded-full py-3.5 px-6 border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50 transition-colors text-xs">
-          Batal
-        </Link>
-        <button
-          type="button"
-          onClick={handleNext}
-          disabled={isNextDisabled}
-          className="flex items-center rounded-full py-3.5 px-8 gap-2 bg-indigo-600 hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs shadow-md"
+      <div className="mt-8 flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:justify-between">
+        <Link
+          href="/"
+          className="inline-flex min-h-[44px] items-center justify-center rounded-control border border-line bg-surface px-5 text-base font-semibold text-ink hover:bg-brand-soft"
         >
-          <span>Lanjut ke Jadwal</span>
-          <ArrowRight className="w-4 h-4" />
-        </button>
+          Kembali
+        </Link>
+        <Button onClick={onNext} className="w-full sm:w-auto">
+          Lanjut ke Jadwal dan Paket
+        </Button>
       </div>
     </div>
   );

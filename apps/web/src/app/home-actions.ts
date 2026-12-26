@@ -13,8 +13,8 @@ export async function getHomePackagesAction() {
     const supabase = await createClient()
     const { data: pkgData, error } = await supabase
       .from('service_packages')
-      .select('id, name, tier, base_price, price_per_unit')
-      .order('base_price', { ascending: true });
+      .select('id, name, customer_price, shift_pattern, duration_hours')
+      .order('customer_price', { ascending: true });
 
     if (error) throw error;
     return { success: true, packages: pkgData || [] };

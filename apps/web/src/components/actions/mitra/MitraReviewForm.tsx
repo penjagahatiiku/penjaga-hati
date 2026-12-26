@@ -20,12 +20,12 @@ export default function MitraReviewForm({ orderId }: { orderId: string }) {
     })();
   }, [orderId]);
 
-  if (loading) return <p className="text-xs text-slate-400">Memuat penilaian…</p>;
+  if (loading) return <p className="text-sm text-muted">Memuat penilaian…</p>;
   if (existing) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
-        <div className="font-bold text-brand-navy">Penilaian Anda untuk pemesan: {existing.rating}/5</div>
-        {existing.comment && <p className="text-slate-600 mt-1">{existing.comment}</p>}
+      <div className="rounded-control border border-line bg-white p-4 text-sm">
+        <div className="font-bold text-ink">Penilaian Anda untuk pemesan: {existing.rating}/5</div>
+        {existing.comment && <p className="text-muted mt-1">{existing.comment}</p>}
       </div>
     );
   }
@@ -40,17 +40,17 @@ export default function MitraReviewForm({ orderId }: { orderId: string }) {
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-      <div className="text-sm font-bold text-brand-navy">Nilai Pemesan</div>
+    <div className="rounded-control border border-line bg-white p-4 space-y-3">
+      <div className="text-sm font-bold text-ink">Nilai Pemesan</div>
       <div className="flex gap-1">
         {[1, 2, 3, 4, 5].map((s) => (
-          <button key={s} type="button" onClick={() => setRating(s)} className={s <= rating ? "text-amber-500" : "text-slate-300"} aria-label={`Rating ${s}`}>
+          <button key={s} type="button" onClick={() => setRating(s)} className={s <= rating ? "text-warning-soft0" : "text-line"} aria-label={`Rating ${s}`}>
             <Star size={22} fill={s <= rating ? "currentColor" : "none"} />
           </button>
         ))}
       </div>
-      <textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Catatan untuk pemesan (opsional)" rows={2} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-      <button type="button" onClick={submit} disabled={pending} className="flex items-center gap-2 rounded-lg bg-brand-evergreen px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+      <textarea value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Catatan untuk pemesan (opsional)" rows={2} className="w-full rounded-lg border border-line px-3 py-2 text-sm" />
+      <button type="button" onClick={submit} disabled={pending} className="flex items-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
         {pending && <Loader2 size={14} className="animate-spin" />} Simpan Penilaian
       </button>
     </div>

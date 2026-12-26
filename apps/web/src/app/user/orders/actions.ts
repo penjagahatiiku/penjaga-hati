@@ -3,7 +3,8 @@
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
-import { computeCancellationRefund } from '@/utils/server/refund'
+import { completedRefundCap } from '@/utils/server/refund'
+import { cancelOrderForUser } from '@/utils/server/orderActions'
 
 /**
  * Get all orders for current user with pagination
@@ -149,92 +150,17 @@ export async function cancelOrderAction(orderId: string, reason: string) {
       return { success: false, error: 'Silakan login kembali.' }
     }
 
-    if (!reason || reason.trim().length === 0) {
-      return { success: false, error: 'Alasan pembatalan tidak boleh kosong.' }
+    // Inti yang sama dengan route API mobile (PR-20): refund per segmen
+    // PR-12 dihitung server, web dan app tidak bisa beda angka.
+    const result = await cancelOrderForUser(createAdminClient(), user.id, orderId, reason, 'web')
+    if (!result.success) {
+      return { success: false, error: result.error }
     }
-
-    const adminClient = createAdminClient()
-
-    // Get order to verify ownership and status
-    const { data: order, error: orderError } = await adminClient
-      .from('orders')
-      .select('id, user_id, status, total_amount, start_datetime, package_id, created_at, expected_completion_time, payments (amount, status)')
-      .eq('id', orderId)
-      .single()
-
-    if (orderError || !order) {
-      return { success: false, error: 'Pesanan tidak ditemukan.' }
-    }
-
-    if (order.user_id !== user.id) {
-      return { success: false, error: 'Anda tidak berhak membatalkan pesanan ini.' }
-    }
-
-    // Check if cancellation is allowed for this status
-    const cancellableStatuses = ['pending_payment', 'waiting_mitra', 'accepted']
-    if (!cancellableStatuses.includes(order.status)) {
-      return {
-        success: false,
-        error: `Pesanan dengan status '${order.status}' tidak dapat dibatalkan.`
-      }
-    }
-
-    // Calculate refund amount (rumus satu sumber, sama dengan admin/owner)
-    const refundAmount = await computeCancellationRefund(adminClient, order)
-
-    // CAS dulu: hanya status yang masih bisa dibatalkan yang boleh berubah.
-    // Tanpa ini, cancel konkuren dengan completion bisa membalikkan order
-    // selesai menjadi cancelled + cancellation yatim.
-    const { data: cancelledRows, error: updateError } = await adminClient
-      .from('orders')
-      .update({
-        status: 'cancelled'
-      })
-      .eq('id', orderId)
-      .in('status', cancellableStatuses)
-      .select('id')
-
-    if (updateError) throw updateError
-    if (!cancelledRows?.length) {
-      return { success: false, error: 'Status pesanan sudah berubah, tidak dapat dibatalkan.' }
-    }
-
-    // Catat pembatalan (upsert: cancel ganda tidak membuat baris ganda).
-    const { error: cancelError } = await adminClient
-      .from('order_cancellations')
-      .upsert({
-        order_id: orderId,
-        cancelled_by: 'user',
-        reason: reason.trim(),
-        refund_status: refundAmount > 0 ? 'pending' : 'processed',
-        refund_amount: refundAmount
-      }, { onConflict: 'order_id' })
-
-    if (cancelError) throw cancelError
-
-    // Add timeline entry
-    await adminClient.from('order_timeline').insert({
-      order_id: orderId,
-      event_type: 'cancelled',
-      status_before: order.status,
-      status_after: 'cancelled',
-      details: { cancellation_reason: reason },
-      triggered_by: 'user',
-      created_by: user.id
-    })
 
     revalidatePath('/user/dashboard')
     revalidatePath(`/user/orders/${orderId}`)
 
-    return {
-      success: true,
-      data: {
-        refund_amount: refundAmount,
-        message: refundAmount > 0
-          ? `Pesanan dibatalkan. Refund Rp ${refundAmount.toLocaleString('id-ID')} akan diproses dalam 3-5 hari kerja.`
-          : 'Pesanan dibatalkan.'
-      }
-    }
+    return { success: true, data: result.data }
   } catch (err) {
     console.error('Cancel Order Error:', err)
     return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || 'Gagal membatalkan pesanan.' }
@@ -317,7 +243,7 @@ export async function requestRefundAction(orderId: string, reason: string) {
     // Get order to verify ownership and status
     const { data: order, error: orderError } = await adminClient
       .from('orders')
-      .select('id, user_id, status, total_amount, start_datetime, package_id, created_at, expected_completion_time, payments (amount, status)')
+      .select('id, user_id, status, total_amount, start_datetime, package_id, created_at, expected_completion_time, actual_completion_time, payments (amount, status)')
       .eq('id', orderId)
       .single()
 
@@ -358,7 +284,9 @@ export async function requestRefundAction(orderId: string, reason: string) {
     if (payment?.status !== 'verified') {
       return { success: false, error: 'Pembayaran pesanan ini belum terverifikasi, refund tidak dapat diajukan.' }
     }
-    const refundAmount = Number(payment?.amount) || 0
+    const cap = completedRefundCap(Number(payment?.amount) || 0, order.actual_completion_time)
+    if (cap === null) return { success: false, error: 'Pengajuan refund pesanan selesai hanya dalam 24 jam setelah selesai.' }
+    const refundAmount = cap
 
     // Create refund request record
     const { error: refundError } = await adminClient
