@@ -37,7 +37,7 @@ export default function SuspendMitraButton({
         toast.error("Gagal Menangguhkan Mitra", result.error || "Terjadi kesalahan.");
       }
     } catch (err) {
-      toast.error("Error Sistem", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
+      toast.error("Gagal menghubungi server", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
     } finally {
       setIsPending(false);
     }
@@ -48,32 +48,32 @@ export default function SuspendMitraButton({
       <button
         onClick={() => setIsOpen(true)}
         disabled={disabled}
-        className="px-4 py-2 border border-red-200 text-red-600 bg-red-50 rounded-xl shadow-sm text-sm font-semibold hover:bg-red-100 transition-colors disabled:opacity-50 flex items-center gap-2"
+        className="px-4 py-2 border border-line text-danger bg-danger-soft rounded-control  text-sm font-semibold hover:bg-line transition-colors disabled:opacity-50 flex items-center gap-2"
       >
         <ShieldAlert size={16} />
-        <span>Suspend Mitra</span>
+        <span>Tangguhkan Mitra</span>
       </button>
 
       {isOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-lg max-w-md w-full p-6 text-gray-900">
-            <h3 className="text-lg font-bold text-brand-navy mb-4">
+          <div className="bg-white rounded-card  max-w-md w-full p-6 text-ink">
+            <h3 className="text-lg font-bold text-ink mb-4">
               Tangguhkan Mitra
             </h3>
             
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <label className="block text-sm font-semibold text-ink mb-2">
                   Alasan *
                 </label>
                 <textarea
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Jelaskan alasan penangguhan..."
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-evergreen outline-none"
+                  className="w-full px-4 py-3 border border-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand outline-none"
                   rows={4}
                 />
-                <span className="text-xs text-gray-500 mt-1 block">Minimal 5 karakter</span>
+                <span className="text-sm text-muted mt-1 block">Minimal 5 karakter</span>
               </div>
 
               <div className="flex gap-3">
@@ -83,7 +83,7 @@ export default function SuspendMitraButton({
                     setIsOpen(false);
                     setReason("");
                   }}
-                  className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg font-semibold hover:bg-gray-300 transition-colors"
+                  className="flex-1 px-4 py-2 bg-line text-ink rounded-lg font-semibold hover:bg-line transition-colors"
                 >
                   Batal
                 </button>
@@ -91,10 +91,10 @@ export default function SuspendMitraButton({
                   type="button"
                   onClick={handleSuspendConfirm}
                   disabled={isPending || reason.length < 5}
-                  className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="flex-1 px-4 py-2 bg-danger text-white rounded-lg font-semibold hover:bg-danger transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {isPending && <Loader2 size={16} className="animate-spin" />}
-                  <span>Tangguhkan</span>
+                  <span>Tangguhkan Mitra</span>
                 </button>
               </div>
             </div>

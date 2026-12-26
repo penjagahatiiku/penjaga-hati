@@ -1,5 +1,6 @@
-import { Loader2, CheckCircle } from "lucide-react";
 import React from "react";
+import { Button } from "@/components/ui/Button";
+import { SelectField, TextField } from "@/components/ui/Field";
 
 interface FinancialFormProps {
   bankName: string;
@@ -12,60 +13,21 @@ interface FinancialFormProps {
   isSubmitting: boolean;
 }
 
-export default function FinancialForm({
-  bankName,
-  bankAccountNumber,
-  bankAccountName,
-  onBankNameChange,
-  onBankAccountNumberChange,
-  onBankAccountNameChange,
-  onSubmit,
-  isSubmitting,
-}: FinancialFormProps) {
+export default function FinancialForm({ bankName, bankAccountNumber, bankAccountName, onBankNameChange, onBankAccountNumberChange, onBankAccountNameChange, onSubmit, isSubmitting }: FinancialFormProps) {
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <label className="text-sm font-bold text-gray-700">Nama Bank</label>
-        <select 
-          required 
-          value={bankName} 
-          onChange={e => onBankNameChange(e.target.value)}
-          className="w-full rounded-xl p-3 border border-gray-200 focus:border-brand-alpine focus:ring-2 focus:ring-brand-alpine/20 outline-none transition-all font-medium bg-white"
-        >
-          <option value="" disabled>Pilih Bank</option>
-          <option value="BCA">BCA</option>
-          <option value="Mandiri">Mandiri</option>
-          <option value="BRI">BRI</option>
-          <option value="BNI">BNI</option>
-        </select>
-      </div>
-      <div className="flex flex-col gap-2">
-        <label className="text-sm font-bold text-gray-700">Nomor Rekening</label>
-        <input 
-          required 
-          type="text" 
-          value={bankAccountNumber} 
-          onChange={e => onBankAccountNumberChange(e.target.value)}
-          className="w-full rounded-xl p-3 border border-gray-200 focus:border-brand-alpine focus:ring-2 focus:ring-brand-alpine/20 outline-none transition-all font-medium"
-        />
-      </div>
-      <div className="flex flex-col gap-2">
-        <label className="text-sm font-bold text-gray-700">Atas Nama</label>
-        <input 
-          required 
-          type="text" 
-          value={bankAccountName} 
-          onChange={e => onBankAccountNameChange(e.target.value)}
-          className="w-full rounded-xl p-3 border border-gray-200 focus:border-brand-alpine focus:ring-2 focus:ring-brand-alpine/20 outline-none transition-all font-medium uppercase"
-        />
-      </div>
-      <button 
-        disabled={isSubmitting} 
-        type="submit" 
-        className="mt-4 w-full bg-[#1A2332] text-white font-bold py-3.5 rounded-xl hover:bg-[#2A374A] transition-colors flex items-center justify-center gap-2"
-      >
-        {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <CheckCircle size={18} />} Perbarui Rekening
-      </button>
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <SelectField id="rekening-bank" label="Nama bank" required value={bankName} onChange={(e) => onBankNameChange(e.target.value)}>
+        <option value="" disabled>Pilih bank</option>
+        <option value="BCA">BCA</option>
+        <option value="Mandiri">Mandiri</option>
+        <option value="BRI">BRI</option>
+        <option value="BNI">BNI</option>
+      </SelectField>
+      <TextField id="rekening-nomor" label="Nomor rekening" help="Nomor penuh hanya tampil di formulir ini. Di layar ringkas rekening tampil tersamar." required inputMode="numeric" value={bankAccountNumber} onChange={(e) => onBankAccountNumberChange(e.target.value)} />
+      <TextField id="rekening-nama" label="Atas nama pemilik rekening" required value={bankAccountName} onChange={(e) => onBankAccountNameChange(e.target.value)} />
+      <Button type="submit" disabled={isSubmitting} className="w-full">
+        {isSubmitting ? "Menyimpan..." : "Simpan Rekening"}
+      </Button>
     </form>
   );
 }

@@ -12,11 +12,11 @@ interface ReviewFormProps {
 }
 
 const RATING_LABELS: Record<number, string> = {
-  1: 'Buruk sekali 😞',
-  2: 'Buruk 🙁',
-  3: 'Cukup Baik 😐',
-  4: 'Sangat Baik 🙂',
-  5: 'Sempurna! 🤩',
+  1: 'Buruk sekali',
+  2: 'Buruk',
+  3: 'Cukup Baik',
+  4: 'Sangat Baik',
+  5: 'Sempurna!',
 };
 
 export default function ReviewForm({ orderId, mitraId, userId, onSuccess }: ReviewFormProps) {

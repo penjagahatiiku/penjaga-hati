@@ -35,14 +35,14 @@ export default function AssignMitraButton({
     try {
       const res = await adminPost(`/api/admin/orders/${orderId}/mitra`, { mitraId: selectedMitraId });
       if (res.success) {
-        toast.success("Mitra Ditetapkan", "Mitra berhasil ditugaskan untuk mendampingi pasien.");
+        toast.success("Mitra Ditugaskan", "Mitra berhasil ditugaskan untuk mendampingi pasien.");
         setSelectedMitraId("");
         await onSuccess();
       } else {
-        toast.error("Gagal Menetapkan Mitra", res.error || "Terjadi kesalahan.");
+        toast.error("Gagal Menugaskan Mitra", res.error || "Terjadi kesalahan.");
       }
     } catch (err) {
-      toast.error("Error Sistem", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
+      toast.error("Gagal menghubungi server", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
     } finally {
       setIsPending(false);
     }
@@ -50,23 +50,23 @@ export default function AssignMitraButton({
 
   return (
     <div className="flex flex-col gap-5 relative z-10 w-full">
-      <p className="text-white/60 text-xs leading-relaxed">
+      <p className="text-muted text-sm leading-relaxed">
         Pilih salah satu mitra terverifikasi untuk mendampingi pasien ini.
       </p>
 
       <div className="flex flex-col gap-2">
-        <label className="text-[10px] font-black uppercase text-white/30 tracking-widest">Pilih Mitra</label>
+        <label className="text-[13px] font-black uppercase text-muted tracking-widest">Pilih Mitra</label>
         <select
           value={selectedMitraId}
           onChange={(e) => setSelectedMitraId(e.target.value)}
           disabled={isPending || disabled}
-          className="w-full bg-white/10 border border-white/20 rounded-xl py-3 px-4 text-sm outline-none focus:ring-2 focus:ring-brand-evergreen/50 appearance-none text-white disabled:opacity-50"
+          className="min-h-[48px] w-full rounded-control border border-line bg-surface px-4 text-base text-ink disabled:opacity-50"
         >
-          <option value="" className="text-gray-900">Pilih...</option>
+          <option value="" className="text-ink">Pilih...</option>
           {availableMitras.map((m) => {
             const user = Array.isArray(m.users) ? m.users[0] : m.users;
             return (
-              <option key={m.id} value={m.id} className="text-gray-900">
+              <option key={m.id} value={m.id} className="text-ink">
                 {user?.full_name || "Tanpa Nama"}
               </option>
             );
@@ -77,14 +77,14 @@ export default function AssignMitraButton({
       <button
         onClick={handleAssign}
         disabled={isPending || !selectedMitraId || disabled}
-        className="w-full py-4 bg-brand-evergreen hover:bg-emerald-600 disabled:bg-white/20 disabled:text-white/40 text-white rounded-2xl font-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/40"
+        className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
       >
         {isPending ? (
           <Loader2 size={20} className="animate-spin" />
         ) : (
           <UserPlus size={20} />
         )}
-        <span>Tetapkan Mitra</span>
+        <span>Tugaskan Mitra</span>
       </button>
     </div>
   );

@@ -1,5 +1,6 @@
 import 'server-only'
 import type { createAdminClient } from '@/utils/supabase/admin'
+import { runSegmentDispatch, runExhaustedEscalation, runHandoverEscalation } from './segmentDispatch'
 
 type AdminClient = ReturnType<typeof createAdminClient>
 
@@ -18,101 +19,23 @@ type AdminClient = ReturnType<typeof createAdminClient>
  */
 export async function checkAndAutoCompleteOrders(adminClient: AdminClient) {
   try {
-    // SLA penerimaan (Fase B): pg_cron tidak terpasang di DB live, jadi
-    // pelepasan assignment kedaluwarsa juga dipicu dari cron route ini.
+    // Kedaluwarsa tawaran segmen (PR-18): segmen ditawarkan lewat batas
+    // order_acceptance_timeout_minutes kembali menunggu TANPA strike, lalu
+    // dispatch di bawah langsung menawarkan kandidat berikutnya (penolak /
+    // yang membiarkan kedaluwarsa tidak ditawari lagi segmen yang sama).
     const { error: slaErr } = await adminClient.rpc('release_expired_assignments')
     if (slaErr) console.error('release_expired_assignments error:', slaErr)
 
-    // Auto-dispatch (#16): tawarkan order waiting_mitra tanpa mitra ke
-    // kandidat peringkat teratas (RPC get_auto_dispatch_candidates).
-    // Satu-satu; penolakan/timeout ditangani SLA di atas pada menit
-    // berikutnya. Order pilihan manual pelanggan/admin ditandai
-    // exhausted agar tidak ditimpa sistem.
+    // Auto-dispatch per segmen (PR-16): kandidat per order_segments,
+    // coba ulang sampai jendela settings habis, exhausted -> antrean admin.
     try {
-      const nowMs = Date.now()
-      const { data: waitingOrders, error: waitErr } = await adminClient
-        .from('orders')
-        .select('id, order_number, start_datetime, auto_dispatch_attempts')
-        .eq('status', 'waiting_mitra')
-        .is('mitra_id', null)
-        .is('auto_dispatch_exhausted_at', null)
-        .limit(20)
-      if (waitErr) console.error('auto-dispatch fetch error:', waitErr)
-      for (const order of waitingOrders ?? []) {
-        const startMs = order.start_datetime ? new Date(order.start_datetime).getTime() : NaN
-        const startsSoon = Number.isFinite(startMs) && startMs - nowMs < 60 * 60 * 1000
-        const alreadyStarted = Number.isFinite(startMs) && startMs <= nowMs
-        if (startsSoon || alreadyStarted) {
-          await adminClient
-            .from('orders')
-            .update({ auto_dispatch_exhausted_at: new Date().toISOString() })
-            .eq('id', order.id)
-            .eq('status', 'waiting_mitra')
-            .is('mitra_id', null)
-            .is('auto_dispatch_exhausted_at', null)
-          continue
-        }
-        const { data: candidates, error: candErr } = await adminClient.rpc('get_auto_dispatch_candidates', {
-          p_order_id: order.id,
-        })
-        if (candErr) {
-          console.error(`auto-dispatch candidates for order ${order.id}:`, candErr)
-          continue
-        }
-        const top = (candidates ?? [])[0] as { mitra_id?: string } | undefined
-        if (!top?.mitra_id) {
-          await adminClient
-            .from('orders')
-            .update({ auto_dispatch_exhausted_at: new Date().toISOString() })
-            .eq('id', order.id)
-            .eq('status', 'waiting_mitra')
-            .is('mitra_id', null)
-            .is('auto_dispatch_exhausted_at', null)
-          continue
-        }
-        // CAS: hanya order yang masih tanpa mitra yang boleh di-assign.
-        const { data: assignedRows, error: assignErr } = await adminClient
-          .from('orders')
-          .update({
-            mitra_id: top.mitra_id,
-            auto_dispatch_attempts: (order.auto_dispatch_attempts ?? 0) + 1,
-          })
-          .eq('id', order.id)
-          .eq('status', 'waiting_mitra')
-          .is('mitra_id', null)
-          .is('auto_dispatch_exhausted_at', null)
-          .select('id')
-        if (assignErr) {
-          console.error(`auto-dispatch assign for order ${order.id}:`, assignErr)
-          continue
-        }
-        if (!assignedRows?.length) continue
-        await adminClient.from('order_timeline').insert({
-          order_id: order.id,
-          event_type: 'mitra_assigned',
-          status_before: 'waiting_mitra',
-          status_after: 'waiting_mitra',
-          details: { mitra_id: top.mitra_id, source: 'auto_dispatch' },
-          triggered_by: 'system',
-        })
-        // Push tawaran: trigger DB hanya jalan saat status berubah, assign
-        // sistem tetap waiting_mitra, jadi enqueue manual untuk mitra ini.
-        const { data: mitraOwner } = await adminClient
-          .from('mitras')
-          .select('user_id')
-          .eq('id', top.mitra_id)
-          .maybeSingle()
-        if (mitraOwner?.user_id) {
-          await adminClient.from('push_outbox').insert({
-            user_id: mitraOwner.user_id,
-            title: 'Pesanan baru ditawarkan ke Anda',
-            body: `Pesanan ${order.order_number ?? ''} menunggu persetujuan Anda. Segera terima sebelum batas waktu.`,
-            data: { order_id: order.id, status: 'waiting_mitra', recipient: 'mitra', source: 'auto_dispatch' },
-          })
-        }
-      }
+      await runSegmentDispatch(adminClient)
+      // Antrean exhausted -> notifikasi + eskalasi admin (PR-17).
+      await runExhaustedEscalation(adminClient)
+      // Serah terima tanpa check-in pengganti -> eskalasi admin (PR-18).
+      await runHandoverEscalation(adminClient)
     } catch (dispatchErr) {
-      console.error('auto-dispatch error:', dispatchErr)
+      console.error('segment dispatch error:', dispatchErr)
     }
 
     // No-show (ADR-0001): mitra belum tiba setelah jadwal mulai + 60 menit.

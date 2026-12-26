@@ -40,14 +40,14 @@ export default function RejectPaymentButton({
         refundUser,
       });
       if (res.success) {
-        toast.success("Pembayaran Ditolak", "Pembayaran telah ditolak.");
+        toast.success("Bukti ditolak", "Alasan terkirim ke customer untuk unggah ulang.");
         setIsOpen(false);
         await onSuccess();
       } else {
         toast.error("Gagal Menolak Pembayaran", res.error || "Terjadi kesalahan.");
       }
     } catch (err) {
-      toast.error("Error Sistem", err instanceof Error ? err.message : "Gagal menghubungi server.");
+      toast.error("Gagal menghubungi server", err instanceof Error ? err.message : "Gagal menghubungi server.");
     } finally {
       setIsPending(false);
     }
@@ -59,32 +59,32 @@ export default function RejectPaymentButton({
         type="button"
         onClick={() => { setReason(""); setRefundUser(false); setIsOpen(true); }}
         disabled={isPending || disabled}
-        className="flex-1 flex items-center justify-center rounded-xl py-3.5 px-6 gap-2 border-2 border-red-500 text-red-500 hover:bg-red-50 transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none font-semibold text-sm motion-reduce:transition-none"
+        className="flex-1 flex items-center justify-center rounded-control min-h-[48px] py-3 px-6 gap-2 border-2 border-danger text-danger hover:bg-danger-soft transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none font-semibold text-sm motion-reduce:transition-none"
       >
         <X size={18} />
-        <span>Tolak</span>
+        <span>Bukti Tidak Cocok</span>
       </button>
 
       {isOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-brand-navy/40 backdrop-blur-sm animate-[fadeIn_0.2s_ease-out] motion-reduce:animate-none"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm animate-[fadeIn_0.2s_ease-out] motion-reduce:animate-none"
           onClick={closeModal}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden"
+            className="w-full max-w-md rounded-card bg-white shadow-xl border border-line overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
-            aria-label="Tolak Pembayaran"
+            aria-label="Bukti Tidak Cocok"
           >
-            <div className="flex items-start gap-4 p-6 border-b border-slate-100">
-              <div className="flex items-center justify-center w-12 h-12 rounded-full bg-red-50 shrink-0">
-                <AlertTriangle size={22} className="text-red-500" />
+            <div className="flex items-start gap-4 p-6 border-b border-line">
+              <div className="flex items-center justify-center w-12 h-12 rounded-full bg-danger-soft shrink-0">
+                <AlertTriangle size={22} className="text-danger" />
               </div>
               <div className="flex flex-col gap-0.5 flex-1">
-                <h3 className="font-serif font-bold text-brand-navy text-lg">Tolak Pembayaran</h3>
-                <p className="text-gray-500 text-sm leading-relaxed">
-                  Berikan alasan penolakan. Pesan ini akan dilihat oleh pemesan.
+                <h3 className="font-bold text-ink text-lg">Bukti Tidak Cocok</h3>
+                <p className="text-muted text-sm leading-relaxed">
+                  Alasan wajib diisi dan terkirim ke customer. Customer dapat mengunggah ulang bukti pembayaran.
                 </p>
               </div>
               <button
@@ -92,7 +92,7 @@ export default function RejectPaymentButton({
                 onClick={closeModal}
                 disabled={isPending}
                 aria-label="Tutup"
-                className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50"
+                className="text-muted hover:text-muted transition-colors disabled:opacity-50"
               >
                 <X size={20} />
               </button>
@@ -100,8 +100,8 @@ export default function RejectPaymentButton({
 
             <div className="p-6 flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="reject-reason" className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-                  Alasan Penolakan
+                <label htmlFor="reject-reason" className="text-sm font-bold text-muted uppercase tracking-wider">
+                  Alasan bukti tidak cocok (wajib)
                 </label>
                 <textarea
                   id="reject-reason"
@@ -110,21 +110,21 @@ export default function RejectPaymentButton({
                   rows={4}
                   autoFocus
                   placeholder="Contoh: Bukti transfer tidak sesuai dengan nominal tagihan."
-                  className="w-full rounded-xl border border-slate-300 p-3 text-sm text-brand-navy placeholder:text-gray-400 outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100 transition-all resize-none"
+                  className="w-full rounded-control border border-line p-3 text-sm text-ink placeholder:text-muted outline-none focus:border-danger focus:ring-2 focus:ring-line transition-all resize-none"
                 />
-                <span className="text-[11px] text-gray-400">Minimal 5 karakter.</span>
+                <span className="text-[13px] text-muted">Minimal 5 karakter.</span>
               </div>
 
-              <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 cursor-pointer hover:bg-slate-50 transition-colors">
+              <label className="flex items-center gap-3 rounded-control border border-line p-3 cursor-pointer hover:bg-page transition-colors">
                 <input
                   type="checkbox"
                   checked={refundUser}
                   onChange={(e) => setRefundUser(e.target.checked)}
-                  className="w-4 h-4 accent-red-500"
+                  className="w-4 h-4 accent-danger"
                 />
                 <span className="flex flex-col">
-                  <span className="text-sm font-medium text-brand-navy">Tandai untuk pengembalian dana</span>
-                  <span className="text-[11px] text-gray-400">Aktifkan bila pemesan sudah terlanjur mentransfer.</span>
+                  <span className="text-sm font-medium text-ink">Tandai untuk pengembalian dana</span>
+                  <span className="text-[13px] text-muted">Aktifkan bila pemesan sudah terlanjur mentransfer.</span>
                 </span>
               </label>
             </div>
@@ -134,7 +134,7 @@ export default function RejectPaymentButton({
                 type="button"
                 onClick={closeModal}
                 disabled={isPending}
-                className="flex-1 rounded-xl py-3 px-4 font-semibold text-sm text-gray-600 border border-slate-300 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                className="flex-1 rounded-control py-3 px-4 font-semibold text-sm text-muted border border-line hover:bg-page transition-colors disabled:opacity-50"
               >
                 Batal
               </button>
@@ -142,10 +142,10 @@ export default function RejectPaymentButton({
                 type="button"
                 onClick={handleSubmit}
                 disabled={isPending}
-                className="flex-1 flex items-center justify-center gap-2 rounded-xl py-3 px-4 font-semibold text-sm text-white bg-red-500 hover:bg-red-600 transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
+                className="flex-1 flex items-center justify-center gap-2 rounded-control py-3 px-4 font-semibold text-sm text-white bg-danger hover:bg-danger transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
               >
                 {isPending ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none" /> : <X size={16} />}
-                Tolak Pembayaran
+                Bukti Tidak Cocok
               </button>
             </div>
           </div>

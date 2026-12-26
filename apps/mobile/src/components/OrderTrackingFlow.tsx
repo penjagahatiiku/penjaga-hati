@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
+import { normalizeOrderStatus } from '@penjaga-hati/utils';
 
 /**
  * Stepper alur layanan gaya "tracking Shopee" — 4 fase sesuai alur kerja mitra.
@@ -52,10 +53,10 @@ interface Phase {
 // Ranking progres status order (naik = makin jauh).
 const STATUS_RANK: Record<string, number> = {
   pending_payment: 0,
+  verifying_payment: 0,
   waiting_mitra: 0,
   accepted: 1,
   in_transit: 1,
-  transit: 1,
   arrived: 2,
   in_progress: 3,
   service_done: 4,
@@ -98,15 +99,16 @@ const PHASES: Phase[] = [
 ];
 
 /** Petunjuk kontekstual untuk fase yang sedang aktif, per status. */
-function activeHint(status: string, mitraName: string): string {
-  switch (status) {
+function activeHint(rawStatus: string, mitraName: string): string {
+  switch (normalizeOrderStatus(rawStatus)) {
     case 'pending_payment':
-      return 'Menunggu pembayaran Anda diverifikasi.';
+      return 'Selesaikan pembayaran agar pesanan diproses.';
+    case 'verifying_payment':
+      return 'Bukti pembayaran diterima, admin sedang memeriksa.';
     case 'waiting_mitra':
       return 'Sedang mencarikan mitra pendamping terbaik untuk Anda.';
     case 'accepted':
     case 'in_transit':
-    case 'transit':
       return `${mitraName} sedang menuju lokasi Anda.`;
     case 'arrived':
       return `${mitraName} sudah di lokasi, menunggu memulai pendampingan.`;
@@ -218,7 +220,7 @@ interface OrderTrackingFlowProps {
 }
 
 export default function OrderTrackingFlow({ status, mitraName, timeline, photos }: OrderTrackingFlowProps) {
-  const rank = STATUS_RANK[status] ?? 0;
+  const rank = STATUS_RANK[normalizeOrderStatus(status)] ?? 0;
   const isCancelled = status === 'cancelled';
 
   // Kelompokkan foto per step laporan mitra.

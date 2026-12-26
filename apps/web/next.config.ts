@@ -3,6 +3,8 @@ import path from "path";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Kamus status bersama (PR-21) berupa sumber TS di packages/utils.
+  transpilePackages: ["@penjaga-hati/utils"],
   async headers() {
     return [{
       source: "/_next/static/:path*",

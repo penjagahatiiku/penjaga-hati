@@ -20,11 +20,13 @@ BEGIN
     RAISE EXCEPTION 'owner-scoped upload policy missing';
   END IF;
 
-  IF NOT EXISTS (
+  -- PR-05: trigger payment-before-mitra sengaja dihapus (keputusan rencana
+  -- Tugas 0.5); gerbang penugasan ditegakkan server action, bukan trigger.
+  IF EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgname = 'trg_orders_payment_before_mitra' AND NOT tgisinternal
   ) THEN
-    RAISE EXCEPTION 'payment-before-mitra trigger missing';
+    RAISE EXCEPTION 'payment-before-mitra trigger must be removed by PR-05';
   END IF;
 
   IF NOT EXISTS (

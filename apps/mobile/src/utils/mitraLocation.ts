@@ -28,6 +28,11 @@ export async function captureAndSaveMitraLocation(userId: string): Promise<Captu
       .update({
         latitude: pos.coords.latitude,
         longitude: pos.coords.longitude,
+        // Akurasi GPS titik ini (PR-19), null bila perangkat tidak melapor.
+        location_accuracy_meters:
+          pos.coords.accuracy != null && Number.isFinite(pos.coords.accuracy) && pos.coords.accuracy >= 0
+            ? Math.min(pos.coords.accuracy, 10000)
+            : null,
         location_updated_at: new Date().toISOString(),
       })
       .eq('user_id', userId)

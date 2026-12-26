@@ -83,9 +83,9 @@ export default function OrderActionButtons({
   const isWaiting = status === "waiting_mitra";
 
   return (
-    <div className="flex flex-col items-end gap-2 text-xs">
+    <div className="flex flex-col items-end gap-2 text-sm">
       {loading && (
-        <div className="flex items-center gap-1.5 text-slate-500 font-medium py-1">
+        <div className="flex items-center gap-1.5 text-muted font-medium py-1">
           <Loader2 size={14} className="animate-spin text-brand-evergreen" />
           <span>Memproses...</span>
         </div>
@@ -98,7 +98,7 @@ export default function OrderActionButtons({
             <div className="relative">
               <button
                 onClick={() => setShowAssignDropdown(!showAssignDropdown)}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-navy hover:bg-slate-800 text-white font-bold transition-all shadow-md shadow-slate-900/10 cursor-pointer"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-navy hover:bg-page text-white font-bold transition-all shadow-md shadow-slate-900/10 cursor-pointer"
               >
                 <UserPlus size={12} />
                 <span>{currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}</span>
@@ -106,14 +106,14 @@ export default function OrderActionButtons({
               </button>
 
               {showAssignDropdown && (
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-100 p-3 z-50 flex flex-col gap-2.5">
-                  <span className="font-bold text-[10px] uppercase text-slate-400 tracking-wider">
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-line p-3 z-50 flex flex-col gap-2.5">
+                  <span className="font-bold text-[13px] uppercase text-muted tracking-wider">
                     Pilih Mitra Pendamping
                   </span>
                   <select
                     value={selectedMitraId}
                     onChange={(e) => setSelectedMitraId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-xs outline-none focus:ring-2 focus:ring-brand-evergreen/20"
+                    className="w-full bg-page border border-line rounded-xl py-2 px-3 text-sm outline-none focus:ring-2 focus:ring-brand-evergreen/20"
                   >
                     <option value="">Pilih Mitra...</option>
                     {availableMitras.map((m) => {
@@ -128,14 +128,14 @@ export default function OrderActionButtons({
                   <div className="flex items-center justify-end gap-2 pt-1">
                     <button
                       onClick={() => setShowAssignDropdown(false)}
-                      className="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-500 font-semibold"
+                      className="px-2.5 py-1.5 rounded-lg hover:bg-page text-muted font-semibold"
                     >
                       Batal
                     </button>
                     <button
                       onClick={handleAssignMitra}
                       disabled={!selectedMitraId}
-                      className="px-3 py-1.5 rounded-lg bg-brand-evergreen hover:bg-emerald-600 disabled:opacity-50 text-white font-bold"
+                      className="px-3 py-1.5 rounded-lg bg-brand-evergreen hover:bg-success disabled:opacity-50 text-white font-bold"
                     >
                       Simpan
                     </button>
@@ -149,7 +149,7 @@ export default function OrderActionButtons({
           {isActive && (
             <button
               onClick={() => handleUpdateStatus("completed", "menyelesaikan")}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold transition-all shadow-md shadow-emerald-500/10 cursor-pointer"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-success hover:bg-success text-white font-bold transition-all shadow-md shadow-emerald-500/10 cursor-pointer"
             >
               <CheckCircle size={12} />
               <span>Selesaikan</span>
@@ -168,7 +168,7 @@ export default function OrderActionButtons({
       )}
 
       {isFinished && (
-        <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+        <span className="text-[13px] font-black uppercase text-muted tracking-wider">
           Tidak ada aksi
         </span>
       )}

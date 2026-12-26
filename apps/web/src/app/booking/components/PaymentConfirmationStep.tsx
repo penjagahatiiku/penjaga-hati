@@ -1,233 +1,334 @@
-import { ArrowLeft, CheckCircle2, CreditCard, Loader2, UploadCloud, FileText } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import type { BookingHospital, BookingMitra, BookingPackage } from "./booking-props";
+import Link from "next/link";
+import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/States";
+import { Timeline } from "@/components/ui/Timeline";
+import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
+import { packageDurationLabel, packageShiftLabel, segmentPreview } from "@/lib/packages";
+import type { BookingHospital, BookingPackage } from "./booking-props";
 
 interface PaymentConfirmationStepProps {
   formData: {
     patientName: string;
     patientAge: string;
+    patientGender: string;
     hospitalId: string;
     roomNumber: string;
     diagnosis: string;
-    mitraId: string;
+    mitraGender: string;
     packageId: string;
-    durationHours: string;
     startDate: string;
     startTime: string;
     paymentProof: File | null;
+    consentTerms: boolean;
+    consentHealthData: boolean;
   };
   hospitals: BookingHospital[];
-  mitras: BookingMitra[];
   packages: BookingPackage[];
   handleFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  handleChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handlePrev: () => void;
   handleSubmit: () => Promise<void>;
   isSubmitting: boolean;
+  submitError: string;
 }
 
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-2 py-2">
+      <dt className="text-base text-muted">{label}</dt>
+      <dd className="text-right text-base font-semibold text-ink">{value}</dd>
+    </div>
+  );
+}
+
+/**
+ * Booking langkah 3 (PR-29, Bagian 6.2): ringkasan pasien, RS,
+ * jadwal, segmen, rincian harga baris per baris, metode pembayaran,
+ * unggah bukti, persetujuan, tombol utama
+ * "Buat Pesanan dan Bayar Rp..." dengan nominal sebenarnya.
+ */
 export default function PaymentConfirmationStep({
   formData,
   hospitals,
-  mitras,
   packages,
   handleFileChange,
+  handleChange,
   handlePrev,
   handleSubmit,
   isSubmitting,
+  submitError,
 }: PaymentConfirmationStepProps) {
-  const selectedHospital = hospitals.find(h => h.id === formData.hospitalId);
-  const selectedMitra = mitras.find(m => m.id === formData.mitraId);
-  const mitraUser = Array.isArray(selectedMitra?.users) ? selectedMitra.users[0] : selectedMitra?.users;
-  const selectedPackage = packages.find(p => p.id === formData.packageId);
+  const selectedHospital = hospitals.find((h) => h.id === formData.hospitalId);
+  const selectedPackage = packages.find((p) => p.id === formData.packageId);
+  const total = Number(selectedPackage?.customer_price ?? 0);
+  const segments = selectedPackage
+    ? segmentPreview(selectedPackage, formData.startDate, formData.startTime)
+    : [];
+  const startIso =
+    formData.startDate && formData.startTime
+      ? new Date(`${formData.startDate}T${formData.startTime}:00+07:00`).toISOString()
+      : null;
 
-  // Preview bukti transfer (khusus gambar). PDF ditampilkan sebagai ikon.
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [fileError, setFileError] = useState("");
   const isImage = formData.paymentProof?.type.startsWith("image/");
 
   useEffect(() => {
     if (formData.paymentProof && isImage) {
       const url = URL.createObjectURL(formData.paymentProof);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch/sync eksternal saat mount
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- pratinjau berkas lokal
       setPreviewUrl(url);
       return () => URL.revokeObjectURL(url);
     }
     setPreviewUrl(null);
   }, [formData.paymentProof, isImage]);
 
+  function onFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const allowed = ["image/png", "image/jpeg", "application/pdf"];
+    if (!allowed.includes(file.type)) {
+      setFileError("Berkas harus gambar PNG atau JPG, atau PDF. Pilih berkas lain.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFileError("Ukuran berkas melebihi 5 MB. Perkecil berkas lalu unggah lagi.");
+      event.target.value = "";
+      return;
+    }
+    setFileError("");
+    handleFileChange(event);
+  }
+
+  const missing: string[] = [];
+  if (!formData.paymentProof) missing.push("unggah bukti pembayaran");
+  if (!formData.consentTerms) missing.push("centang persetujuan syarat dan privasi");
+  if (!formData.consentHealthData) missing.push("centang persetujuan data kesehatan");
+  const canSubmit = missing.length === 0 && !isSubmitting && total > 0;
+
   return (
-    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex flex-col gap-1.5 mb-7">
-        <h1 className="font-extrabold text-indigo-950 text-2xl">Konfirmasi & Pembayaran</h1>
-        <p className="text-slate-500 text-sm">Tinjau kembali data pesanan Anda dan selesaikan pembayaran transfer</p>
-      </div>
+    <div>
+      <h1 className="text-2xl font-bold text-ink">Ringkasan dan Pembayaran</h1>
+      <p className="mt-2 text-base leading-relaxed text-muted">
+        Periksa ringkasan ini sebelum membayar. Total tidak berubah sesudah bukti pembayaran
+        diunggah.
+      </p>
 
-      <div className="bg-slate-50 rounded-2xl p-6 border border-slate-200 mb-8 space-y-6">
-        <div>
-          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Informasi Pasien</h3>
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <p className="text-slate-400 text-xs mb-0.5">Nama Pasien</p>
-              <p className="font-bold text-indigo-950">{formData.patientName || "-"}</p>
-            </div>
-            <div>
-              <p className="text-slate-400 text-xs mb-0.5">Usia Pasien</p>
-              <p className="font-bold text-indigo-950">{formData.patientAge || "-"} Tahun</p>
-            </div>
-            <div>
-              <p className="text-slate-400 text-xs mb-0.5">Rumah Sakit</p>
-              <p className="font-bold text-indigo-950">{selectedHospital?.name || "-"}</p>
-            </div>
-            <div>
-              <p className="text-slate-400 text-xs mb-0.5">Kamar / Bangsal</p>
-              <p className="font-bold text-indigo-950">{formData.roomNumber || "-"}</p>
-            </div>
+      {submitError ? (
+        <div className="mt-5">
+          <Notice tone="danger">{submitError}</Notice>
+        </div>
+      ) : null}
+
+      <section aria-labelledby="ringkasan-judul" className="mt-6 rounded-card border border-line bg-page px-5 py-5">
+        <h2 id="ringkasan-judul" className="text-lg font-bold text-ink">
+          Ringkasan pesanan
+        </h2>
+        <dl className="mt-2 divide-y divide-line">
+          <SummaryRow
+            label="Pasien"
+            value={`${formData.patientName || "-"}, ${formData.patientAge || "-"} tahun${formData.patientGender ? `, ${formData.patientGender}` : ""}`}
+          />
+          <SummaryRow
+            label="Rumah sakit"
+            value={`${selectedHospital?.name || "-"}${formData.roomNumber ? `, ${formData.roomNumber}` : ""}`}
+          />
+          <SummaryRow label="Kondisi umum" value={formData.diagnosis || "-"} />
+          <SummaryRow label="Mulai" value={startIso ? formatTanggalJamWib(startIso) : "-"} />
+          <SummaryRow
+            label="Paket"
+            value={selectedPackage ? `Paket ${packageDurationLabel(selectedPackage)}` : "-"}
+          />
+          {formData.mitraGender ? (
+            <SummaryRow label="Preferensi mitra" value={formData.mitraGender} />
+          ) : null}
+        </dl>
+        {selectedPackage ? (
+          <p className="mt-3 text-base leading-relaxed text-muted">{packageShiftLabel(selectedPackage)}</p>
+        ) : null}
+        {segments.length > 0 ? (
+          <div className="mt-4">
+            <Timeline
+              ariaLabel="Segmen shift pesanan"
+              steps={segments.map((segment) => ({
+                id: String(segment.index),
+                title: `Shift ${segment.index}`,
+                state: segment.index === 1 ? "berjalan" : "berikutnya",
+                time: `${formatTanggalJamWib(segment.startsAt.toISOString())} sampai ${formatTanggalJamWib(segment.endsAt.toISOString())}`,
+              }))}
+            />
           </div>
-        </div>
+        ) : null}
+        <p className="mt-4 text-base leading-relaxed text-ink">
+          Mitra ditugaskan sesudah pembayaran terverifikasi. Anda bisa melihat nama mitra dan
+          statusnya di detail pesanan.
+        </p>
+      </section>
 
-        <div className="w-full h-px bg-slate-200" />
-
-        <div>
-          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Detail Pendampingan</h3>
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <p className="text-slate-400 text-xs mb-0.5">Paket Layanan</p>
-              <p className="font-bold text-rose-500">{selectedPackage?.name || "-"}</p>
-            </div>
-            <div className="col-span-2">
-              <p className="text-slate-400 text-xs mb-1.5">Mitra Ditunjuk</p>
-              <div className="flex items-center gap-3">
-                {mitraUser?.avatar_url ? (
-                  <Image
-                    src={mitraUser.avatar_url}
-                    alt={mitraUser?.full_name || "Mitra"}
-                    width={40} height={40} className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
-                  />
-                ) : (
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0 ${
-                    selectedMitra?.gender === "Perempuan" ? "bg-pink-500" : "bg-blue-500"
-                  }`}>
-                    {(mitraUser?.full_name || "M").charAt(0)}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="font-bold text-indigo-950 truncate">{mitraUser?.full_name || "-"}</p>
-                  {selectedMitra?.specializations && selectedMitra.specializations.length > 0 && (
-                    <p className="text-[11px] text-slate-500 truncate">
-                      {selectedMitra.specializations.slice(0, 2).join(", ")}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-            <div>
-              <p className="text-slate-400 text-xs mb-0.5">Waktu Mulai</p>
-              <p className="font-bold text-indigo-950">{formData.startDate} pukul {formData.startTime}</p>
-            </div>
-            <div>
-              <p className="text-slate-400 text-xs mb-0.5">Total Tagihan</p>
-              <p className="font-black text-rose-500 text-base">
-                Rp {Number(selectedPackage?.base_price ?? selectedPackage?.price_per_unit ?? 0).toLocaleString('id-ID')}
-              </p>
-            </div>
+      <section aria-labelledby="rincian-judul" className="mt-6 rounded-card border border-line bg-surface px-5 py-5">
+        <h2 id="rincian-judul" className="text-lg font-bold text-ink">
+          Rincian harga
+        </h2>
+        <dl className="mt-2">
+          <div className="flex flex-wrap justify-between gap-2 py-2">
+            <dt className="text-base text-muted">
+              Harga paket {selectedPackage ? packageDurationLabel(selectedPackage) : ""}
+            </dt>
+            <dd className="text-base font-semibold text-ink">{formatRupiah(total)}</dd>
           </div>
-        </div>
-      </div>
+          <div className="flex flex-wrap justify-between gap-2 py-2">
+            <dt className="text-base text-muted">Biaya layanan</dt>
+            <dd className="text-base font-semibold text-ink">Sudah termasuk dalam harga paket</dd>
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 py-2">
+            <dt className="text-base text-muted">Biaya metode pembayaran</dt>
+            <dd className="text-base font-semibold text-ink">
+              Transfer bank manual, tanpa biaya tambahan dari Penjaga Hati
+            </dd>
+          </div>
+          <div className="mt-2 flex flex-wrap justify-between gap-2 border-t border-line pt-3">
+            <dt className="text-lg font-bold text-ink">Total yang dibayar</dt>
+            <dd className="text-lg font-bold text-brand-strong">{formatRupiah(total)}</dd>
+          </div>
+        </dl>
+      </section>
 
-      <div className="bg-white rounded-2xl p-6 border border-indigo-100 mb-8 shadow-sm">
-        <div className="flex items-center gap-2 mb-4">
-          <CreditCard className="text-indigo-600 w-5 h-5" />
-          <h3 className="font-bold text-indigo-950 text-base">Instruksi Transfer Bank</h3>
-        </div>
+      <section aria-labelledby="bayar-judul" className="mt-6 rounded-card border border-line bg-surface px-5 py-5">
+        <h2 id="bayar-judul" className="text-lg font-bold text-ink">
+          Transfer bank dan unggah bukti
+        </h2>
+        <p className="mt-3 text-base leading-relaxed text-muted">
+          Transfer sebesar <strong className="text-ink">{formatRupiah(total)}</strong> ke rekening
+          resmi Penjaga Hati:
+        </p>
+        <p className="mt-3 rounded-control bg-brand-soft px-4 py-3 text-lg font-bold text-ink">
+          BCA 8830 1928 44
+          <span className="block text-base font-semibold text-brand-strong">
+            atas nama PT Penjaga Hati Indonesia
+          </span>
+        </p>
 
-        <div className="bg-indigo-50/60 rounded-xl p-4 mb-5 border border-indigo-100">
-          <p className="text-xs text-slate-600 mb-2">Silakan lakukan transfer sesuai nominal tagihan ke rekening resmi Penjaga Hati:</p>
-          <div className="font-mono font-black text-xl text-indigo-950">BCA — 8830 1928 44</div>
-          <p className="text-xs text-indigo-600 font-bold mt-1">a.n. PT Penjaga Hati Indonesia</p>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label className="font-bold text-indigo-950 text-xs uppercase tracking-wider">
-            Unggah Bukti Transfer <span className="text-rose-500">*</span>
+        <div className="mt-5">
+          <label htmlFor="paymentProof" className="mb-1 block text-sm font-semibold text-ink">
+            Bukti pembayaran <span className="text-danger">(wajib)</span>
           </label>
-          <label className={`flex flex-col items-center justify-center w-full min-h-[8rem] border-2 border-dashed rounded-2xl cursor-pointer transition-all overflow-hidden ${
-            formData.paymentProof ? 'border-emerald-500 bg-emerald-50/50' : 'border-slate-300 bg-slate-50 hover:bg-slate-100'
-          }`}>
-            <div className="flex flex-col items-center justify-center py-5 px-4 w-full">
-              {formData.paymentProof ? (
-                <>
-                  {isImage && previewUrl ? (
-                    <Image
-                      src={previewUrl}
-                      alt="Preview bukti transfer"
-                      width={96} height={96} className="w-24 h-24 object-cover rounded-xl border border-emerald-200 shadow-sm mb-3"
-                    />
-                  ) : (
-                    <div className="w-16 h-16 rounded-xl bg-emerald-100 flex items-center justify-center mb-3">
-                      <FileText className="w-8 h-8 text-emerald-600" />
-                    </div>
-                  )}
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <p className="text-xs font-bold text-emerald-700 max-w-[220px] truncate">{formData.paymentProof.name}</p>
-                  </div>
-                  <p className="text-[10px] text-emerald-600/70 mt-1">Klik untuk mengganti file</p>
-                </>
-              ) : (
-                <>
-                  <UploadCloud className="w-8 h-8 mb-2 text-slate-400" />
-                  <p className="mb-1 text-xs text-slate-600"><span className="font-bold text-emerald-600">Klik untuk unggah file</span> atau drag & drop</p>
-                  <p className="text-[10px] text-slate-400">PNG, JPG, PDF (Maks. 5MB)</p>
-                </>
-              )}
-            </div>
-            <input type="file" className="hidden" accept="image/png, image/jpeg, application/pdf" onChange={handleFileChange} />
-          </label>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between pt-6 border-t border-slate-100">
-        <button 
-          type="button"
-          onClick={handlePrev} 
-          className="rounded-full py-3.5 px-6 border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50 transition-colors text-xs flex items-center gap-2"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Ubah Paket</span>
-        </button>
-        {formData.paymentProof ? (
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-            className="flex items-center rounded-full py-3.5 px-8 gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-lg shadow-emerald-200 disabled:opacity-50 transition-all"
+          <p id="paymentProof-bantuan" className="mb-2 text-sm text-muted">
+            Gambar PNG atau JPG, atau PDF, maksimum 5 MB. Berkas dapat diganti sebelum pesanan
+            dibuat.
+          </p>
+          <label
+            className={`flex min-h-[120px] cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-5 text-center ${
+              formData.paymentProof ? "border-brand bg-brand-soft" : "border-line bg-page hover:bg-brand-soft"
+            }`}
           >
-            {isSubmitting ? (
+            {formData.paymentProof ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin text-white" />
-                <span>Memproses Pesanan...</span>
+                {isImage && previewUrl ? (
+                  <Image
+                    src={previewUrl}
+                    alt="Pratinjau bukti pembayaran yang dipilih"
+                    width={120}
+                    height={120}
+                    className="mb-3 h-28 w-28 rounded-card border border-line object-cover"
+                  />
+                ) : null}
+                <span className="max-w-full truncate text-base font-semibold text-ink">
+                  {formData.paymentProof.name}
+                </span>
+                <span className="mt-1 text-sm text-muted">Ketuk untuk mengganti berkas</span>
               </>
             ) : (
               <>
-                <span>Kirim Pesanan & Bukti TF</span>
-                <CheckCircle2 className="w-4 h-4" />
+                <span className="text-base font-semibold text-brand-strong">Pilih berkas bukti pembayaran</span>
+                <span className="mt-1 text-sm text-muted">PNG, JPG, atau PDF, maksimum 5 MB</span>
               </>
             )}
-          </button>
-        ) : (
-          <button 
-            type="button"
-            disabled 
-            className="flex items-center rounded-full py-3.5 px-8 gap-2 bg-slate-200 text-slate-400 font-bold text-xs cursor-not-allowed"
-          >
-            <span>Upload Bukti TF Dulu</span>
-          </button>
-        )}
+            <input
+              id="paymentProof"
+              type="file"
+              accept="image/png,image/jpeg,application/pdf"
+              onChange={onFileChange}
+              aria-describedby="paymentProof-bantuan"
+              aria-invalid={fileError ? true : undefined}
+              className="sr-only"
+            />
+          </label>
+          {fileError ? (
+            <p role="alert" className="mt-2 text-sm font-medium text-danger">
+              {fileError}
+            </p>
+          ) : null}
+        </div>
+      </section>
+
+      <fieldset className="mt-6 rounded-card border border-line bg-surface px-5 py-5">
+        <legend className="px-1 text-base font-bold text-ink">Persetujuan</legend>
+        <div className="flex items-start gap-3">
+          <input
+            id="consentTerms"
+            name="consentTerms"
+            type="checkbox"
+            required
+            checked={formData.consentTerms}
+            onChange={handleChange}
+            className="mt-1 h-6 w-6 shrink-0 accent-[#0e6b5c]"
+          />
+          <label htmlFor="consentTerms" className="text-base leading-relaxed text-ink">
+            Saya menyetujui{" "}
+            <Link href="/syarat" target="_blank" className="font-semibold text-brand-strong underline">
+              Syarat Layanan
+            </Link>
+            ,{" "}
+            <Link href="/privasi" target="_blank" className="font-semibold text-brand-strong underline">
+              Kebijakan Privasi
+            </Link>
+            , dan{" "}
+            <Link href="/refund" target="_blank" className="font-semibold text-brand-strong underline">
+              Kebijakan Refund
+            </Link>{" "}
+            PT Penjaga Hati Indonesia. Teks ketiga halaman itu masih draf menunggu tim hukum.
+          </label>
+        </div>
+        <div className="mt-4 flex items-start gap-3">
+          <input
+            id="consentHealthData"
+            name="consentHealthData"
+            type="checkbox"
+            required
+            checked={formData.consentHealthData}
+            onChange={handleChange}
+            className="mt-1 h-6 w-6 shrink-0 accent-[#0e6b5c]"
+          />
+          <label htmlFor="consentHealthData" className="text-base leading-relaxed text-ink">
+            Saya menyetujui pemrosesan data kesehatan pasien yang saya isi pada pesanan ini untuk
+            keperluan pendampingan, termasuk dibagikan kepada mitra yang ditugaskan dan admin yang
+            menangani pesanan. Rinciannya ada pada{" "}
+            <Link href="/privasi" target="_blank" className="font-semibold text-brand-strong underline">
+              Kebijakan Privasi
+            </Link>
+            .
+          </label>
+        </div>
+      </fieldset>
+
+      <div className="mt-8 border-t border-line pt-6">
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+          <Button variant="secondary" onClick={handlePrev} disabled={isSubmitting}>
+            Ubah Jadwal atau Paket
+          </Button>
+          <Button onClick={handleSubmit} disabled={!canSubmit} className="w-full sm:w-auto">
+            {isSubmitting ? "Membuat pesanan..." : `Buat Pesanan dan Bayar ${formatRupiah(total)}`}
+          </Button>
+        </div>
+        {missing.length > 0 ? (
+          <p className="mt-3 text-right text-sm text-muted">
+            Sebelum membuat pesanan: {missing.join(", ")}.
+          </p>
+        ) : null}
       </div>
     </div>
   );
 }
-
-
-
-

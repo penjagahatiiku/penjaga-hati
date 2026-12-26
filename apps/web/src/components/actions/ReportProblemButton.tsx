@@ -1,46 +1,91 @@
 "use client";
 
 import { useState } from "react";
-import { Flag, Loader2 } from "lucide-react";
 import { createDisputeAction } from "@/utils/server/disputes";
-import { toast } from "@/utils/toast";
+import { Button } from "@/components/ui/Button";
+import { TextAreaField, TextField } from "@/components/ui/Field";
+import { Notice } from "@/components/ui/States";
 
+/**
+ * Ajukan Sengketa (PR-29, Bagian 6.2): label persis rencana, alasan
+ * dan detail berlabel permanen, hasil tampil di halaman.
+ */
 export default function ReportProblemButton({ orderId }: { orderId: string }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [desc, setDesc] = useState("");
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
 
-  const submit = async () => {
-    if (reason.trim().length < 3) { toast.error("Alasan laporan terlalu pendek"); return; }
-    setPending(true);
-    const res = await createDisputeAction(orderId, reason, desc);
-    setPending(false);
-    if (res.success) {
-      toast.success("Laporan terkirim", "Admin akan menindaklanjuti laporan Anda.");
-      setOpen(false); setReason(""); setDesc("");
-    } else {
-      toast.error("Gagal mengirim laporan", res.error || "Terjadi kesalahan");
+  async function submit() {
+    if (reason.trim().length < 3) {
+      setError("Tulis alasan sengketa, minimal 3 karakter, contoh mitra tidak datang.");
+      return;
     }
-  };
+    setPending(true);
+    setError("");
+    try {
+      const result = await createDisputeAction(orderId, reason.trim(), desc.trim());
+      if (!result.success) {
+        setError(result.error || "Sengketa gagal terkirim. Coba lagi, atau hubungi admin.");
+        return;
+      }
+      setDone(true);
+    } catch {
+      setError("Sengketa gagal terkirim. Periksa koneksi lalu coba lagi.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (done) {
+    return (
+      <Notice tone="warning">
+        Sengketa terkirim. Admin memproses laporan Anda dan status pesanan menjadi Dalam Sengketa.
+      </Notice>
+    );
+  }
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">
-        <Flag size={14} /> Laporkan Masalah
-      </button>
+      <Button variant="secondary" onClick={() => setOpen(true)} className="w-full">
+        Ajukan Sengketa
+      </Button>
     );
   }
 
   return (
-    <div className="w-full rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Alasan laporan (mis. mitra tidak datang)" className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-      <textarea value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Detail masalah (opsional)" rows={3} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-      <div className="flex gap-2">
-        <button type="button" onClick={submit} disabled={pending} className="flex items-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
-          {pending && <Loader2 size={14} className="animate-spin" />} Kirim Laporan
-        </button>
-        <button type="button" onClick={() => setOpen(false)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600">Batal</button>
+    <div className="rounded-card border border-line bg-surface px-4 py-4">
+      <h3 className="text-base font-bold text-ink">Ajukan Sengketa</h3>
+      <p className="mt-1 text-base leading-relaxed text-muted">
+        Ceritakan masalahnya. Admin memeriksa catatan shift dan pembayaran sebelum memutuskan.
+      </p>
+      <div className="mt-4 flex flex-col gap-4">
+        <TextField
+          id="disputeReason"
+          label="Alasan sengketa"
+          required
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          placeholder="Contoh: mitra tidak datang"
+          error={error || undefined}
+        />
+        <TextAreaField
+          id="disputeDetail"
+          label="Detail masalah (opsional)"
+          value={desc}
+          onChange={(event) => setDesc(event.target.value)}
+          maxLength={1000}
+        />
+      </div>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+        <Button onClick={submit} disabled={pending} className="flex-1">
+          {pending ? "Mengirim sengketa..." : "Kirim Sengketa"}
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending} className="flex-1">
+          Batal
+        </Button>
       </div>
     </div>
   );

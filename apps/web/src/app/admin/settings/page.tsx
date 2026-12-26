@@ -4,11 +4,11 @@ import SettingsForm from './components/SettingsForm'
 
 export default function AdminSettingsPage() {
   return (
-    <div className="flex flex-col flex-1 overflow-y-auto gap-6 p-8">
+    <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex flex-col gap-1 shrink-0 mb-2">
-        <h1 className="font-serif font-bold text-brand-navy text-2xl">Pengaturan Sistem</h1>
-        <p className="text-gray-500 text-sm">Kelola konfigurasi sistem dan parameter bisnis aplikasi</p>
+        <h1 className="font-bold text-ink text-2xl">Pengaturan</h1>
+        <p className="text-muted text-sm">Satu sumber pengaturan yang sama untuk admin dan owner. Setiap perubahan tercatat di log aktivitas.</p>
       </div>
 
       {/* Settings Form */}

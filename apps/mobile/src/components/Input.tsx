@@ -98,20 +98,15 @@ const styles = StyleSheet.create({
     minHeight: 50,
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 14,
+    borderRadius: 8,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    backgroundColor: '#FBFDFC',
+    backgroundColor: colors.white,
   },
   inputFocused: {
     borderColor: colors.primary,
     backgroundColor: '#FFFFFF',
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 2,
   },
   inputMultiline: {
     minHeight: 100,
@@ -127,7 +122,7 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.textDark,
     paddingVertical: 12,
   },
@@ -137,7 +132,7 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: colors.error,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: '#FDECEA',
   },
   errorRow: {
     flexDirection: 'row',
@@ -146,7 +141,7 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   errorText: {
-    fontSize: 12,
+    fontSize: 13,
     color: colors.error,
     fontWeight: '600',
   },

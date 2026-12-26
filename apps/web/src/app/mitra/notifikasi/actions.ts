@@ -26,7 +26,22 @@ export async function getMitraNotificationsAction(limit = 50) {
       .order("created_at", { ascending: false })
       .limit(safeLimit);
     if (error) throw error;
-    return { success: true, data: data ?? [] };
+    // Tandai tawaran yang sudah selesai (PR-30): notifikasi tawaran
+    // tidak tampil menunggu selamanya bila pesanan sudah bergerak.
+    const rows = data ?? [];
+    const orderIds = [...new Set(rows.map((row) => (row.data as { order_id?: string } | null)?.order_id).filter(Boolean))] as string[];
+    const statusByOrder = new Map<string, string>();
+    if (orderIds.length) {
+      const { data: orderRows } = await ctx.admin.from("orders").select("id, status").in("id", orderIds);
+      for (const row of orderRows ?? []) statusByOrder.set(row.id, row.status);
+    }
+    return {
+      success: true,
+      data: rows.map((row) => {
+        const orderId = (row.data as { order_id?: string } | null)?.order_id;
+        return { ...row, order_status: orderId ? (statusByOrder.get(orderId) ?? null) : null };
+      }),
+    };
   } catch (err) {
     return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memuat notifikasi", data: [] };
   }

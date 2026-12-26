@@ -17,3 +17,8 @@ export const WHATSAPP_CONTACTS = {
   // CS display contact (used for user support links in dashboard)
   CS_DEFAULT_DISPLAY: "CS Penjaga Hati"
 };
+
+/** Tautan WhatsApp admin dengan pesan awal, satu sumber nomor. */
+export function waAdminHref(message: string): string {
+  return `https://wa.me/${WHATSAPP_CONTACTS.CS_NUMBERS[0]}?text=${encodeURIComponent(message)}`;
+}

@@ -42,7 +42,7 @@ export default async function OwnerReviewsPage() {
     <div className="p-6 lg:p-8 flex flex-col gap-8 max-w-7xl mx-auto">
       <div>
         <h1 className="text-3xl font-black text-brand-navy tracking-tight">Kritik &amp; Saran Pelanggan</h1>
-        <p className="text-slate-500 text-sm mt-1">
+        <p className="text-muted text-sm mt-1">
           Pantau kepuasan pelanggan, ulasan kinerja pendamping mitra, serta umpan balik layanan.
         </p>
       </div>

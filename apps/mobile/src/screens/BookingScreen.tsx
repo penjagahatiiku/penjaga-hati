@@ -21,6 +21,7 @@ import { colors } from '../theme/colors';
 import Button from '../components/Button';
 import { supabase } from '../utils/supabase';
 import { createOrderViaServer } from '../utils/mobileApi';
+import { bookingConsentMissing, bookingConsentPayload } from '../utils/bookingConsent';
 
 interface BookingScreenProps {
   userId: string;
@@ -55,10 +56,12 @@ interface Hospital {
   name: string;
 }
 
-const TIER_META: Record<string, { label: string; color: string; icon: string }> = {
-  bronze: { label: 'Bronze', color: '#B45309', icon: '🥉' },
-  silver: { label: 'Silver', color: '#64748B', icon: '🥈' },
-  gold: { label: 'Gold', color: '#D97706', icon: '🥇' },
+// Paket tangga harga tanpa label tingkatan: pengelompokan lama hanya
+// urutan tampil, nama paket dan durasi yang berbicara.
+const TIER_META: Record<string, { label: string; color: string }> = {
+  bronze: { label: 'Paket Pendampingan', color: '#0E6B5C' },
+  silver: { label: 'Paket Pendampingan', color: '#0E6B5C' },
+  gold: { label: 'Paket Pendampingan', color: '#0E6B5C' },
 };
 const TIERS_ORDER = ['bronze', 'silver', 'gold'];
 
@@ -151,6 +154,8 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
 
+  const [consentTerms, setConsentTerms] = useState(false);
+  const [consentHealthData, setConsentHealthData] = useState(false);
   const [proofUploaded, setProofUploaded] = useState(false);
   const [proofUri, setProofUri] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -161,7 +166,7 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
         const [pkgRes, hospRes, mitraRes] = await Promise.all([
           supabase
             .from('service_packages')
-            .select('id, name, duration_hours, base_price, price_per_unit, description, tier')
+            .select('id, name, duration_hours, customer_price, shift_pattern, description')
             .order('duration_hours'),
           supabase.from('hospitals').select('id, name').order('name'),
           supabase.rpc('get_available_mitras'),
@@ -173,7 +178,7 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
             name: p.name || `Paket ${p.duration_hours} Jam`,
             duration: `${p.duration_hours} Jam`,
             durationHours: Number(p.duration_hours) || 0,
-            price: Number(p.base_price ?? p.price_per_unit ?? 0),
+            price: Number(p.customer_price ?? 0),
             description: p.description || `Layanan pendampingan ${p.duration_hours} jam.`,
             tier: (p.tier || 'bronze').toLowerCase(),
           }));
@@ -310,6 +315,11 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
   const pad2 = (n: number) => String(n).padStart(2, '0');
 
   const handleFinalSubmit = async () => {
+    const missingConsent = bookingConsentMissing({ consentTerms, consentHealthData });
+    if (missingConsent.length) {
+      Alert.alert('Persetujuan Belum Lengkap', `Harap ${missingConsent.join(' dan ')} terlebih dahulu.`);
+      return;
+    }
     if (!proofUploaded) {
       Alert.alert('Bukti Belum Diunggah', 'Harap unggah bukti transfer pembayaran terlebih dahulu.');
       return;
@@ -343,6 +353,7 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
         startDate: startDate ? toDateString(startDate) : undefined,
         startTime: startTime ? toTimeString(startTime) : undefined,
         paymentProofUrl: proofUrl,
+        ...bookingConsentPayload({ consentTerms, consentHealthData }),
       });
       if (!res.success) throw new Error(res.error);
 
@@ -520,7 +531,7 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
             {TIERS_ORDER.filter((t) => groupedPackages[t]?.length).map((tier) => (
               <View key={tier} style={{ marginBottom: 8 }}>
                 <Text style={[styles.tierLabel, { color: TIER_META[tier]?.color }]}>
-                  {TIER_META[tier]?.icon} {TIER_META[tier]?.label}
+                  {TIER_META[tier]?.label}
                 </Text>
                 {groupedPackages[tier].map((pkg) => (
                   <TouchableOpacity key={pkg.id} style={[styles.packageCard, selectedPackage?.id === pkg.id && styles.cardActive]} onPress={() => setSelectedPackage(pkg)}>
@@ -638,6 +649,17 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
               )}
             </TouchableOpacity>
 
+            <Text style={styles.sectionLabel}>Persetujuan *</Text>
+            {[
+              { checked: consentTerms, toggle: () => setConsentTerms((v) => !v), label: 'Saya menyetujui Syarat dan Ketentuan serta Kebijakan Privasi Penjaga Hati.' },
+              { checked: consentHealthData, toggle: () => setConsentHealthData((v) => !v), label: 'Saya menyetujui data kesehatan pasien diproses untuk keperluan pendampingan.' },
+            ].map((item) => (
+              <TouchableOpacity key={item.label} style={styles.consentRow} onPress={item.toggle} accessibilityRole="checkbox" accessibilityState={{ checked: item.checked }}>
+                <Ionicons name={item.checked ? 'checkbox' : 'square-outline'} size={24} color={colors.primary} />
+                <Text style={styles.consentText}>{item.label}</Text>
+              </TouchableOpacity>
+            ))}
+
             <View style={styles.navRow}>
               <Button title="Kembali" type="outline" onPress={handlePrevStep} style={styles.navBtn} disabled={isSubmitting} />
               <Button title="Konfirmasi & Bayar" onPress={handleFinalSubmit} loading={isSubmitting} style={styles.navBtn} />
@@ -663,6 +685,8 @@ const styles = StyleSheet.create({
   progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 3 },
 
   stepContainer: { gap: 14 },
+  consentRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', minHeight: 44, paddingVertical: 6 },
+  consentText: { flex: 1, fontSize: 14, lineHeight: 21, color: colors.textDark },
   sectionLabel: { fontSize: 14, fontWeight: 'bold', color: colors.textDark, marginTop: 4 },
 
   formCard: { backgroundColor: colors.white, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.border },

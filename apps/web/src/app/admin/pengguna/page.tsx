@@ -16,6 +16,8 @@ export default function AdminPenggunaPage() {
   const [showSuspended, setShowSuspended] = useState(false);
   const [totalUsers, setTotalUsers] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [suspendTarget, setSuspendTarget] = useState<{ id: string; name: string } | null>(null);
+  const [suspendReason, setSuspendReason] = useState("");
 
   const fetchUsers = async (offset = 0) => {
     if (offset === 0) setLoading(true); else setLoadingMore(true);
@@ -43,7 +45,7 @@ export default function AdminPenggunaPage() {
       if (!result.success) throw new Error(result.error);
       setUsers((result.data ?? []).map((u) => ({ ...u, is_active: false })));
     } catch (error) {
-      toast.error("Gagal memuat akun disuspend", (error instanceof Error ? error.message : undefined));
+      toast.error("Gagal memuat akun ditangguhkan", (error instanceof Error ? error.message : undefined));
     }
     setLoading(false);
   };
@@ -54,16 +56,17 @@ export default function AdminPenggunaPage() {
     else fetchUsers();
   }, [showSuspended]);
 
-  const handleSuspend = async (id: string, name: string) => {
-    const ok = await toast.confirm("Suspend Akun", `Tangguhkan akun ${name}? Akun tidak bisa login sampai diaktifkan kembali.`);
-    if (!ok) return;
-    setProcessingId(id);
-    const res = await suspendUserAction(id, "Disuspend oleh admin");
+  const handleSuspend = async () => {
+    if (!suspendTarget || suspendReason.trim().length < 5) return;
+    setProcessingId(suspendTarget.id);
+    const res = await suspendUserAction(suspendTarget.id, suspendReason.trim());
     if (res.success) {
-      toast.success("Akun disuspend");
+      toast.success("Akun ditangguhkan", "Sesi akun dicabut dan alasan tercatat.");
+      setSuspendTarget(null);
+      setSuspendReason("");
       await fetchUsers();
     } else {
-      toast.error("Gagal suspend", res.error);
+      toast.error("Gagal menangguhkan akun", res.error);
     }
     setProcessingId(null);
   };
@@ -101,36 +104,36 @@ export default function AdminPenggunaPage() {
   const activePercent = users.length === 0 ? 0 : Math.round((activeUsers / users.length) * 100);
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden gap-6 p-8 relative">
+    <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 mb-2">
         <div className="flex flex-col gap-1">
-          <h1 className="font-serif font-bold text-brand-navy text-2xl">Manajemen Pengguna</h1>
-          <p className="text-gray-500 text-sm">Kelola akun pelanggan dan pantau aktivitas mereka</p>
+          <h1 className="font-bold text-ink text-2xl">Pengguna</h1>
+          <p className="text-muted text-sm">Cari customer, lihat jumlah pesanan, tangguhkan atau aktifkan akun beralasan.</p>
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto flex-wrap">
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded border border-slate-200">
+          <div className="flex items-center gap-1 bg-line p-1 rounded border border-line">
             <button
               onClick={() => setShowSuspended(false)}
-              className={`px-3 py-1.5 rounded-sm text-xs font-medium transition-all ${!showSuspended ? "bg-white text-brand-navy shadow-sm" : "text-slate-500 hover:text-brand-navy"}`}
+              className={`px-3 py-1.5 rounded-sm text-sm font-medium transition-all ${!showSuspended ? "bg-white text-ink " : "text-muted hover:text-ink"}`}
             >
               Aktif
             </button>
             <button
               onClick={() => setShowSuspended(true)}
-              className={`px-3 py-1.5 rounded-sm text-xs font-medium transition-all ${showSuspended ? "bg-white text-brand-navy shadow-sm" : "text-slate-500 hover:text-brand-navy"}`}
+              className={`px-3 py-1.5 rounded-sm text-sm font-medium transition-all ${showSuspended ? "bg-white text-ink " : "text-muted hover:text-ink"}`}
             >
-              Disuspend
+              Ditangguhkan
             </button>
           </div>
-          <div className="flex items-center rounded py-2 px-3 gap-2 bg-white border border-slate-300 focus-within:border-brand-navy focus-within:ring-1 focus-within:ring-brand-navy transition-all w-full sm:w-auto">
-            <Search size={16} className="text-gray-400" />
+          <div className="flex items-center rounded py-2 px-3 gap-2 bg-white border border-line focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition-all w-full sm:w-auto">
+            <Search size={16} className="text-muted" />
             <input 
               type="text" 
-              placeholder="Cari nama atau email..." 
+              placeholder="Cari nama, email, atau nomor WhatsApp" 
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="bg-transparent outline-none text-sm text-brand-navy placeholder:text-gray-400 w-full sm:w-52"
+              className="bg-transparent outline-none text-sm text-ink placeholder:text-muted w-full sm:w-52"
             />
           </div>
         </div>
@@ -138,109 +141,145 @@ export default function AdminPenggunaPage() {
 
       {/* User Stats Card */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-        <div className="bg-white p-4 rounded border border-slate-200 shadow-sm flex items-center justify-between hover:shadow transition-shadow">
+        <div className="bg-white p-4 rounded border border-line  flex items-center justify-between hover:shadow transition-shadow">
           <div className="flex flex-col gap-1">
-            <span className="text-gray-500 text-[11px] font-medium uppercase tracking-wider">Total Pengguna</span>
-            <span className="text-2xl font-bold text-brand-navy">{users.length}</span>
+            <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Total Customer</span>
+            <span className="text-2xl font-bold text-ink">{showSuspended ? users.length : totalUsers}</span>
           </div>
-          <div className="w-10 h-10 rounded flex items-center justify-center bg-slate-50 border border-slate-200 text-brand-navy">
+          <div className="w-10 h-10 rounded flex items-center justify-center bg-page border border-line text-ink">
             <User size={20} />
           </div>
         </div>
-        <div className="bg-white p-4 rounded border border-slate-200 shadow-sm flex items-center justify-between hover:shadow transition-shadow">
+        <div className="bg-white p-4 rounded border border-line  flex items-center justify-between hover:shadow transition-shadow">
           <div className="flex flex-col gap-1">
-            <span className="text-gray-500 text-[11px] font-medium uppercase tracking-wider">Baru Minggu Ini</span>
-            <span className="text-2xl font-bold text-brand-navy">{getNewThisWeek()}</span>
+            <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Baru 7 Hari Terakhir (dari daftar termuat)</span>
+            <span className="text-2xl font-bold text-ink">{getNewThisWeek()}</span>
           </div>
-          <div className="w-10 h-10 rounded flex items-center justify-center bg-blue-50 border border-blue-200 text-blue-600">
+          <div className="w-10 h-10 rounded flex items-center justify-center bg-brand-soft border border-line text-brand">
             <Calendar size={20} />
           </div>
         </div>
-        <div className="bg-white p-4 rounded border border-slate-200 shadow-sm flex items-center justify-between hover:shadow transition-shadow">
+        <div className="bg-white p-4 rounded border border-line  flex items-center justify-between hover:shadow transition-shadow">
           <div className="flex flex-col gap-1">
-            <span className="text-gray-500 text-[11px] font-medium uppercase tracking-wider">Akun Aktif</span>
-            <span className="text-2xl font-bold text-brand-navy">{activePercent}%</span>
+            <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Akun Aktif</span>
+            <span className="text-2xl font-bold text-ink">{activePercent}%</span>
           </div>
-          <div className="w-10 h-10 rounded flex items-center justify-center bg-green-50 border border-green-200 text-green-600">
+          <div className="w-10 h-10 rounded flex items-center justify-center bg-success-soft border border-line text-success">
             <ShieldCheck size={20} />
           </div>
         </div>
       </div>
 
-      {/* User Table */}
-      <div className="flex flex-col flex-1 overflow-hidden rounded bg-white border border-slate-200 shadow-sm">
+      {suspendTarget ? (
+        <section aria-label="Tangguhkan akun" className="rounded-card border border-line bg-warning-soft p-5">
+          <h2 className="text-lg font-bold text-ink">Tangguhkan Akun {suspendTarget.name}</h2>
+          <p className="mt-1 text-base text-muted">
+            Akun tidak dapat masuk dan sesinya dicabut sampai diaktifkan kembali. Alasan wajib diisi dan tercatat.
+          </p>
+          <label className="mt-4 flex flex-col gap-1 text-base font-semibold text-ink">
+            Alasan penangguhan (wajib)
+            <textarea
+              value={suspendReason}
+              onChange={(e) => setSuspendReason(e.target.value)}
+              rows={3}
+              placeholder="Contoh: bukti pembayaran palsu berulang"
+              className="rounded-control border border-line bg-surface px-3 py-2 text-base text-ink"
+            />
+          </label>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={suspendReason.trim().length < 5 || processingId !== null}
+              onClick={() => void handleSuspend()}
+              className="inline-flex min-h-[48px] items-center rounded-control bg-danger px-4 text-base font-semibold text-white disabled:opacity-50"
+            >
+              Tangguhkan Akun
+            </button>
+            <button
+              type="button"
+              onClick={() => setSuspendTarget(null)}
+              className="inline-flex min-h-[48px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
+            >
+              Batal
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Daftar customer */}
+      <div className="flex flex-col flex-1 overflow-hidden rounded bg-white border border-line ">
         <div className="overflow-x-auto flex-1">
           <table className="w-full text-left border-collapse relative min-w-[800px]">
-            <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 z-10">
+            <thead className="sticky top-0 bg-page border-b border-line z-10">
               <tr>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px]">Nama Pengguna</th>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px]">Email</th>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px]">Tgl Bergabung</th>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px]">Total Pesanan</th>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px]">Status</th>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-gray-500 text-[11px] text-right">Aksi</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Nama Customer</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Email</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Tanggal Bergabung</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Total Pesanan</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Status</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px] text-right">Tindakan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 overflow-y-auto">
+            <tbody className="divide-y divide-line overflow-y-auto">
               {errorMsg ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center">
-                    <p className="text-sm text-red-600">{errorMsg}</p>
-                    <button type="button" onClick={() => void fetchUsers()} className="mt-2 text-sm font-bold text-brand-navy underline">Coba Lagi</button>
+                    <p className="text-sm text-danger">{errorMsg}</p>
+                    <button type="button" onClick={() => void fetchUsers()} className="mt-2 text-sm font-bold text-ink underline">Coba Lagi</button>
                   </td>
                 </tr>
               ) : loading ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center">
-                    <Loader2 className="w-8 h-8 animate-spin text-brand-evergreen mx-auto" />
-                    <p className="text-sm text-gray-500 mt-2">Memuat data pengguna...</p>
+                    <Loader2 className="w-8 h-8 animate-spin text-brand mx-auto" />
+                    <p className="text-sm text-muted mt-2">Memuat daftar customer</p>
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
-                      <User size={32} className="text-gray-300" />
-                      <p className="text-sm font-medium text-brand-navy">Tidak ada data pengguna</p>
+                      <User size={32} className="text-line" />
+                      <p className="text-sm font-medium text-ink">Belum ada customer yang cocok</p>
                     </div>
                   </td>
                 </tr>
               ) : (
                 filteredUsers.map((user) => (
-                  <tr key={user.id} className="hover:bg-slate-50 transition-colors">
+                  <tr key={user.id} className="hover:bg-page transition-colors">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-brand-navy font-bold text-xs uppercase shadow-sm">
+                        <div className="w-8 h-8 rounded bg-line border border-line flex items-center justify-center text-ink font-bold text-sm uppercase ">
                           {getInitials(user.full_name ?? "")}
                         </div>
                         <div className="flex flex-col">
-                          <span className="font-medium text-brand-navy text-sm">{user.full_name || 'Tanpa Nama'}</span>
-                          <span className="text-gray-500 text-[11px]">{user.phone || '-'}</span>
+                          <span className="font-medium text-ink text-sm">{user.full_name || 'Tanpa Nama'}</span>
+                          <span className="text-muted text-[13px]">{user.phone || '-'}</span>
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-gray-600 text-sm font-mono">{user.email || '-'}</td>
-                    <td className="py-3 px-4 text-gray-500 text-sm">
+                    <td className="py-3 px-4 text-muted text-sm font-mono">{user.email || '-'}</td>
+                    <td className="py-3 px-4 text-muted text-sm">
                       {new Date(user.created_at ?? "").toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </td>
-                    <td className="py-3 px-4 text-gray-600 text-sm">
+                    <td className="py-3 px-4 text-muted text-sm">
                       {user.total_orders} Pesanan
                     </td>
                     <td className="py-3 px-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-sm text-[11px] font-medium border ${user.is_active === false ? "bg-red-100 border-red-200 text-red-800" : "bg-green-100 border-green-200 text-green-800"}`}>
-                        {user.is_active === false ? "Disuspend" : "Aktif"}
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-sm text-[13px] font-medium border ${user.is_active === false ? "bg-line border-line text-danger" : "bg-success-soft border-line text-success"}`}>
+                        {user.is_active === false ? "Ditangguhkan" : "Aktif"}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right">
                       {processingId === user.id ? (
-                        <Loader2 size={16} className="animate-spin text-brand-evergreen inline" />
+                        <Loader2 size={16} className="animate-spin text-brand inline" />
                       ) : user.is_active === false ? (
-                        <button disabled={processingId !== null} onClick={() => handleReactivate(user.id)} className="inline-flex items-center gap-1 rounded border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-medium text-green-700 hover:bg-green-100 transition-colors disabled:opacity-50">
-                          <RotateCcw size={12} /> Aktifkan
+                        <button disabled={processingId !== null} onClick={() => handleReactivate(user.id)} className="inline-flex items-center gap-1 rounded border border-line bg-success-soft px-2.5 py-1 text-[13px] font-medium text-success hover:bg-success-soft transition-colors disabled:opacity-50">
+                          <RotateCcw size={12} /> Aktifkan Akun
                         </button>
                       ) : (
-                        <button disabled={processingId !== null} onClick={() => handleSuspend(user.id, user.full_name || user.email || "")} className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100 transition-colors disabled:opacity-50">
-                          <Ban size={12} /> Suspend
+                        <button disabled={processingId !== null} onClick={() => { setSuspendTarget({ id: user.id, name: user.full_name || user.email || "customer" }); setSuspendReason(""); }} className="inline-flex items-center gap-1 rounded border border-line bg-danger-soft px-2.5 py-1 text-[13px] font-medium text-danger hover:bg-line transition-colors disabled:opacity-50">
+                          <Ban size={12} /> Tangguhkan Akun
                         </button>
                       )}
                     </td>
@@ -251,10 +290,10 @@ export default function AdminPenggunaPage() {
           </table>
         </div>
         {!showSuspended && !loading && users.length < totalUsers && (
-          <div className="border-t border-slate-200 p-3 text-center">
-            <button type="button" disabled={loadingMore} onClick={() => void fetchUsers(users.length)} className="inline-flex items-center gap-2 rounded border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-brand-navy hover:bg-slate-50 disabled:opacity-50">
+          <div className="border-t border-line p-3 text-center">
+            <button type="button" disabled={loadingMore} onClick={() => void fetchUsers(users.length)} className="inline-flex items-center gap-2 rounded border border-line bg-white px-4 py-2 text-sm font-bold text-ink hover:bg-page disabled:opacity-50">
               {loadingMore && <Loader2 size={14} className="animate-spin" />}
-              Muat Lebih Banyak ({users.length}/{totalUsers})
+              Muat Berikutnya ({users.length}/{totalUsers})
             </button>
           </div>
         )}

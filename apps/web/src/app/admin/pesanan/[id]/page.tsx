@@ -12,19 +12,26 @@ import {
   Package as PackageIcon,
   CheckCircle2,
   AlertCircle,
-  Loader2,
   ShieldCheck,
   CreditCard
 } from "lucide-react";
 import Link from "next/link";
 import { adminFetch, adminPost } from "@/utils/admin/api";
-import { distanceKmBetween, formatDistanceKm, isAtHospital } from "@/utils/geo/distance";
+import { distanceKmBetween } from "@/utils/geo/distance";
+import { describeMitraLocation, segmentJourney } from "@/utils/geo/locationTransparency";
 import { toast } from "@/utils/toast";
 import { createClient } from "@/utils/supabase/client";
 import AssignMitraButton from "@/components/actions/admin/AssignMitraButton";
 import CompleteOrderButton from "@/components/actions/admin/CompleteOrderButton";
 import CancelOrderButton from "@/components/actions/admin/CancelOrderButton";
 import type { AssignMitraButtonProps } from "@/components/actions/admin/AssignMitraButton";
+import { OrderStatusBadge, PaymentStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
+import { Timeline } from "@/components/ui/Timeline";
+import { LoadingState, ErrorState } from "@/components/ui/States";
+import { Button } from "@/components/ui/Button";
+import { TextField } from "@/components/ui/Field";
+import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
+import { markRefundProcessedAction } from "../actions";
 
 type MitraOption = AssignMitraButtonProps["availableMitras"][number];
 
@@ -44,6 +51,7 @@ interface OrderMitra {
   user_id: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  location_accuracy_meters?: number | null;
   location_updated_at?: string | null;
   users?: OrderMitraUser | null;
 }
@@ -74,6 +82,17 @@ interface OrderDetail {
   hospitals?: { name: string | null; address: string | null; latitude?: number | null; longitude?: number | null } | null;
   service_packages?: { name: string | null; description: string | null; duration_hours: number | null; base_price: number | null } | null;
   payments?: OrderPayment[] | OrderPayment | null;
+  segments?: Array<{
+    id: string; segment_index: number; status: string;
+    starts_at?: string | null; ends_at?: string | null;
+    assignment_source?: string | null; mitra_earning?: number | null;
+    mitras?: { users?: { full_name?: string | null } | null } | null;
+  }> | null;
+  timeline?: Array<{ event_type: string; created_at: string; details?: Record<string, unknown> | null }> | null;
+  cancellation?: {
+    refund_status: string | null; refund_amount: number | null;
+    refund_proof_path: string | null; cancelled_at: string | null; reason: string | null;
+  } | null;
 }
 
 export default function OrderDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
@@ -86,6 +105,9 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
   const [isReassigning, setIsReassigning] = useState(false);
   // Waktu muat terakhir untuk umur titik GPS (Date.now dilarang saat render).
   const [nowMs, setNowMs] = useState<number | null>(null);
+  const [refundProof, setRefundProof] = useState("");
+  const [refundBusy, setRefundBusy] = useState(false);
+  const [refundError, setRefundError] = useState<string | null>(null);
 
   const fetchOrderDetail = async () => {
     setLoading(true);
@@ -139,106 +161,59 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
   // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch sekali saat mount
   }, [orderId]);
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen gap-4">
-        <Loader2 className="w-10 h-10 animate-spin text-brand-evergreen" />
-        <p className="font-medium text-gray-500">Memuat detail pesanan...</p>
-      </div>
-    );
-  }
+  if (loading) return <LoadingState label="Memuat detail pesanan" />;
 
   if (!order) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-red-500 font-bold">Pesanan tidak ditemukan.</p>
-        <Link href="/admin/pesanan" className="text-brand-evergreen hover:underline mt-4 inline-block">Kembali ke Daftar</Link>
+      <div className="flex flex-col gap-4">
+        <ErrorState title="Pesanan tidak ditemukan" description="Pesanan mungkin sudah dihapus atau tautan salah." onRetry={fetchOrderDetail} />
+        <Link href="/admin/pesanan" className="inline-flex min-h-[44px] items-center font-semibold text-brand hover:underline">Kembali ke Daftar Pesanan</Link>
       </div>
     );
   }
 
-  const getStatusInfo = (status: string) => {
-    switch (status) {
-      case 'pending_payment':
-        return { label: 'Menunggu Pembayaran', color: 'bg-gray-100 text-gray-600', icon: Clock };
-      case 'waiting_mitra':
-        return { label: 'Butuh Assign Mitra', color: 'bg-orange-100 text-orange-600', icon: AlertCircle };
-      case 'accepted':
-        return { label: 'Diterima Mitra', color: 'bg-indigo-100 text-indigo-600', icon: CheckCircle2 };
-      case 'in_transit':
-        return { label: 'Transit ke Lokasi', color: 'bg-amber-100 text-amber-600', icon: Clock };
-      case 'arrived':
-        return { label: 'Mitra Tiba', color: 'bg-sky-100 text-sky-600', icon: CheckCircle2 };
-      case 'in_progress':
-        return { label: 'Sedang Berlangsung', color: 'bg-blue-100 text-blue-600', icon: Calendar };
-      case 'service_done':
-        return { label: 'Konfirmasi Selesai', color: 'bg-purple-100 text-purple-600', icon: CheckCircle2 };
-      case 'completed':
-        return { label: 'Selesai', color: 'bg-emerald-100 text-brand-evergreen', icon: CheckCircle2 };
-      case 'cancelled':
-        return { label: 'Dibatalkan', color: 'bg-red-100 text-red-600', icon: AlertCircle };
-      default:
-        return { label: status, color: 'bg-gray-100 text-gray-600', icon: Clock };
-    }
-  };
-
-  const statusInfo = getStatusInfo(order.status);
   const paymentData = order.payments;
   const payment = paymentData ? (Array.isArray(paymentData) ? paymentData[0] : paymentData) : null;
 
-  // Posisi mitra (#17): jarak titik GPS terakhir mitra ke titik RS.
-  const mitraDistanceKm = distanceKmBetween(
-    { latitude: order.mitras?.latitude, longitude: order.mitras?.longitude },
-    { latitude: order.hospitals?.latitude, longitude: order.hospitals?.longitude },
-  );
-  const mitraDistanceText = formatDistanceKm(mitraDistanceKm);
-  const mitraLocAge = order.mitras?.location_updated_at && nowMs !== null
-    ? Math.floor((nowMs - new Date(order.mitras.location_updated_at).getTime()) / 60000)
-    : null;
-  const mitraPositionText = mitraDistanceText
-    ? mitraLocAge !== null && mitraLocAge > 15
-      ? `Titik terakhir ${mitraDistanceText} dari RS (GPS basi ${mitraLocAge} menit)`
-      : `Sekitar ${mitraDistanceText} dari RS`
-    : mitraLocAge !== null
-      ? `GPS terakhir ${new Date(order.mitras!.location_updated_at!).toLocaleString('id-ID')} (koordinat RS belum diisi)`
-      : 'Mitra belum membagikan GPS';
-  const atHospital = isAtHospital(
-    { latitude: order.mitras?.latitude, longitude: order.mitras?.longitude },
-    { latitude: order.hospitals?.latitude, longitude: order.hospitals?.longitude },
-  );
-  const mitraArrivalFlag = atHospital === null ? null
-    : atHospital ? 'Titik GPS berada di area RS (≤300 m).' : 'Titik GPS di luar area RS.';
+  // Posisi mitra (PR-19): jarak garis lurus titik terakhir ke RS + akurasi
+  // + umur titik, label basi >15 menit, radius 300 m bukan bukti tiba.
+  const mitraLocation = describeMitraLocation({
+    distanceKm: distanceKmBetween(
+      { latitude: order.mitras?.latitude, longitude: order.mitras?.longitude },
+      { latitude: order.hospitals?.latitude, longitude: order.hospitals?.longitude },
+    ),
+    accuracyMeters: order.mitras?.location_accuracy_meters,
+    locationUpdatedAt: order.mitras?.location_updated_at,
+    now: nowMs !== null ? new Date(nowMs) : new Date(0),
+    hospitalName: order.hospitals?.name,
+  });
+  const journey = segmentJourney(order.segments ?? [], order.timeline ?? []);
 
   return (
-    <div className="flex flex-col flex-1 p-4 sm:p-8 gap-6 sm:gap-8 bg-gray-50/50">
+    <div className="flex flex-col gap-6">
       {/* Top Navigation */}
       <div className="flex items-center justify-between">
-        <Link href="/admin/pesanan" className="flex items-center gap-2 text-gray-500 hover:text-brand-navy transition-colors font-medium">
+        <Link href="/admin/pesanan" className="flex items-center gap-2 text-muted hover:text-ink transition-colors font-medium">
           <ArrowLeft size={18} />
           <span>Daftar Pesanan</span>
         </Link>
-        <div className="flex items-center gap-3">
-          <div className={`flex items-center px-4 py-2 rounded-full gap-2 ${statusInfo.color}`}>
-            <statusInfo.icon size={16} />
-            <span className="text-sm font-bold">{statusInfo.label}</span>
-          </div>
-        </div>
+        <OrderStatusBadge status={order.status} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 sm:gap-8">
         {/* Left Column: Order & Patient Details */}
         <div className="xl:col-span-8 flex flex-col gap-6 sm:gap-8">
           {/* Main Info Card */}
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
-            <div className="p-8 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white">
+          <div className="bg-white rounded-card border border-line  overflow-hidden">
+            <div className="p-8 border-b border-line bg-page">
               <div className="flex justify-between items-start">
                 <div className="flex flex-col gap-2">
-                  <span className="text-[11px] font-black uppercase tracking-widest text-gray-400">ID Pesanan</span>
-                  <h1 className="text-2xl font-black text-brand-navy">#{order.id.slice(0, 8).toUpperCase()}</h1>
+                  <span className="text-[13px] font-bold uppercase tracking-wide text-muted">Nomor Pesanan</span>
+                  <h1 className="text-2xl font-bold text-ink">{order.order_number ?? `#${order.id.slice(0, 8).toUpperCase()}`}</h1>
                 </div>
                 <div className="text-right">
-                   <span className="text-[11px] font-black uppercase tracking-widest text-gray-400">Tanggal Pesan</span>
-                   <p className="font-bold text-brand-navy">{new Date(order.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                   <span className="text-[13px] font-black uppercase tracking-widest text-muted">Tanggal Pesan</span>
+                   <p className="font-bold text-ink">{new Date(order.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
                 </div>
               </div>
             </div>
@@ -247,19 +222,19 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
               {/* Patient Info */}
               <div className="flex flex-col gap-6">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-brand-evergreen">
+                  <div className="w-10 h-10 rounded-control bg-success-soft flex items-center justify-center text-brand">
                     <User size={20} />
                   </div>
-                  <h3 className="font-bold text-brand-navy">Informasi Pasien</h3>
+                  <h3 className="font-bold text-ink">Informasi Pasien</h3>
                 </div>
                 <div className="space-y-4">
                   <div className="flex flex-col gap-1">
-                    <span className="text-[11px] font-bold text-gray-400 uppercase">Nama Pasien</span>
-                    <p className="font-semibold text-brand-navy">{order.patient_name} ({order.patient_age || '-'} Tahun)</p>
+                    <span className="text-[13px] font-bold text-muted uppercase">Nama Pasien</span>
+                    <p className="font-semibold text-ink">{order.patient_name} ({order.patient_age || '-'} Tahun)</p>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <span className="text-[11px] font-bold text-gray-400 uppercase">Kondisi Pasien</span>
-                    <p className="text-gray-600 text-sm leading-relaxed">{order.patient_condition || 'Tidak ada catatan kondisi.'}</p>
+                    <span className="text-[13px] font-bold text-muted uppercase">Kondisi Pasien</span>
+                    <p className="text-muted text-sm leading-relaxed">{order.patient_condition || 'Tidak ada catatan kondisi.'}</p>
                   </div>
                 </div>
               </div>
@@ -267,34 +242,34 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
               {/* Service Details */}
               <div className="flex flex-col gap-6">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-brand-evergreen">
+                  <div className="w-10 h-10 rounded-control bg-success-soft flex items-center justify-center text-brand">
                     <HospitalIcon size={20} />
                   </div>
-                  <h3 className="font-bold text-brand-navy">Detail Layanan</h3>
+                  <h3 className="font-bold text-ink">Rincian Layanan</h3>
                 </div>
                 <div className="space-y-4">
                   <div className="flex items-start gap-3">
-                    <HospitalIcon size={16} className="text-gray-400 mt-0.5" />
+                    <HospitalIcon size={16} className="text-muted mt-0.5" />
                     <div>
-                      <span className="text-[10px] font-bold text-gray-400 uppercase block leading-none mb-1">Rumah Sakit</span>
-                      <p className="font-semibold text-brand-navy text-sm">{order.hospitals?.name}</p>
+                      <span className="text-[13px] font-bold text-muted uppercase block leading-none mb-1">Rumah Sakit</span>
+                      <p className="font-semibold text-ink text-sm">{order.hospitals?.name}</p>
                       {order.hospitals?.address && (
-                        <p className="text-xs text-gray-500 mt-1 leading-normal">{order.hospitals?.address}</p>
+                        <p className="text-sm text-muted mt-1 leading-normal">{order.hospitals?.address}</p>
                       )}
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <PackageIcon size={16} className="text-gray-400" />
+                    <PackageIcon size={16} className="text-muted" />
                     <div>
-                      <span className="text-[10px] font-bold text-gray-400 uppercase block leading-none mb-1">Paket Layanan</span>
-                      <p className="font-semibold text-brand-navy text-sm">{order.service_packages?.name} ({order.service_packages?.duration_hours} Jam)</p>
+                      <span className="text-[13px] font-bold text-muted uppercase block leading-none mb-1">Paket Layanan</span>
+                      <p className="font-semibold text-ink text-sm">{order.service_packages?.name} ({order.service_packages?.duration_hours} Jam)</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
-                    <Calendar size={16} className="text-gray-400" />
+                    <Calendar size={16} className="text-muted" />
                     <div>
-                      <span className="text-[10px] font-bold text-gray-400 uppercase block leading-none mb-1">Tanggal Pesan</span>
-                      <p className="font-semibold text-brand-navy text-sm">{new Date(order.created_at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                      <span className="text-[13px] font-bold text-muted uppercase block leading-none mb-1">Tanggal Pesan</span>
+                      <p className="font-semibold text-ink text-sm">{new Date(order.created_at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
                     </div>
                   </div>
                 </div>
@@ -303,70 +278,171 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
           </div>
 
           {/* User Info Card */}
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-8 flex items-center gap-8">
-            <div className="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center text-brand-navy border border-gray-100">
+          <div className="bg-white rounded-card border border-line  p-8 flex items-center gap-8">
+            <div className="w-16 h-16 rounded-card bg-page flex items-center justify-center text-ink border border-line">
                <User size={32} />
             </div>
             <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
                <div className="flex flex-col gap-1">
-                 <span className="text-[10px] font-bold text-gray-400 uppercase">Pemesan</span>
-                 <p className="font-bold text-brand-navy">{order.users?.full_name}</p>
+                 <span className="text-[13px] font-bold text-muted uppercase">Customer Pemesan</span>
+                 <p className="font-bold text-ink">{order.users?.full_name}</p>
                </div>
                <div className="flex flex-col gap-1">
-                 <span className="text-[10px] font-bold text-gray-400 uppercase">Email</span>
-                 <p className="font-medium text-gray-600 text-sm">{order.users?.email}</p>
+                 <span className="text-[13px] font-bold text-muted uppercase">Email</span>
+                 <p className="font-medium text-muted text-sm">{order.users?.email}</p>
                </div>
                <div className="flex flex-col gap-1">
-                 <span className="text-[10px] font-bold text-gray-400 uppercase">WhatsApp</span>
-                 <p className="font-medium text-gray-600 text-sm">{order.users?.phone}</p>
+                 <span className="text-[13px] font-bold text-muted uppercase">WhatsApp</span>
+                 <p className="font-medium text-muted text-sm">{order.users?.phone}</p>
                </div>
             </div>
           </div>
-        </div>
+          {/* Segmen dan sumber penugasan */}
+          <section aria-label="Segmen pesanan" className="rounded-card border border-line bg-surface p-6">
+            <h2 className="text-lg font-bold text-ink">Segmen dan Sumber Penugasan</h2>
+            {(order.segments ?? []).length === 0 ? (
+              <p className="mt-2 text-base text-muted">Belum ada segmen tercatat untuk pesanan ini.</p>
+            ) : (
+              <ul className="mt-4 flex flex-col gap-3">
+                {(order.segments ?? []).map((seg) => (
+                  <li key={seg.id} className="rounded-control border border-line bg-page p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-base font-bold text-ink">Segmen {seg.segment_index}</span>
+                      <SegmentStatusBadge status={seg.status} />
+                    </div>
+                    <p className="mt-1 text-base text-muted">
+                      {seg.starts_at ? `${formatTanggalJamWib(seg.starts_at)} sampai ${formatTanggalJamWib(seg.ends_at)}` : "Jam segmen belum tercatat"}
+                      {" · Mitra: "}{seg.mitras?.users?.full_name ?? "belum ditugaskan"}
+                      {" · Sumber penugasan: "}{seg.assignment_source === "admin" || seg.assignment_source === "manual_admin" ? "admin manual" : seg.assignment_source === "auto" || seg.assignment_source === "otomatis" ? "pencarian otomatis" : seg.assignment_source ? seg.assignment_source.replace(/_/g, " ") : "belum tercatat"}
+                      {seg.mitra_earning != null ? ` · Hak mitra ${formatRupiah(seg.mitra_earning)}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-        {/* Right Column: Actions & Status */}
-        <div className="xl:col-span-4 flex flex-col gap-6 sm:gap-8">
-          {/* Payment Card */}
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CreditCard size={18} className="text-brand-evergreen" />
-                <h3 className="font-bold text-brand-navy text-sm">Pembayaran</h3>
-              </div>
-              {payment ? (
-                <span className={`text-[10px] font-black uppercase py-1 px-2 rounded-lg ${payment.status === 'verified' ? 'bg-emerald-50 text-brand-evergreen' : 'bg-orange-50 text-brand-alpine'}`}>
-                  {payment.status === 'verified' ? 'Lunas' : 'Menunggu'}
-                </span>
+          {/* Linimasa pelaku */}
+          <section aria-label="Linimasa pesanan" className="rounded-card border border-line bg-surface p-6">
+            <h2 className="text-lg font-bold text-ink">Linimasa Pesanan</h2>
+            <p className="mt-1 text-base text-muted">Siapa melakukan apa, urut waktu. Pelaku tampil bila tercatat di peristiwa.</p>
+            <div className="mt-4">
+              {(order.timeline ?? []).length === 0 ? (
+                <p className="text-base text-muted">Belum ada peristiwa tercatat.</p>
               ) : (
-                <span className="text-[10px] font-black uppercase py-1 px-2 rounded-lg bg-gray-50 text-gray-400">Belum Ada</span>
+              <Timeline
+                ariaLabel="Linimasa pesanan"
+                steps={(order.timeline ?? []).map((ev) => {
+                  const d = ev.details ?? {};
+                  const pelaku = typeof d.assigned_by === "string" ? "admin" : typeof d.actor_role === "string" ? String(d.actor_role) : typeof d.by === "string" ? String(d.by) : null;
+                  const sumber = typeof d.assignment_source === "string"
+                    ? d.assignment_source === "manual_admin" || d.assignment_source === "admin" ? "sumber penugasan admin manual" : `sumber penugasan ${String(d.assignment_source).replace(/_/g, " ")}`
+                    : null;
+                  const label: Record<string, string> = {
+                    mitra_assigned: "Mitra ditugaskan",
+                    mitra_accepted: "Mitra menerima tugas",
+                    mitra_rejected: "Mitra menolak tugas",
+                    dispatch_exhausted: "Pencarian otomatis habis, perlu admin memilih",
+                    dispatch_escalated: "Pengingat segmen tanpa mitra terkirim",
+                    handover_escalated: "Pengingat serah terima terkirim",
+                    cancelled: "Pesanan dibatalkan",
+                    completed: "Pesanan selesai",
+                    reviewed: "Ulasan diberikan",
+                  };
+                  return {
+                    id: `${ev.event_type}-${ev.created_at}`,
+                    title: label[ev.event_type] ?? ev.event_type.replace(/_/g, " "),
+                    time: formatTanggalJamWib(ev.created_at),
+                    actor: pelaku ?? undefined,
+                    description: sumber ?? undefined,
+                    state: "selesai" as const,
+                  };
+                })}
+              />
               )}
             </div>
+          </section>
+
+          {/* Refund */}
+          {order.cancellation ? (
+            <section aria-label="Refund pesanan" className="rounded-card border border-line bg-surface p-6">
+              <h2 className="text-lg font-bold text-ink">Refund Customer</h2>
+              <p className="mt-2 text-base text-muted">
+                Jumlah refund {formatRupiah(order.cancellation.refund_amount)} · status{" "}
+                {order.cancellation.refund_status === "processed" ? "sudah terkirim" : order.cancellation.refund_status === "pending" ? "menunggu proses" : (order.cancellation.refund_status ?? "belum tercatat").replace(/_/g, " ")}
+                {order.cancellation.reason ? ` · alasan pembatalan: ${order.cancellation.reason}` : ""}
+              </p>
+              {order.cancellation.refund_status === "pending" && Number(order.cancellation.refund_amount ?? 0) > 0 ? (
+                <div className="mt-4 flex flex-col gap-3">
+                  <TextField
+                    id="refund-proof"
+                    label="Bukti transfer refund"
+                    help="Isi jalur berkas bukti transfer yang sudah diunggah. Tanpa bukti, refund tidak dapat ditandai terkirim."
+                    value={refundProof}
+                    onChange={(e) => setRefundProof(e.target.value)}
+                    placeholder="Contoh: refund/2026/bukti-transfer.jpg"
+                  />
+                  {refundError ? <p role="alert" className="text-base font-semibold text-danger">{refundError}</p> : null}
+                  <Button
+                    disabled={!refundProof.trim() || refundBusy}
+                    onClick={async () => {
+                      setRefundBusy(true);
+                      setRefundError(null);
+                      const res = await markRefundProcessedAction(order.id, refundProof.trim());
+                      setRefundBusy(false);
+                      if (!res.success) {
+                        setRefundError(res.error ?? "Refund gagal ditandai terkirim. Coba lagi.");
+                        return;
+                      }
+                      toast.success("Refund terkirim", "Refund ditandai terkirim dengan bukti transfer.");
+                      fetchOrderDetail();
+                    }}
+                  >
+                    {refundBusy ? "Menandai refund terkirim" : "Tandai Refund Terkirim"}
+                  </Button>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+        </div>
+
+        {/* Kolom tindakan */}
+        <div className="xl:col-span-4 flex flex-col gap-6 sm:gap-8">
+          {/* Payment Card */}
+          <div className="bg-white rounded-card border border-line  p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CreditCard size={18} className="text-brand" />
+                <h3 className="font-bold text-ink text-sm">Pembayaran</h3>
+              </div>
+              <PaymentStatusBadge status={payment ? (payment.status === "completed" ? "verified" : payment.status) : null} />
+            </div>
             
-            <div className="bg-gray-50 rounded-2xl p-4 flex flex-col gap-1">
-              <span className="text-[10px] font-bold text-gray-400 uppercase">Total Tagihan</span>
-              <span className="text-2xl font-black text-brand-navy">Rp {(order.total_amount || order.service_packages?.base_price || 0).toLocaleString('id-ID')}</span>
+            <div className="bg-page rounded-card p-4 flex flex-col gap-1">
+              <span className="text-[13px] font-bold text-muted uppercase">Total Tagihan</span>
+              <span className="text-2xl font-bold text-ink">{formatRupiah(order.total_amount || order.service_packages?.base_price || 0)}</span>
             </div>
 
             {payment && (payment.bank_name_from || payment.bank_account_name_from || payment.reference_number) && (
-              <div className="bg-emerald-50/50 border border-emerald-100/50 rounded-2xl p-4 flex flex-col gap-2.5 text-xs text-brand-navy">
-                <span className="text-[9px] font-black tracking-wider text-emerald-800 uppercase block leading-none">Detail Transfer</span>
+              <div className="bg-success-soft/50 border border-line/50 rounded-card p-4 flex flex-col gap-2.5 text-sm text-ink">
+                <span className="text-[13px] font-bold tracking-wide text-brand uppercase block leading-none">Rincian Transfer</span>
                 <div className="space-y-1.5">
                   {payment.bank_name_from && (
                     <div className="flex justify-between">
-                      <span className="text-gray-500">Bank Pengirim:</span>
-                      <span className="font-bold text-brand-navy">{payment.bank_name_from}</span>
+                      <span className="text-muted">Bank Pengirim:</span>
+                      <span className="font-bold text-ink">{payment.bank_name_from}</span>
                     </div>
                   )}
                   {payment.bank_account_name_from && (
                     <div className="flex justify-between">
-                      <span className="text-gray-500">Nama Rekening:</span>
-                      <span className="font-bold text-brand-navy">{payment.bank_account_name_from}</span>
+                      <span className="text-muted">Nama Rekening:</span>
+                      <span className="font-bold text-ink">{payment.bank_account_name_from}</span>
                     </div>
                   )}
                   {payment.reference_number && (
                     <div className="flex justify-between">
-                      <span className="text-gray-500">No. Referensi:</span>
-                      <span className="font-bold text-brand-navy">{payment.reference_number}</span>
+                      <span className="text-muted">No. Referensi:</span>
+                      <span className="font-bold text-ink">{payment.reference_number}</span>
                     </div>
                   )}
                 </div>
@@ -374,46 +450,57 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
             )}
             
             {(payment?.status === 'pending' || payment?.status === 'submitted') && (
-              <Link href={`/admin/verifikasi?payment=${payment.id}`} className="w-full py-3 bg-brand-alpine hover:bg-orange-600 text-white rounded-xl text-center text-sm font-bold transition-colors">
-                Periksa Bukti Transfer
+              <Link href={`/admin/verifikasi?payment=${payment.id}`} className="inline-flex min-h-[48px] w-full items-center justify-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong">
+                Lihat Bukti Pembayaran
               </Link>
             )}
           </div>
 
           {/* Mitra Assignment Card */}
-          <div className="bg-brand-navy rounded-3xl shadow-xl p-8 text-white flex flex-col gap-6 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-16 -mt-16 blur-2xl" />
+          <div className="flex flex-col gap-5 rounded-card border border-line bg-surface p-6">
+            
             
             <div className="flex items-center gap-3 relative z-10">
-              <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-control bg-brand-soft text-brand">
                 <ShieldCheck size={20} />
               </div>
-              <h3 className="font-bold text-lg">Penetapan Mitra</h3>
+              <h3 className="text-lg font-bold text-ink">Penugasan Mitra</h3>
             </div>
 
             {order.mitras && !isReassigning ? (
               <div className="flex flex-col gap-6 relative z-10">
-                <div className="flex items-center gap-4 bg-white/5 p-4 rounded-2xl border border-white/10">
-                  <div className="w-12 h-12 rounded-full bg-brand-evergreen flex items-center justify-center font-black">
+                <div className="flex items-center gap-4 rounded-card border border-line bg-page p-4">
+                  <div className="w-12 h-12 rounded-full bg-brand flex items-center justify-center font-black">
                     {order.mitras.users?.full_name?.charAt(0)}
                   </div>
                   <div className="flex flex-col">
                     <span className="font-bold text-sm">{order.mitras.users?.full_name}</span>
-                    <span className="text-white/40 text-xs">{order.mitras.users?.phone}</span>
+                    <span className="text-sm text-muted">{order.mitras.users?.phone}</span>
                   </div>
                 </div>
-                <div className="bg-white/5 p-4 rounded-2xl border border-white/10 flex flex-col gap-1">
-                  <span className="text-xs font-black uppercase tracking-widest text-emerald-300">Posisi Mitra</span>
-                  <span className="text-sm font-semibold">{mitraPositionText}</span>
-                  {mitraArrivalFlag && <span className="text-xs text-white/60">{mitraArrivalFlag}</span>}
+                <div className="rounded-card border border-line bg-page p-4 flex flex-col gap-1">
+                  <span className="text-sm font-bold uppercase tracking-wide text-brand">Posisi Mitra</span>
+                  <span className="text-sm font-semibold">{mitraLocation.headline}</span>
+                  {mitraLocation.detail && <span className={`text-sm ${mitraLocation.stale ? 'font-bold text-warning' : 'text-muted'}`}>{mitraLocation.detail}</span>}
+                  {mitraLocation.radiusFlag && <span className="text-sm text-muted">{mitraLocation.radiusFlag}</span>}
+                  {journey.length > 0 && (
+                    <span className="mt-2 flex flex-col gap-1 border-t border-line pt-2">
+                      <span className="text-sm font-bold uppercase tracking-wide text-brand">Perjalanan Shift</span>
+                      {journey.map((seg) => (
+                        <span key={seg.segmentIndex} className="text-sm text-ink">
+                          Segmen {seg.segmentIndex}: {seg.label}{seg.lastEvent ? ` — ${seg.lastEvent}` : ''}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </div>
-                <p className="text-white/60 text-xs italic">Mitra telah ditetapkan dan bertugas sesuai jadwal.</p>
+                <p className="text-sm text-muted">Mitra bertugas sesuai segmen di bawah. Ganti mitra hanya bila perlu dan beri tahu customer.</p>
                 {!['completed', 'service_done', 'cancelled'].includes(order.status) && (
                   <button 
                     onClick={() => setIsReassigning(true)}
-                    className="text-xs font-bold text-emerald-400 hover:text-emerald-300 transition-colors text-left"
+                    className="inline-flex min-h-[44px] items-center self-start rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
                   >
-                    Ganti Mitra Bertugas?
+                    Ganti Mitra
                   </button>
                 )}
               </div>
@@ -427,9 +514,9 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                 {order.mitras && (
                   <button
                     onClick={() => setIsReassigning(false)}
-                    className="text-xs text-white/60 hover:text-white transition-colors"
+                    className="inline-flex min-h-[44px] items-center self-start rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
                   >
-                    Batal Ganti
+                    Batal Ganti Mitra
                   </button>
                 )}
               </div>
@@ -437,8 +524,8 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
           </div>
 
           {/* Quick Actions Card */}
-          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6 flex flex-col gap-4">
-             <h3 className="font-bold text-brand-navy text-sm">Aksi Cepat</h3>
+          <div className="bg-white rounded-card border border-line  p-6 flex flex-col gap-4">
+             <h3 className="text-base font-bold text-ink">Tindakan Pesanan</h3>
              <div className="flex flex-col gap-2">
                 {order.status === 'service_done' && (
                   <CompleteOrderButton

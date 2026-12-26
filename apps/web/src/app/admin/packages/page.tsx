@@ -7,13 +7,7 @@ import { toast } from "@/utils/toast";
 
 const formatDuration = (hours: number) => `${hours || 0} Jam`;
 
-const TIER_CONFIG: Record<string, { label: string; badge: string; color: string; bg: string; border: string; icon: string }> = {
-  bronze: { label: "Bronze", badge: "BRONZE", color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", icon: "🥉" },
-  silver: { label: "Silver", badge: "SILVER", color: "text-gray-600", bg: "bg-gray-100", border: "border-gray-300", icon: "🥈" },
-  gold: { label: "Gold", badge: "GOLD", color: "text-yellow-600", bg: "bg-yellow-50", border: "border-yellow-300", icon: "🥇" },
-};
-
-type PackageRow = { id?: string; price_per_hour?: number | null; name?: string | null; tier?: string | null; base_price?: number | null; price_per_unit?: number | null; duration_hours?: number | null; description?: string | null; [key: string]: unknown };
+type PackageRow = { id?: string; customer_price?: number | null; shift_pattern?: string | null; name?: string | null; tier?: string | null; is_active?: boolean | null; duration_hours?: number | null; description?: string | null; [key: string]: unknown };
 
 export default function AdminPackagesPage() {
   const [packages, setPackages] = useState<PackageRow[]>([]);
@@ -26,10 +20,10 @@ export default function AdminPackagesPage() {
   const [formData, setFormData] = useState({
     name: "",
     description: "",
-    duration_hours: 1,
-    price_per_hour: 0,
-    base_price: 0,
-    tier: "bronze",
+    duration_hours: 8,
+    customer_price: 119000,
+    shift_pattern: "8",
+    is_active: true,
   });
 
   const fetchPackages = async () => {
@@ -54,10 +48,9 @@ export default function AdminPackagesPage() {
 
     setFormData((prev) => {
       const nextData = { ...prev, [name]: parsedValue };
-      if (name === "duration_hours" || name === "price_per_hour") {
-        const duration = name === "duration_hours" ? (parsedValue as number) : prev.duration_hours;
-        const priceHour = name === "price_per_hour" ? (parsedValue as number) : prev.price_per_hour;
-        nextData.base_price = duration * priceHour;
+      if (name === "duration_hours") {
+        const d = parsedValue as number;
+        nextData.shift_pattern = d === 56 ? "8x7" : d <= 8 ? String(d) : d === 12 ? "8+4" : d === 24 ? "8+8+8" : prev.shift_pattern;
       }
       return nextData;
     });
@@ -65,7 +58,7 @@ export default function AdminPackagesPage() {
 
   const handleOpenAdd = () => {
     setEditingId(null);
-    setFormData({ name: "", description: "", duration_hours: 1, price_per_hour: 0, base_price: 0, tier: "bronze" });
+    setFormData({ name: "", description: "", duration_hours: 8, customer_price: 119000, shift_pattern: "8", is_active: true });
     setIsModalOpen(true);
   };
 
@@ -74,10 +67,10 @@ export default function AdminPackagesPage() {
     setFormData({
       name: template.name ?? "",
       description: template.description ?? "",
-      duration_hours: template.duration_hours ?? 1,
-      price_per_hour: template.price_per_hour ?? 0,
-      base_price: template.base_price ?? 0,
-      tier: template.tier || "bronze",
+      duration_hours: template.duration_hours ?? 8,
+      customer_price: template.customer_price ?? 0,
+      shift_pattern: template.shift_pattern || "8",
+      is_active: true,
     });
     setIsModalOpen(true);
   };
@@ -87,10 +80,10 @@ export default function AdminPackagesPage() {
     setFormData({
       name: pkg.name ?? "",
       description: pkg.description || "",
-      duration_hours: pkg.duration_hours || 1,
-      price_per_hour: pkg.price_per_hour || 0,
-      base_price: pkg.base_price || 0,
-      tier: pkg.tier || "bronze",
+      duration_hours: pkg.duration_hours || 8,
+      customer_price: pkg.customer_price || 0,
+      shift_pattern: pkg.shift_pattern || "8",
+      is_active: pkg.is_active ?? true,
     });
     setIsModalOpen(true);
   };
@@ -115,9 +108,9 @@ export default function AdminPackagesPage() {
       name: formData.name,
       description: formData.description,
       duration_hours: Number(formData.duration_hours),
-      price_per_hour: Number(formData.price_per_hour),
-      base_price: Number(formData.base_price),
-      tier: formData.tier,
+      customer_price: Number(formData.customer_price),
+      shift_pattern: formData.shift_pattern,
+      is_active: formData.is_active,
     };
 
     let result;
@@ -138,21 +131,18 @@ export default function AdminPackagesPage() {
     setIsSubmitting(false);
   };
 
-  const getTierStyle = (tier: string) => {
-    return TIER_CONFIG[tier] || TIER_CONFIG.bronze;
-  };
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden gap-6 p-8 relative">
       {/* Header */}
       <div className="flex items-center justify-between shrink-0 mb-2">
         <div className="flex flex-col gap-1">
-          <h1 className="font-serif font-bold text-brand-navy text-2xl">Daftar Paket Layanan</h1>
-          <p className="text-gray-500 text-sm">Kelola paket pendampingan dan harga per jamnya</p>
+          <h1 className="font-bold text-ink text-2xl">Paket</h1>
+          <p className="text-muted text-sm">Lima paket tangga harga. Periksa durasi, pola shift, dan pratinjau uang sebelum menyimpan.</p>
         </div>
         <button
           onClick={handleOpenAdd}
-          className="flex items-center gap-2 rounded py-2 px-4 bg-brand-navy text-white font-medium text-sm hover:bg-blue-900 transition-colors shadow-sm cursor-pointer"
+          className="flex items-center gap-2 rounded py-2 px-4 bg-ink text-white font-medium text-sm hover:bg-blue-900 transition-colors  cursor-pointer"
         >
           <Plus size={16} />
           <span>Tambah Paket</span>
@@ -163,55 +153,51 @@ export default function AdminPackagesPage() {
       <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
         {loading ? (
           <div className="flex items-center justify-center h-full">
-            <Loader2 className="w-8 h-8 animate-spin text-brand-evergreen" />
+            <Loader2 className="w-8 h-8 animate-spin text-brand" />
           </div>
         ) : packages.length === 0 ? (
           <div className="space-y-8">
-            <div className="flex flex-col items-center justify-center py-8 text-gray-400">
+            <div className="flex flex-col items-center justify-center py-8 text-muted">
               <Package size={48} className="mb-4 opacity-30" />
-              <p className="font-medium text-brand-navy text-lg">Belum ada data Paket</p>
-              <p className="text-sm text-gray-500 mb-8">Mulai dengan template paket yang disediakan di bawah ini</p>
+              <p className="font-medium text-ink text-lg">Belum ada paket tercatat</p>
+              <p className="text-sm text-muted mb-8">Mulai dengan template paket yang disediakan di bawah ini</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pb-8">
               {[
-                { name: "Bronze - 12 Jam", description: "Pendampingan dasar 12 jam untuk kunjungan medis atau keperluan sehari-hari", duration_hours: 12, price_per_hour: 15000, base_price: 150000, tier: "bronze" },
-                { name: "Bronze - 24 Jam", description: "Pendampingan penuh 24 jam dengan absensi berkala setiap 6 jam", duration_hours: 24, price_per_hour: 280000, base_price: 280000, tier: "bronze" },
-                { name: "Silver - 1 Hari", description: "Pendampingan intensif 24 jam dengan laporan harian lengkap", duration_hours: 1, price_per_hour: 350000, base_price: 350000, tier: "silver" },
-                { name: "Silver - 3 Hari", description: "Pendampingan intensif 3 hari dengan laporan harian", duration_hours: 3, price_per_hour: 950000, base_price: 950000, tier: "silver" },
-                { name: "Silver - 7 Hari", description: "Pendampingan intensif 7 hari dengan laporan harian lengkap", duration_hours: 7, price_per_hour: 2000000, base_price: 2000000, tier: "silver" },
-                { name: "Gold - 1 Minggu", description: "Pendampingan premium 7 hari dengan laporan komprehensif", duration_hours: 1, price_per_hour: 2100000, base_price: 2100000, tier: "gold" },
-                { name: "Gold - 4 Minggu", description: "Pendampingan premium 28 hari dengan laporan komprehensif lengkap", duration_hours: 4, price_per_hour: 7500000, base_price: 7500000, tier: "gold" },
+                { name: "Pendampingan 4 Jam", description: "Satu mitra, satu segmen 4 jam", duration_hours: 4, customer_price: 65000, shift_pattern: "4" },
+                { name: "Pendampingan 8 Jam", description: "Satu mitra, satu segmen 8 jam", duration_hours: 8, customer_price: 119000, shift_pattern: "8" },
+                { name: "Pendampingan 12 Jam", description: "Pergantian shift 8 jam dan 4 jam, dua mitra", duration_hours: 12, customer_price: 175000, shift_pattern: "8+4" },
+                { name: "Pendampingan 24 Jam", description: "Tiga shift 8 jam, tiga mitra", duration_hours: 24, customer_price: 340000, shift_pattern: "8+8+8" },
+                { name: "Pendampingan 7 Hari x 8 Jam", description: "Delapan jam per hari selama 7 hari", duration_hours: 56, customer_price: 749000, shift_pattern: "8x7" },
               ].map((pkg, idx) => (
                 <div
                   key={idx}
-                  className={`rounded-xl p-5 flex flex-col gap-4 group transition-all ${TIER_CONFIG[pkg.tier].bg} border ${TIER_CONFIG[pkg.tier].border} hover:shadow-md`}
+                  className="rounded-control p-5 flex flex-col gap-4 group transition-all bg-white border border-line hover:"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Award size={16} className={TIER_CONFIG[pkg.tier].color} />
-                      <span className={`text-xs font-bold ${TIER_CONFIG[pkg.tier].color}`}>
-                        {TIER_CONFIG[pkg.tier].badge}
-                      </span>
+                      <Award size={16} className="text-muted" />
+                      <span className="text-sm font-bold text-muted">Pola shift {pkg.shift_pattern}</span>
                     </div>
                   </div>
 
                   <div className="flex flex-col gap-2">
-                    <h3 className="font-serif font-bold text-brand-navy text-base">{pkg.name}</h3>
-                    <span className="text-2xl font-bold text-brand-navy">
-                      Rp {pkg.base_price.toLocaleString("id-ID")}
+                    <h3 className="font-bold text-ink text-base">{pkg.name}</h3>
+                    <span className="text-2xl font-bold text-ink">
+                      Rp {Number(pkg.customer_price ?? 0).toLocaleString("id-ID")}
                     </span>
-                    <div className="flex items-center gap-2 text-sm text-gray-500">
+                    <div className="flex items-center gap-2 text-sm text-muted">
                       <Clock size={14} />
                       <span className="font-medium">{formatDuration(pkg.duration_hours ?? 0)}</span>
                     </div>
                   </div>
 
-                  <p className="text-gray-600 text-sm line-clamp-3 flex-1 mt-2">{pkg.description}</p>
+                  <p className="text-muted text-sm line-clamp-3 flex-1 mt-2">{pkg.description}</p>
 
                   <button
                     onClick={() => handleAddFromTemplate(pkg)}
-                    className={`w-full mt-4 py-2 px-4 rounded font-medium text-sm transition-all cursor-pointer ${TIER_CONFIG[pkg.tier].bg} ${TIER_CONFIG[pkg.tier].color} border ${TIER_CONFIG[pkg.tier].border} hover:opacity-80`}
+                    className="w-full mt-4 py-2 px-4 rounded font-medium text-sm transition-all cursor-pointer bg-page text-ink border border-line hover:opacity-80"
                   >
                     + Tambah dari Template
                   </button>
@@ -222,31 +208,27 @@ export default function AdminPackagesPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pb-8">
             {packages.map((pkg) => {
-              const tierStyle = getTierStyle(pkg.tier ?? "bronze");
               return (
                 <div
                   key={pkg.id}
-                  className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-col gap-4 group hover:border-slate-300 transition-all hover:shadow-md relative overflow-hidden"
+                  className="bg-white rounded-control border border-line  p-5 flex flex-col gap-4 group hover:border-line transition-all hover: relative overflow-hidden"
                 >
                   {/* Tier Badge */}
-                  <div className={`absolute top-0 right-0 px-3 py-1 text-xs font-bold ${tierStyle.bg} ${tierStyle.color} border-b ${tierStyle.border} border-r rounded-bl-lg`}>
-                    {tierStyle.icon} {tierStyle.badge}
-                  </div>
 
                   <div className="flex items-start justify-between">
-                    <div className="w-10 h-10 rounded flex items-center justify-center bg-slate-50 border border-slate-200 text-brand-navy">
+                    <div className="w-10 h-10 rounded flex items-center justify-center bg-page border border-line text-ink">
                       <Package size={20} />
                     </div>
                     <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                       <button
                         onClick={() => handleOpenEdit(pkg)}
-                        className="p-1.5 rounded text-gray-400 hover:text-brand-navy hover:bg-slate-50 transition-colors cursor-pointer border border-transparent hover:border-slate-200"
+                        className="p-1.5 rounded text-muted hover:text-ink hover:bg-page transition-colors cursor-pointer border border-transparent hover:border-line"
                       >
                         <Edit size={16} />
                       </button>
                       <button
                         onClick={() => handleDelete(pkg.id ?? "")}
-                        className="p-1.5 rounded text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer border border-transparent hover:border-red-200"
+                        className="p-1.5 rounded text-muted hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer border border-transparent hover:border-line"
                       >
                         <Trash2 size={16} />
                       </button>
@@ -254,20 +236,20 @@ export default function AdminPackagesPage() {
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <h3 className="font-serif font-bold text-brand-navy text-base">{pkg.name}</h3>
-                    <span className="text-2xl font-bold text-brand-navy">
-                      Rp {(Number(pkg.base_price) || Number(pkg.price_per_unit) || 0).toLocaleString("id-ID")}
+                    <h3 className="font-bold text-ink text-base">{pkg.name}</h3>
+                    <span className="text-2xl font-bold text-ink">
+                      Rp {Number(pkg.customer_price ?? 0).toLocaleString("id-ID")}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 py-1.5 px-3 rounded bg-slate-50 border border-slate-200 w-fit">
-                    <Clock size={14} className="text-gray-500" />
-                    <span className="text-xs font-medium text-gray-700">
+                  <div className="flex items-center gap-2 py-1.5 px-3 rounded bg-page border border-line w-fit">
+                    <Clock size={14} className="text-muted" />
+                    <span className="text-sm font-medium text-ink">
                       {formatDuration(pkg.duration_hours ?? 0)}
                     </span>
                   </div>
 
-                  <p className="text-gray-600 text-sm line-clamp-3 flex-1 mt-1">
+                  <p className="text-muted text-sm line-clamp-3 flex-1 mt-1">
                     {pkg.description || "Tidak ada deskripsi"}
                   </p>
                 </div>
@@ -280,78 +262,74 @@ export default function AdminPackagesPage() {
       {/* Modal Form */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-slate-200">
-            <div className="flex items-center justify-between p-5 border-b border-slate-200 bg-slate-50">
-              <h2 className="font-serif font-bold text-brand-navy text-lg">
-                {editingId ? "Edit Paket" : "Tambah Paket"}
+          <div className="bg-white rounded-control shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-line">
+            <div className="flex items-center justify-between p-5 border-b border-line bg-page">
+              <h2 className="font-bold text-ink text-lg">
+                {editingId ? "Ubah Paket" : "Tambah Paket"}
               </h2>
-              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="text-gray-400 hover:text-gray-600 rounded p-1 hover:bg-slate-200 cursor-pointer">
+              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="text-muted hover:text-muted rounded p-1 hover:bg-line cursor-pointer">
                 <X size={18} />
               </button>
             </div>
             <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Nama Paket <span className="text-red-500">*</span></label>
+                <label className="text-sm font-semibold text-muted uppercase tracking-wider">Nama Paket <span className="text-danger">*</span></label>
                 <input
                   required type="text" name="name" value={formData.name} onChange={handleChange}
                   placeholder="Misal: Paket 12 Jam"
-                  className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm"
+                  className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Tier <span className="text-red-500">*</span></label>
-                <select
-                  required name="tier" value={formData.tier} onChange={handleChange}
-                  className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm"
-                >
-                  <option value="bronze">🥉 Bronze (12-24 Jam)</option>
-                  <option value="silver">🥈 Silver (1-7 Hari)</option>
-                  <option value="gold">🥇 Gold (1-4 Minggu)</option>
-                </select>
+                <label className="text-sm font-semibold text-muted uppercase tracking-wider">Pola Shift (contoh 8, 8+4, 8+8+8, 8x7) <span className="text-danger">*</span></label>
+                <input
+                  required type="text" name="shift_pattern" value={formData.shift_pattern} onChange={handleChange}
+                  placeholder="8, 8+4, 8+8+8, 8x7"
+                  className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                />
+                <span className="text-sm text-muted">Jumlah jam pola harus sama dengan durasi. 12 jam = 8+4, 24 jam = 8+8+8.</span>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Durasi (Jam/Hari/Minggu) <span className="text-red-500">*</span></label>
+                  <label className="text-sm font-semibold text-muted uppercase tracking-wider">Durasi Layanan (jam) <span className="text-danger">*</span></label>
                   <input
-                    required type="number" name="duration_hours" value={formData.duration_hours} onChange={handleChange} min="1"
-                    className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm"
+                    required type="number" name="duration_hours" value={formData.duration_hours} onChange={handleChange} min="4"
+                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Harga / Jam (Rp) <span className="text-red-500">*</span></label>
+                  <label className="text-sm font-semibold text-muted uppercase tracking-wider">Harga Customer (rupiah) <span className="text-danger">*</span></label>
                   <input
-                    required type="number" name="price_per_hour" value={formData.price_per_hour} onChange={handleChange} min="0"
-                    className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm"
+                    required type="number" name="customer_price" value={formData.customer_price} onChange={handleChange} min="0"
+                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
                   />
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Harga Total Paket (Rp)</label>
-                <input
-                  required type="number" name="base_price" value={formData.base_price} onChange={handleChange} min="0"
-                  readOnly
-                  className="w-full rounded py-2 px-3 border border-slate-200 bg-slate-50 text-gray-600 font-bold outline-none text-sm cursor-not-allowed"
-                />
-                <span className="text-xs text-gray-400 italic">Otomatis dihitung dari Durasi x Harga per Jam.</span>
+              <div className="rounded border border-line bg-page p-3 text-sm" aria-live="polite">
+                <p className="font-semibold text-ink">Pratinjau uang</p>
+                <p>Harga customer: Rp {Number(formData.customer_price || 0).toLocaleString("id-ID")}</p>
+                <p>Hak mitra total (85%): Rp {Math.round(Number(formData.customer_price || 0) * 0.85).toLocaleString("id-ID")}</p>
+                <p>Komisi PT (15%): Rp {Math.round(Number(formData.customer_price || 0) * 0.15).toLocaleString("id-ID")}</p>
+                <p className="text-sm text-muted">Harga tidak dikalikan durasi. Hak mitra dibagi per segmen shift.</p>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Deskripsi Paket <span className="text-red-500">*</span></label>
+                <label className="text-sm font-semibold text-muted uppercase tracking-wider">Keterangan Paket <span className="text-danger">*</span></label>
                 <textarea
                   required name="description" value={formData.description} onChange={handleChange} rows={3}
                   placeholder="Fasilitas dan penjelasan paket"
-                  className="w-full rounded py-2 px-3 border border-slate-300 focus:border-brand-navy focus:ring-1 focus:ring-brand-navy outline-none text-sm resize-none"
+                  className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm resize-none"
                 />
               </div>
 
-              <div className="flex items-center gap-3 mt-4 pt-4 border-t border-slate-100">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-2 text-sm font-medium text-brand-navy bg-white border border-slate-300 rounded hover:bg-slate-50 transition-colors cursor-pointer">
+              <div className="flex items-center gap-3 mt-4 pt-4 border-t border-line">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-2 text-sm font-medium text-ink bg-white border border-line rounded hover:bg-page transition-colors cursor-pointer">
                   Batal
                 </button>
-                <button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium text-white bg-brand-navy rounded hover:bg-blue-900 transition-colors disabled:opacity-50 cursor-pointer">
+                <button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium text-white bg-ink rounded hover:bg-blue-900 transition-colors disabled:opacity-50 cursor-pointer">
                   {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                   Simpan Paket
                 </button>

@@ -116,19 +116,19 @@ export default function OrderChatPanel({
     new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
 
   return (
-    <div className="flex flex-col rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-      <div className="py-4 px-6 border-b border-gray-100 bg-gray-50/50 flex items-center gap-2">
-        <MessageSquare size={17} className="text-brand-evergreen" />
-        <h2 className="font-bold text-brand-navy text-base">Chat dengan {clientName}</h2>
+    <div className="flex flex-col rounded-card bg-white border border-line  overflow-hidden">
+      <div className="py-4 px-6 border-b border-line bg-page/50 flex items-center gap-2">
+        <MessageSquare size={17} className="text-brand" />
+        <h2 className="font-bold text-ink text-base">Pesan dengan {clientName}</h2>
       </div>
 
-      <div ref={scrollRef} className="flex flex-col gap-2 p-5 max-h-80 overflow-y-auto bg-gray-50/40">
+      <div ref={scrollRef} className="flex flex-col gap-2 p-5 max-h-80 overflow-y-auto bg-page/40">
         {loading ? (
-          <div className="flex items-center justify-center py-8 text-gray-400">
+          <div className="flex items-center justify-center py-8 text-muted">
             <Loader2 size={20} className="animate-spin" />
           </div>
         ) : messages.length === 0 ? (
-          <p className="text-center text-xs text-gray-400 py-8">
+          <p className="text-center text-sm text-muted py-8">
             Belum ada pesan. Sapa pemesan untuk mengonfirmasi detail pendampingan.
           </p>
         ) : (
@@ -137,14 +137,14 @@ export default function OrderChatPanel({
             return (
               <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                 <div
-                  className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-sm ${
+                  className={`max-w-[78%] rounded-card px-3.5 py-2 text-sm ${
                     mine
-                      ? "bg-brand-evergreen text-white rounded-br-sm"
-                      : "bg-white border border-gray-200 text-gray-700 rounded-bl-sm"
+                      ? "bg-brand text-white rounded-br-sm"
+                      : "bg-white border border-line text-ink rounded-bl-sm"
                   }`}
                 >
                   <p className="whitespace-pre-wrap leading-relaxed">{m.message}</p>
-                  <span className={`block text-right text-[10px] mt-1 ${mine ? "text-white/70" : "text-gray-400"}`}>
+                  <span className={`block text-right text-[13px] mt-1 ${mine ? "text-white/70" : "text-muted"}`}>
                     {formatTime(m.created_at)}
                   </span>
                 </div>
@@ -154,7 +154,7 @@ export default function OrderChatPanel({
         )}
       </div>
 
-      <form onSubmit={handleSend} className="flex items-end gap-2 p-4 border-t border-gray-100">
+      <form onSubmit={handleSend} className="flex items-end gap-2 p-4 border-t border-line">
         <label htmlFor="mitra-chat-input" className="sr-only">
           Tulis pesan
         </label>
@@ -171,12 +171,12 @@ export default function OrderChatPanel({
           rows={1}
           maxLength={2000}
           placeholder="Tulis pesan… (Enter untuk kirim)"
-          className="flex-1 resize-none rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-700 outline-none focus:border-brand-evergreen focus:bg-white transition-colors max-h-28"
+          className="flex-1 resize-none rounded-control border border-line bg-page px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand focus:bg-white transition-colors max-h-28"
         />
         <button
           type="submit"
           disabled={!input.trim() || sending}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-evergreen text-white transition-opacity disabled:opacity-40"
+          className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-control bg-brand text-white transition-opacity disabled:opacity-40"
           aria-label="Kirim pesan"
         >
           {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}

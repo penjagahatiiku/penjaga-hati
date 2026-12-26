@@ -88,6 +88,7 @@ export default function MitraDetailPage() {
   const [docNowMs] = useState(() => Date.now());
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [docRejectReason, setDocRejectReason] = useState<Record<string, string>>({});
   const [editForm, setEditForm] = useState({
     full_name: '',
     phone: '',
@@ -102,7 +103,11 @@ export default function MitraDetailPage() {
 
   const fetchDetail = async () => {
     setLoading(true);
-    const result = await getMitraDetailAction(mitraId);
+    try {
+    const result = await Promise.race([
+      getMitraDetailAction(mitraId),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Waktu muat habis, coba lagi.')), 15000)),
+    ]);
     if (result.success && result.data) {
       setMitraData(result.data.mitra);
       setOrders(result.data.orders);
@@ -113,7 +118,11 @@ export default function MitraDetailPage() {
     } else {
       toast.error("Gagal Memuat Detail", result.error || "Gagal memuat detail mitra");
     }
-    setLoading(false);
+    } catch (err) {
+      toast.error("Gagal Memuat Detail", err instanceof Error ? err.message : "Gagal memuat detail mitra");
+    } finally {
+      setLoading(false);
+    }
   };
 
   /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch detail mitra saat mount/params berubah */
@@ -168,8 +177,8 @@ export default function MitraDetailPage() {
   if (loading) {
     return (
       <div className="flex flex-col flex-1 items-center justify-center p-8">
-        <Loader2 className="w-8 h-8 animate-spin text-brand-evergreen" />
-        <p className="mt-4 text-gray-500 font-medium">Memuat detail mitra...</p>
+        <Loader2 className="w-8 h-8 animate-spin text-brand" />
+        <p className="mt-4 text-muted font-medium">Memuat detail mitra</p>
       </div>
     );
   }
@@ -177,8 +186,8 @@ export default function MitraDetailPage() {
   if (!mitraData) {
     return (
       <div className="flex flex-col flex-1 items-center justify-center p-8">
-        <p className="text-gray-500 font-medium text-lg">Mitra tidak ditemukan.</p>
-        <button onClick={() => router.back()} className="mt-4 px-4 py-2 bg-brand-evergreen text-white rounded-lg">
+        <p className="text-muted font-medium text-lg">Mitra tidak ditemukan.</p>
+        <button onClick={() => router.back()} className="mt-4 px-4 py-2 bg-brand text-white rounded-lg">
           Kembali
         </button>
       </div>
@@ -188,34 +197,34 @@ export default function MitraDetailPage() {
   const user = Array.isArray(mitraData.users) ? mitraData.users[0] : mitraData.users;
 
   return (
-    <div className="flex flex-col flex-1 overflow-y-auto bg-gray-50/50 p-6 gap-6 relative">
+    <div className="flex flex-col flex-1 overflow-y-auto bg-page/50 p-6 gap-6 relative">
       {/* Header & Back Button */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/admin/mitra" className="p-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors">
-            <ArrowLeft size={18} className="text-gray-600" />
+          <Link href="/admin/mitra" className="p-2 bg-white border border-line rounded-control hover:bg-page transition-colors">
+            <ArrowLeft size={18} className="text-muted" />
           </Link>
           <div className="flex flex-col">
-            <h1 className="text-xl font-bold text-brand-navy flex items-center gap-2">
+            <h1 className="text-xl font-bold text-ink flex items-center gap-2">
               Detail Mitra
               {mitraData.is_verified ? (
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-brand-evergreen text-[10px] font-bold uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-line text-brand text-[13px] font-bold uppercase tracking-wider">
                   Verified
                 </span>
               ) : (
-                <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-600 text-[10px] font-bold uppercase tracking-wider">
-                  Pending
+                <span className="px-2 py-0.5 rounded-full bg-line text-warning text-[13px] font-bold uppercase tracking-wider">
+                  Menunggu Verifikasi
                 </span>
               )}
             </h1>
-            <p className="text-sm text-gray-500">Kelola dan tinjau profil lengkap mitra.</p>
+            <p className="text-sm text-muted">Dokumen, jadwal, riwayat segmen, dan pendapatan mitra.</p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
           <button 
             onClick={() => setShowEditModal(true)} 
-            className="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl shadow-sm text-sm font-semibold hover:bg-gray-50 transition-colors flex items-center gap-2"
+            className="px-4 py-2 bg-white border border-line text-ink rounded-control  text-sm font-semibold hover:bg-page transition-colors flex items-center gap-2"
           >
             <Edit2 size={16} /> Edit Profil
           </button>
@@ -242,64 +251,64 @@ export default function MitraDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Kolom Kiri: Profil Singkat & Info Kontak */}
         <div className="flex flex-col gap-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col items-center text-center">
-            <div className="w-24 h-24 rounded-full bg-brand-evergreen/10 flex items-center justify-center text-brand-evergreen font-bold text-3xl mb-4">
+          <div className="bg-white rounded-card  border border-line p-6 flex flex-col items-center text-center">
+            <div className="w-24 h-24 rounded-full bg-brand/10 flex items-center justify-center text-brand font-bold text-3xl mb-4">
               {user?.full_name ? user.full_name.charAt(0).toUpperCase() : 'M'}
             </div>
-            <h2 className="text-xl font-bold text-brand-navy">{user?.full_name || 'Tanpa Nama'}</h2>
-            <p className="text-sm text-gray-500 mt-1">{mitraData.gender || 'Perempuan'}</p>
+            <h2 className="text-xl font-bold text-ink">{user?.full_name || 'Tanpa Nama'}</h2>
+            <p className="text-sm text-muted mt-1">{mitraData.gender || 'Perempuan'}</p>
             
-            <div className="flex items-center gap-2 mt-4 px-4 py-2 bg-amber-50 rounded-xl border border-amber-100">
-              <Star size={16} className="text-amber-500 fill-amber-500" />
-              <span className="font-bold text-brand-navy">{mitraData.average_rating || 0}</span>
-              <span className="text-sm text-gray-500">Rating</span>
+            <div className="flex items-center gap-2 mt-4 px-4 py-2 bg-warning-soft rounded-control border border-line">
+              <Star size={16} className="text-warning fill-warning-soft0" />
+              <span className="font-bold text-ink">{mitraData.average_rating || 0}</span>
+              <span className="text-sm text-muted">Ulasan mitra</span>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col gap-5">
-            <h3 className="font-bold text-brand-navy flex items-center gap-2">
-              <User size={18} className="text-brand-evergreen" /> Informasi Kontak
+          <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-5">
+            <h3 className="font-bold text-ink flex items-center gap-2">
+              <User size={18} className="text-brand" /> Informasi Kontak
             </h3>
             
             <div className="flex flex-col gap-4">
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-gray-50 text-gray-500">
+                <div className="p-2 rounded-lg bg-page text-muted">
                   <Phone size={16} />
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">No. WhatsApp</span>
-                  <span className="text-sm font-medium text-brand-navy">{user?.phone || '-'}</span>
+                  <span className="text-sm font-semibold text-muted uppercase tracking-wider">No. WhatsApp</span>
+                  <span className="text-sm font-medium text-ink">{user?.phone || '-'}</span>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-gray-50 text-gray-500">
+                <div className="p-2 rounded-lg bg-page text-muted">
                   <Mail size={16} />
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Email</span>
-                  <span className="text-sm font-medium text-brand-navy">{user?.email || '-'}</span>
+                  <span className="text-sm font-semibold text-muted uppercase tracking-wider">Email</span>
+                  <span className="text-sm font-medium text-ink">{user?.email || '-'}</span>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-gray-50 text-gray-500">
+                <div className="p-2 rounded-lg bg-page text-muted">
                   <Key size={16} />
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Password (Sistem)</span>
+                  <span className="text-sm font-semibold text-muted uppercase tracking-wider">Kata Sandi</span>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-sm font-medium text-brand-navy bg-gray-50 px-2 py-0.5 rounded border border-gray-100">Tidak ditampilkan</span>
-                    <span className="text-[10px] font-bold text-orange-500 bg-orange-50 px-1.5 py-0.5 rounded border border-orange-100 uppercase tracking-wider">Default</span>
+                    <span className="text-sm font-medium text-ink bg-page px-2 py-0.5 rounded border border-line">Tidak ditampilkan</span>
+                    <span className="text-[13px] font-bold text-warning bg-warning-soft px-1.5 py-0.5 rounded border border-line uppercase tracking-wider">Bawaan</span>
                   </div>
-                  <span className="text-[10px] text-gray-400 mt-1 italic leading-tight">Password tidak ditampilkan. Gunakan Password Baru di Edit Profil bila mitra lupa.</span>
+                  <span className="text-[13px] text-muted mt-1 italic leading-tight">Kata sandi tidak pernah ditampilkan. Mitra mengatur kata sandi sendiri lewat undangan atau lupa kata sandi.</span>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-gray-50 text-gray-500">
+                <div className="p-2 rounded-lg bg-page text-muted">
                   <Calendar size={16} />
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Tanggal Bergabung</span>
-                  <span className="text-sm font-medium text-brand-navy">
+                  <span className="text-sm font-semibold text-muted uppercase tracking-wider">Tanggal Bergabung</span>
+                  <span className="text-sm font-medium text-ink">
                     {user?.created_at ? new Date(user.created_at).toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }) : '-'}
                   </span>
                 </div>
@@ -308,19 +317,21 @@ export default function MitraDetailPage() {
           </div>
         </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col gap-4">
-            <h3 className="font-bold text-brand-navy flex items-center gap-2">
-              <FileCheck2 size={18} className="text-brand-evergreen" /> Dokumen Verifikasi
+          <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-4">
+            <h3 className="font-bold text-ink flex items-center gap-2">
+              <FileCheck2 size={18} className="text-brand" /> Dokumen dan Verifikasi per Berkas
             </h3>
             {documents.length === 0 ? (
-              <p className="text-sm text-gray-500 italic">Belum ada dokumen yang diunggah mitra.</p>
+              <p className="text-sm text-muted italic">Belum ada dokumen yang diunggah mitra.</p>
             ) : (
               documents.map((doc) => (
-                <div key={doc.id} className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3 ${doc.expires_at && new Date(doc.expires_at).getTime() < docNowMs ? 'border-red-200 bg-red-50' : doc.expires_at && new Date(doc.expires_at).getTime() - docNowMs < 90 * 86400000 ? 'border-amber-200 bg-amber-50' : 'border-gray-100'}`}>
+                <div key={doc.id} className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-control border p-3 ${doc.expires_at && new Date(doc.expires_at).getTime() < docNowMs ? 'border-line bg-danger-soft' : doc.expires_at && new Date(doc.expires_at).getTime() - docNowMs < 90 * 86400000 ? 'border-line bg-warning-soft' : 'border-line'}`}>
                   <div className="flex flex-col">
-                    <span className="text-sm font-semibold text-brand-navy capitalize">{doc.document_type}</span>
-                    <span className="text-[11px] text-gray-500">
-                      {doc.verification_status || 'pending'}
+                    <span className="text-base font-semibold text-ink">
+                      {doc.document_type === 'ktp' ? 'KTP' : doc.document_type === 'certificate' ? 'Sertifikat atau Ijazah' : doc.document_type === 'license' || doc.document_type === 'medical_license' ? 'Surat Keterangan atau Lisensi Medis' : doc.document_type.replace(/_/g, ' ')}
+                    </span>
+                    <span className="text-[13px] text-muted">
+                      {doc.verification_status === 'approved' ? 'Terverifikasi' : doc.verification_status === 'rejected' ? 'Ditolak' : 'Menunggu Periksa'}
                       {doc.expires_at ? ` · Berlaku s.d. ${new Date(doc.expires_at).toLocaleDateString('id-ID')}` : ''}
                       {doc.expires_at && new Date(doc.expires_at).getTime() < docNowMs ? ' · Sudah kedaluwarsa' : doc.expires_at && new Date(doc.expires_at).getTime() - docNowMs < 90 * 86400000 ? ' · Kedaluwarsa < 90 hari' : ''}
                       {doc.rejection_reason ? ` · ${doc.rejection_reason}` : ''}
@@ -328,42 +339,50 @@ export default function MitraDetailPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     {doc.file_url && (
-                      <a href={doc.file_url} target="_blank" rel="noreferrer" className="text-xs font-bold text-blue-600 hover:underline">Lihat</a>
+                      <a href={doc.file_url} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">Lihat Dokumen</a>
                     )}
                     <button
                       onClick={async () => {
                         const res = await verifyMitraDocumentAction(doc.id, 'approved');
-                        if (res.success) { toast.success('Dokumen disetujui'); fetchDetail(); } else toast.error('Gagal', res.error);
+                        if (res.success) { toast.success('Dokumen terverifikasi'); fetchDetail(); } else toast.error('Gagal', res.error);
                       }}
-                      className="text-xs font-bold px-3 py-1.5 rounded-lg bg-brand-evergreen text-white hover:bg-emerald-700"
-                    >Setujui</button>
+                      className="inline-flex min-h-[44px] items-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
+                    >Verifikasi Dokumen</button>
+                    <label className="flex flex-col gap-1 text-sm font-semibold text-ink">
+                      Alasan penolakan dokumen
+                      <input
+                        value={docRejectReason[doc.id] ?? ''}
+                        onChange={(e) => setDocRejectReason((prev) => ({ ...prev, [doc.id]: e.target.value }))}
+                        placeholder="Wajib, minimal 5 karakter"
+                        className="min-h-[44px] rounded-control border border-line bg-surface px-3 text-base text-ink"
+                      />
+                    </label>
                     <button
+                      disabled={(docRejectReason[doc.id] ?? '').trim().length < 5}
                       onClick={async () => {
-                        const reason = window.prompt('Alasan penolakan (min 5 karakter):');
-                        if (!reason) return;
-                        const res = await verifyMitraDocumentAction(doc.id, 'rejected', reason);
-                        if (res.success) { toast.success('Dokumen ditolak'); fetchDetail(); } else toast.error('Gagal', res.error);
+                        const res = await verifyMitraDocumentAction(doc.id, 'rejected', (docRejectReason[doc.id] ?? '').trim());
+                        if (res.success) { toast.success('Dokumen ditolak', 'Alasan penolakan tercatat untuk mitra.'); fetchDetail(); } else toast.error('Gagal menolak dokumen', res.error);
                       }}
-                      className="text-xs font-bold px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
-                    >Tolak</button>
+                      className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft disabled:opacity-50"
+                    >Tolak Dokumen</button>
                   </div>
                 </div>
               ))
             )}
           </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col gap-4">
-            <h3 className="font-bold text-brand-navy flex items-center gap-2">
-              <AlertCircle size={18} className="text-brand-evergreen" /> Strike Mitra (ADR-0001)
+          <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-4">
+            <h3 className="font-bold text-ink flex items-center gap-2">
+              <AlertCircle size={18} className="text-brand" /> Catatan Pelanggaran Mitra
             </h3>
             {strikes.length === 0 ? (
-              <p className="text-sm text-gray-500 italic">Belum ada strike.</p>
+              <p className="text-sm text-muted italic">Belum ada catatan pelanggaran.</p>
             ) : (
               strikes.map((strike) => (
-                <div key={strike.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3 border-gray-100">
+                <div key={strike.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-control border p-3 border-line">
                   <div className="flex flex-col">
-                    <span className="text-sm font-semibold text-brand-navy">{strike.reason}</span>
-                    <span className="text-[11px] text-gray-500">
+                    <span className="text-sm font-semibold text-ink">{strike.reason}</span>
+                    <span className="text-[13px] text-muted">
                       {new Date(strike.occurred_at).toLocaleDateString('id-ID')}
                       {strike.order_id ? ` · Order ${strike.order_id.slice(0, 8).toUpperCase()}` : ''}
                       {strike.waived_at ? ` · Dibebaskan: ${strike.waiver_reason || '-'}` : ' · Aktif'}
@@ -376,10 +395,10 @@ export default function MitraDetailPage() {
                           const reason = window.prompt('Alasan waiver (bukti medis/kematian keluarga, min 5 karakter):');
                           if (!reason) return;
                           const res = await waiveMitraStrikeAction(strike.id, reason);
-                          if (res.success) { toast.success('Strike dibebaskan'); fetchDetail(); } else toast.error('Gagal', res.error);
+                          if (res.success) { toast.success('Catatan pelanggaran dibebaskan'); fetchDetail(); } else toast.error('Gagal', res.error);
                         }}
-                        className="text-xs font-bold px-3 py-1.5 rounded-lg bg-brand-evergreen text-white hover:bg-emerald-700"
-                      >Bebaskan (Waive)</button>
+                        className="inline-flex min-h-[44px] items-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
+                      >Bebaskan Catatan</button>
                     </div>
                   )}
                 </div>
@@ -391,7 +410,7 @@ export default function MitraDetailPage() {
                 const res = await setMitraAvailableAction(mitraId, available);
                 if (res.success) { toast.success(available ? 'Mitra diaktifkan kembali' : 'Mitra dinonaktifkan'); fetchDetail(); } else toast.error('Gagal', res.error);
               }}
-              className="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 text-brand-navy hover:bg-slate-50 self-start"
+              className="text-sm font-bold px-3 py-1.5 rounded-lg border border-line text-ink hover:bg-page self-start"
             >
               {(mitraData as unknown as { is_available?: boolean | null })?.is_available === false ? 'Aktifkan Mitra Kembali' : 'Nonaktifkan Mitra'}
             </button>
@@ -399,96 +418,96 @@ export default function MitraDetailPage() {
         {/* Kolom Kanan: Detail & Riwayat Pesanan */}
         <div className="lg:col-span-2 flex flex-col gap-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col gap-5">
-              <h3 className="font-bold text-brand-navy flex items-center gap-2">
-                <Award size={18} className="text-brand-evergreen" /> Keahlian & Spesialisasi
+            <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-5">
+              <h3 className="font-bold text-ink flex items-center gap-2">
+                <Award size={18} className="text-brand" /> Keahlian & Spesialisasi
               </h3>
               <div className="flex flex-wrap gap-2">
                 {mitraData.specializations && mitraData.specializations.length > 0 ? (
                   mitraData.specializations.map((spec: string, idx: number) => (
-                    <span key={idx} className="px-3 py-1.5 bg-emerald-50 text-brand-evergreen rounded-lg text-sm font-medium border border-emerald-100">
+                    <span key={idx} className="px-3 py-1.5 bg-success-soft text-brand rounded-lg text-sm font-medium border border-line">
                       {spec}
                     </span>
                   ))
                 ) : (
-                  <span className="text-sm text-gray-500 italic">Belum ada data keahlian.</span>
+                  <span className="text-sm text-muted italic">Belum ada data keahlian.</span>
                 )}
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col gap-5">
-              <h3 className="font-bold text-brand-navy flex items-center gap-2">
-                <CreditCard size={18} className="text-brand-evergreen" /> Informasi Bank
+            <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-5">
+              <h3 className="font-bold text-ink flex items-center gap-2">
+                <CreditCard size={18} className="text-brand" /> Informasi Bank
               </h3>
               <div className="flex flex-col gap-3">
-                <div className="flex justify-between items-center pb-2 border-b border-gray-50">
-                  <span className="text-sm text-gray-500">Nama Bank</span>
-                  <span className="text-sm font-bold text-brand-navy">{mitraData.bank_name || '-'}</span>
+                <div className="flex justify-between items-center pb-2 border-b border-page">
+                  <span className="text-sm text-muted">Nama Bank</span>
+                  <span className="text-sm font-bold text-ink">{mitraData.bank_name || '-'}</span>
                 </div>
-                <div className="flex justify-between items-center pb-2 border-b border-gray-50">
-                  <span className="text-sm text-gray-500">No. Rekening</span>
-                  <span className="text-sm font-bold text-brand-navy">{mitraData.bank_account_number || '-'}</span>
+                <div className="flex justify-between items-center pb-2 border-b border-page">
+                  <span className="text-sm text-muted">No. Rekening</span>
+                  <span className="text-sm font-bold text-ink">{mitraData.bank_account_number || '-'}</span>
                 </div>
                 <div className="flex justify-between items-center pb-2">
-                  <span className="text-sm text-gray-500">Atas Nama</span>
-                  <span className="text-sm font-bold text-brand-navy">{mitraData.bank_account_name || '-'}</span>
+                  <span className="text-sm text-muted">Atas Nama</span>
+                  <span className="text-sm font-bold text-ink">{mitraData.bank_account_name || '-'}</span>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col flex-1 overflow-hidden">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="font-bold text-brand-navy flex items-center gap-2">
-                <Activity size={18} className="text-brand-evergreen" /> Riwayat Penugasan & Pesanan
+          <div className="bg-white rounded-card  border border-line flex flex-col flex-1 overflow-hidden">
+            <div className="p-6 border-b border-line flex items-center justify-between">
+              <h3 className="font-bold text-ink flex items-center gap-2">
+                <Activity size={18} className="text-brand" /> Riwayat Penugasan & Pesanan
               </h3>
-              <span className="text-xs font-bold bg-gray-100 text-gray-600 px-2 py-1 rounded-lg">
+              <span className="text-sm font-bold bg-line text-muted px-2 py-1 rounded-lg">
                 Total: {orders.length} Pesanan
               </span>
             </div>
             
             <div className="overflow-x-auto flex-1">
               <table className="w-full text-left border-collapse">
-                <thead className="bg-gray-50">
+                <thead className="bg-page">
                   <tr>
-                    <th className="py-3 px-6 text-[11px] font-semibold uppercase tracking-wider text-gray-500">ID Pesanan</th>
-                    <th className="py-3 px-6 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Pasien</th>
-                    <th className="py-3 px-6 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Layanan & RS</th>
-                    <th className="py-3 px-6 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Status</th>
+                    <th className="py-3 px-6 text-[13px] font-semibold uppercase tracking-wider text-muted">ID Pesanan</th>
+                    <th className="py-3 px-6 text-[13px] font-semibold uppercase tracking-wider text-muted">Pasien</th>
+                    <th className="py-3 px-6 text-[13px] font-semibold uppercase tracking-wider text-muted">Layanan & RS</th>
+                    <th className="py-3 px-6 text-[13px] font-semibold uppercase tracking-wider text-muted">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
+                <tbody className="divide-y divide-line">
                   {orders.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-sm text-gray-500 italic">
+                      <td colSpan={4} className="py-8 text-center text-sm text-muted italic">
                         Belum ada riwayat pesanan untuk mitra ini.
                       </td>
                     </tr>
                   ) : (
                     orders.map(order => (
-                      <tr key={order.id} className="hover:bg-gray-50 transition-colors">
+                      <tr key={order.id} className="hover:bg-page transition-colors">
                         <td className="py-3 px-6">
-                          <Link href={`/admin/pesanan/${order.id}`} className="text-sm font-medium text-brand-evergreen hover:underline">
+                          <Link href={`/admin/pesanan/${order.id}`} className="text-sm font-medium text-brand hover:underline">
                             #{order.id.substring(0, 8)}
                           </Link>
-                          <div className="text-[11px] text-gray-400 mt-1">
+                          <div className="text-[13px] text-muted mt-1">
                             {new Date(order.created_at).toLocaleDateString('id-ID')}
                           </div>
                         </td>
                         <td className="py-3 px-6">
-                          <div className="text-sm font-semibold text-brand-navy">{order.users?.full_name || 'Unknown'}</div>
-                          <div className="text-[11px] text-gray-500">{order.users?.phone || '-'}</div>
+                          <div className="text-sm font-semibold text-ink">{order.users?.full_name || 'Unknown'}</div>
+                          <div className="text-[13px] text-muted">{order.users?.phone || '-'}</div>
                         </td>
                         <td className="py-3 px-6">
-                          <div className="text-sm font-medium text-brand-navy">{order.service_packages?.name || 'Paket Custom'}</div>
-                          <div className="text-[11px] text-gray-500 mt-0.5 max-w-[200px] truncate">{order.hospitals?.name || '-'}</div>
+                          <div className="text-sm font-medium text-ink">{order.service_packages?.name || 'Paket Custom'}</div>
+                          <div className="text-[13px] text-muted mt-0.5 max-w-[200px] truncate">{order.hospitals?.name || '-'}</div>
                         </td>
                         <td className="py-3 px-6">
-                          <span className={`px-2 py-1 rounded-md text-[11px] font-bold uppercase tracking-wider ${
-                            order.status === 'completed' ? 'bg-emerald-100 text-emerald-700' :
-                            order.status === 'pending_payment' ? 'bg-orange-100 text-orange-700' :
-                            order.status === 'cancelled' ? 'bg-red-100 text-red-700' :
-                            'bg-blue-100 text-blue-700'
+                          <span className={`px-2 py-1 rounded-md text-[13px] font-bold uppercase tracking-wider ${
+                            order.status === 'completed' ? 'bg-line text-success' :
+                            order.status === 'pending_payment' ? 'bg-line text-orange-700' :
+                            order.status === 'cancelled' ? 'bg-line text-danger' :
+                            'bg-line text-brand-strong'
                           }`}>
                             {order.status.replace('_', ' ')}
                           </span>
@@ -509,19 +528,19 @@ export default function MitraDetailPage() {
       {/* Edit Modal */}
       {showEditModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl my-8 relative flex flex-col max-h-[90vh]">
-            <div className="flex items-center justify-between p-6 border-b border-gray-100 shrink-0">
+          <div className="bg-white rounded-card shadow-xl w-full max-w-3xl my-8 relative flex flex-col max-h-[90vh]">
+            <div className="flex items-center justify-between p-6 border-b border-line shrink-0">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-brand-evergreen/10 text-brand-evergreen rounded-lg">
+                <div className="p-2 bg-brand/10 text-brand rounded-lg">
                   <Edit2 size={20} />
                 </div>
-                <h3 className="text-xl font-bold text-brand-navy">
+                <h3 className="text-xl font-bold text-ink">
                   Edit Profil Mitra
                 </h3>
               </div>
               <button 
                 onClick={() => setShowEditModal(false)}
-                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                className="p-2 text-muted hover:text-muted hover:bg-line rounded-lg transition-colors"
               >
                 <X size={20} />
               </button>
@@ -532,80 +551,80 @@ export default function MitraDetailPage() {
                 
                 {/* Informasi Dasar */}
                 <div className="col-span-1 md:col-span-2">
-                  <h4 className="font-semibold text-brand-navy mb-4 border-b border-gray-100 pb-2">Informasi Dasar</h4>
+                  <h4 className="font-semibold text-ink mb-4 border-b border-line pb-2">Informasi Dasar</h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-sm font-medium text-gray-700">Nama Lengkap</label>
+                      <label className="text-sm font-medium text-ink">Nama Lengkap</label>
                       <input 
                         type="text" 
                         value={editForm.full_name}
                         onChange={(e) => setEditForm({...editForm, full_name: e.target.value})}
-                        className="px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none"
+                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                         required
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-sm font-medium text-gray-700">Jenis Kelamin</label>
+                      <label className="text-sm font-medium text-ink">Jenis Kelamin</label>
                       <select
                         value={editForm.gender}
                         onChange={(e) => setEditForm({...editForm, gender: e.target.value})}
-                        className="px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none"
+                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       >
                         <option value="Laki-laki">Laki-laki</option>
                         <option value="Perempuan">Perempuan</option>
                       </select>
                     </div>
                     <div className="flex flex-col gap-1.5 md:col-span-2">
-                      <label className="text-sm font-medium text-gray-700">Keahlian (pisahkan dengan koma)</label>
+                      <label className="text-sm font-medium text-ink">Keahlian (pisahkan dengan koma)</label>
                       <input 
                         type="text" 
                         value={editForm.specializations}
                         onChange={(e) => setEditForm({...editForm, specializations: e.target.value})}
                         placeholder="Contoh: Perawatan Luka, Terapi Stroke"
-                        className="px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none"
+                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Info Akun & Kontak */}
+                {/* Info Akun dan Kontak */}
                 <div className="col-span-1 md:col-span-2">
-                  <h4 className="font-semibold text-brand-navy mb-4 border-b border-gray-100 pb-2">Akun & Kontak</h4>
+                  <h4 className="font-semibold text-ink mb-4 border-b border-line pb-2">Akun dan Kontak</h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-sm font-medium text-gray-700">Email</label>
+                      <label className="text-sm font-medium text-ink">Email</label>
                       <input 
                         type="email" 
                         value={editForm.email}
                         onChange={(e) => setEditForm({...editForm, email: e.target.value})}
-                        className="px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none"
+                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                         required
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-sm font-medium text-gray-700">No. Telepon / WA</label>
+                      <label className="text-sm font-medium text-ink">No. Telepon / WA</label>
                       <input 
                         type="tel" 
                         value={editForm.phone}
                         onChange={(e) => setEditForm({...editForm, phone: e.target.value})}
-                        className="px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none"
+                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                         required
                       />
                     </div>
                     <div className="flex flex-col gap-1.5 md:col-span-2 relative">
-                      <label className="text-sm font-medium text-gray-700">Password Baru <span className="text-xs text-orange-500 font-normal">(Opsional)</span></label>
+                      <label className="text-sm font-medium text-ink">Kata Sandi Baru <span className="text-sm text-warning font-normal">(Opsional)</span></label>
                       <div className="relative">
                         <input 
                           type={showPassword ? "text" : "password"} 
                           value={editForm.new_password}
                           onChange={(e) => setEditForm({...editForm, new_password: e.target.value})}
                           placeholder="Isi jika ingin mereset password (min 6 karakter)"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none pr-10"
+                          className="w-full px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none pr-10"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-muted focus:outline-none"
                         >
                           {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
@@ -616,14 +635,14 @@ export default function MitraDetailPage() {
 
                 {/* Info Rekening */}
                 <div className="col-span-1 md:col-span-2">
-                  <h4 className="font-semibold text-brand-navy mb-4 border-b border-gray-100 pb-2">Informasi Rekening Bank</h4>
+                  <h4 className="font-semibold text-ink mb-4 border-b border-line pb-2">Rekening Penarikan</h4>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-sm font-medium text-gray-700">Nama Bank</label>
+                      <label className="text-sm font-medium text-ink">Nama Bank</label>
                       <select
                         value={editForm.bank_name}
                         onChange={(e) => setEditForm({...editForm, bank_name: e.target.value})}
-                        className="px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none"
+                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       >
                         <option value="">Pilih Bank...</option>
                         <option value="BCA">BCA</option>
@@ -635,21 +654,21 @@ export default function MitraDetailPage() {
                       </select>
                     </div>
                     <div className="flex flex-col gap-1.5 md:col-span-2">
-                      <label className="text-sm font-medium text-gray-700">Nomor Rekening</label>
+                      <label className="text-sm font-medium text-ink">Nomor Rekening</label>
                       <input 
                         type="text" 
                         value={editForm.bank_account_number}
                         onChange={(e) => setEditForm({...editForm, bank_account_number: e.target.value})}
-                        className="px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none"
+                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       />
                     </div>
                     <div className="flex flex-col gap-1.5 md:col-span-3">
-                      <label className="text-sm font-medium text-gray-700">Nama Pemilik Rekening</label>
+                      <label className="text-sm font-medium text-ink">Nama Pemilik Rekening</label>
                       <input 
                         type="text" 
                         value={editForm.bank_account_name}
                         onChange={(e) => setEditForm({...editForm, bank_account_name: e.target.value})}
-                        className="px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none"
+                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       />
                     </div>
                   </div>
@@ -658,11 +677,11 @@ export default function MitraDetailPage() {
               </form>
             </div>
             
-            <div className="p-6 border-t border-gray-100 flex justify-end gap-3 shrink-0 bg-gray-50 rounded-b-2xl">
+            <div className="p-6 border-t border-line flex justify-end gap-3 shrink-0 bg-page rounded-b-2xl">
               <button
                 type="button"
                 onClick={() => setShowEditModal(false)}
-                className="px-5 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-xl font-semibold hover:bg-gray-50 transition-colors"
+                className="px-5 py-2.5 bg-white border border-line text-ink rounded-control font-semibold hover:bg-page transition-colors"
               >
                 Batal
               </button>
@@ -670,7 +689,7 @@ export default function MitraDetailPage() {
                 type="submit"
                 form="editMitraForm"
                 disabled={isProcessing || (editForm.new_password.length > 0 && editForm.new_password.length < 6)}
-                className="px-5 py-2.5 bg-brand-evergreen text-white rounded-xl font-semibold hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                className="px-5 py-2.5 bg-brand text-white rounded-control font-semibold hover:bg-success transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
               >
                 {isProcessing && <Loader2 size={16} className="animate-spin" />}
                 Simpan Perubahan

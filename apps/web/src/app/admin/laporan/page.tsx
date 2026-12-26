@@ -17,12 +17,11 @@ type ChartPoint = {
 export default function AdminLaporanPage() {
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState<'7days' | 'this_month' | 'last_month'>('last_month');
-  const [stats, setStats] = useState({
-    totalOrders: 0,
-    totalRevenue: 0,
-    completedOrders: 0,
-    cancelledOrders: 0,
-  });
+  const [stats, setStats] = useState<{
+    totalOrders: number; totalRevenue: number; completedOrders: number; cancelledOrders: number;
+    refundTotal?: number; activeMitraCount?: number;
+    ordersByStatus?: Record<string, number>; avgVerifyMinutes?: number | null;
+  }>({ totalOrders: 0, totalRevenue: 0, completedOrders: 0, cancelledOrders: 0 });
   const [chartData, setChartData] = useState<ChartPoint[]>([]);
 
   useEffect(() => {
@@ -54,7 +53,7 @@ export default function AdminLaporanPage() {
   const handleExportCSV = () => {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = [
-      ["Tanggal", "Jumlah Pesanan", "Pendapatan (Rp)"],
+      ["Tanggal", "Jumlah Pesanan", "Omzet Terverifikasi (Rp)"],
       ...chartData.map((d) => [d.date, d.pesanan, d.pendapatan]),
       ["TOTAL", stats.totalOrders, stats.totalRevenue],
       ["Selesai", stats.completedOrders, ""],
@@ -77,16 +76,16 @@ export default function AdminLaporanPage() {
   };
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden gap-6 p-8">
+    <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex items-center justify-between shrink-0 mb-2">
         <div className="flex flex-col gap-1">
-          <h1 className="font-serif font-bold text-brand-navy text-2xl">Laporan & Analitik</h1>
-          <p className="text-gray-500 text-sm">Ringkasan performa platform Penjaga Hati</p>
+          <h1 className="font-bold text-ink text-2xl">Laporan</h1>
+          <p className="text-muted text-sm">Omzet adalah pembayaran customer yang sudah terverifikasi pada periode ini, sebelum refund dan sebelum hak mitra.</p>
         </div>
         <div className="flex items-center gap-3 print:hidden">
           <select
-            className="rounded py-2 px-3 bg-white border border-slate-300 text-brand-navy font-medium text-sm hover:bg-slate-50 transition-colors shadow-sm outline-none cursor-pointer focus:border-brand-navy focus:ring-1 focus:ring-brand-navy"
+            className="rounded py-2 px-3 bg-white border border-line text-ink font-medium text-sm hover:bg-page transition-colors  outline-none cursor-pointer focus:border-ink focus:ring-1 focus:ring-ink"
             value={period}
             onChange={(e) => setPeriod(e.target.value as '7days' | 'this_month' | 'last_month')}
           >
@@ -96,14 +95,14 @@ export default function AdminLaporanPage() {
           </select>
           <button
             onClick={handleExportCSV}
-            className="flex items-center gap-2 rounded py-2 px-4 bg-white border border-slate-300 text-brand-navy font-medium text-sm hover:bg-slate-50 transition-colors shadow-sm cursor-pointer"
+            className="flex items-center gap-2 rounded py-2 px-4 bg-white border border-line text-ink font-medium text-sm hover:bg-page transition-colors  cursor-pointer"
           >
             <Download size={16} />
-            <span>Export CSV</span>
+            <span>Ekspor CSV</span>
           </button>
           <button
             onClick={handleExportPDF}
-            className="flex items-center gap-2 rounded py-2 px-4 bg-brand-navy text-white font-medium text-sm hover:bg-blue-900 transition-colors shadow-sm cursor-pointer"
+            className="flex items-center gap-2 rounded py-2 px-4 bg-ink text-white font-medium text-sm hover:bg-blue-900 transition-colors  cursor-pointer"
           >
             <Download size={16} />
             <span>Cetak Laporan</span>
@@ -113,39 +112,67 @@ export default function AdminLaporanPage() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white p-5 rounded border border-slate-200 shadow-sm flex flex-col gap-2 hover:shadow transition-shadow">
-          <span className="text-gray-500 text-[11px] font-medium uppercase tracking-wider">Total Pendapatan</span>
-          <span className="font-serif text-3xl font-bold text-brand-navy">Rp {stats.totalRevenue.toLocaleString('id-ID')}</span>
+        <div className="bg-white p-5 rounded border border-line  flex flex-col gap-2 hover:shadow transition-shadow">
+          <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Omzet Terverifikasi</span>
+          <span className="text-3xl font-bold text-ink">Rp {stats.totalRevenue.toLocaleString('id-ID')}</span>
         </div>
-        <div className="bg-white p-5 rounded border border-slate-200 shadow-sm flex flex-col gap-2 hover:shadow transition-shadow">
-          <span className="text-gray-500 text-[11px] font-medium uppercase tracking-wider">Total Transaksi</span>
-          <span className="font-serif text-3xl font-bold text-brand-navy">{stats.totalOrders}</span>
+        <div className="bg-white p-5 rounded border border-line  flex flex-col gap-2 hover:shadow transition-shadow">
+          <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Total Pesanan</span>
+          <span className="text-3xl font-bold text-ink">{stats.totalOrders}</span>
         </div>
-        <div className="bg-white p-5 rounded border border-slate-200 shadow-sm flex flex-col gap-2 hover:shadow transition-shadow">
-          <span className="text-gray-500 text-[11px] font-medium uppercase tracking-wider">Layanan Selesai</span>
-          <span className="font-serif text-3xl font-bold text-green-700">{stats.completedOrders}</span>
+        <div className="bg-white p-5 rounded border border-line  flex flex-col gap-2 hover:shadow transition-shadow">
+          <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Pesanan Selesai</span>
+          <span className="text-3xl font-bold text-success">{stats.completedOrders}</span>
         </div>
-        <div className="bg-white p-5 rounded border border-slate-200 shadow-sm flex flex-col gap-2 hover:shadow transition-shadow">
-          <span className="text-gray-500 text-[11px] font-medium uppercase tracking-wider">Dibatalkan</span>
-          <span className="font-serif text-3xl font-bold text-red-600">{stats.cancelledOrders}</span>
+        <div className="bg-white p-5 rounded border border-line  flex flex-col gap-2 hover:shadow transition-shadow">
+          <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Dibatalkan</span>
+          <span className="text-3xl font-bold text-danger">{stats.cancelledOrders}</span>
         </div>
       </div>
 
-      {/* Chart Visualization */}
-      <div className="flex-1 bg-white border border-slate-200 rounded shadow-sm flex flex-col p-6 min-h-[400px]">
-        <div className="flex items-center justify-between mb-6 border-b border-slate-100 pb-4">
-          <h2 className="font-serif font-bold text-xl text-brand-navy">Tren Pendapatan & Pesanan ({getPeriodLabel()})</h2>
+      <section aria-label="Rincian laporan" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="rounded-card border border-line bg-surface p-5">
+          <span className="text-[13px] font-medium uppercase tracking-wide text-muted">Refund Terkirim</span>
+          <p className="mt-1 text-2xl font-bold text-ink">Rp {(stats.refundTotal ?? 0).toLocaleString("id-ID")}</p>
+          <p className="text-sm text-muted">Refund berstatus terkirim pada periode ini.</p>
+        </div>
+        <div className="rounded-card border border-line bg-surface p-5">
+          <span className="text-[13px] font-medium uppercase tracking-wide text-muted">Mitra Aktif Sekarang</span>
+          <p className="mt-1 text-2xl font-bold text-ink">{stats.activeMitraCount ?? 0}</p>
+          <p className="text-sm text-muted">Mitra terverifikasi yang sedang tersedia.</p>
+        </div>
+        <div className="rounded-card border border-line bg-surface p-5">
+          <span className="text-[13px] font-medium uppercase tracking-wide text-muted">Rata-rata Verifikasi Pembayaran</span>
+          <p className="mt-1 text-2xl font-bold text-ink">{stats.avgVerifyMinutes == null ? "Belum ada data" : `${stats.avgVerifyMinutes} menit`}</p>
+          <p className="text-sm text-muted">Dari bukti diunggah sampai pembayaran terverifikasi.</p>
+        </div>
+        <div className="rounded-card border border-line bg-surface p-5">
+          <span className="text-[13px] font-medium uppercase tracking-wide text-muted">Pesanan per Status</span>
+          <ul className="mt-1 text-base text-ink">
+            {Object.entries(stats.ordersByStatus ?? {}).length === 0 ? (
+              <li className="text-muted">Belum ada pesanan pada periode ini.</li>
+            ) : Object.entries(stats.ordersByStatus ?? {}).map(([status, count]) => (
+              <li key={status}>{status.replace(/_/g, " ")}: {count}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* Grafik tren */}
+      <div className="flex-1 bg-white border border-line rounded  flex flex-col p-6 min-h-[400px]">
+        <div className="flex items-center justify-between mb-6 border-b border-line pb-4">
+          <h2 className="font-bold text-xl text-ink">Tren Omzet dan Pesanan ({getPeriodLabel()})</h2>
         </div>
 
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center">
-            <Loader2 className="w-8 h-8 animate-spin text-brand-evergreen mb-2" />
-            <span className="text-gray-500 text-sm">Memuat data grafik...</span>
+            <Loader2 className="w-8 h-8 animate-spin text-brand mb-2" />
+            <span className="text-muted text-sm">Memuat laporan</span>
           </div>
         ) : chartData.length === 0 || chartData.every((d) => d.pesanan === 0 && d.pendapatan === 0) ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center">
-            <BarChart2 size={48} className="text-gray-200 mb-4" />
-            <p className="text-gray-500 text-sm">Tidak ada transaksi pada periode ini. Coba periode lain (7 Hari Terakhir / Bulan Ini).</p>
+            <BarChart2 size={48} className="text-line mb-4" />
+            <p className="text-muted text-sm">Tidak ada pesanan atau pembayaran terverifikasi pada periode ini. Coba periode lain.</p>
           </div>
         ) : (
           <div className="w-full" style={{ height: 340 }}>

@@ -62,60 +62,60 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
       {/* Metrics Row */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Average Card */}
-        <div className="bg-gradient-to-br from-brand-navy to-slate-800 text-white rounded-3xl p-6 shadow-lg relative overflow-hidden flex flex-col justify-between h-44">
+        <div className="bg-brand text-white rounded-3xl p-6 shadow-lg relative overflow-hidden flex flex-col justify-between h-44">
           <div className="absolute top-0 right-0 -mr-6 -mt-6 w-32 h-32 bg-white/5 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-300">Kepuasan Pelanggan</span>
+            <span className="text-sm font-bold uppercase tracking-wider text-muted">Kepuasan Customer</span>
             <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
-              <Star size={18} fill="#FBBF24" className="text-amber-400" />
+              <Star size={18} fill="#FBBF24" className="text-warning" />
             </div>
           </div>
           <div className="flex items-baseline gap-2 mt-4">
             <span className="text-5xl font-black tracking-tight">{avgRating}</span>
-            <span className="text-slate-400 text-sm font-medium">/ 5.0</span>
+            <span className="text-muted text-sm font-medium">/ 5.0</span>
           </div>
-          <p className="text-[11px] text-slate-400 font-medium">Nilai rata-rata dari {totalReviews} ulasan terdaftar.</p>
+          <p className="text-[13px] text-muted font-medium">Nilai rata-rata dari {totalReviews} ulasan terdaftar.</p>
         </div>
 
         {/* Distribution Card */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm flex flex-col gap-2.5 h-44 justify-center">
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1 block">Distribusi Bintang</span>
+        <div className="bg-white rounded-3xl p-6 border border-line shadow-sm flex flex-col gap-2.5 h-44 justify-center">
+          <span className="text-[13px] font-black text-muted uppercase tracking-wider mb-1 block">Distribusi Bintang</span>
           {[5, 4, 3, 2, 1].map(stars => {
             const count = distribution[stars as 5|4|3|2|1];
             const pct = totalReviews > 0 ? (count / totalReviews) * 100 : 0;
             return (
-              <div key={stars} className="flex items-center gap-3 text-xs font-bold text-slate-600">
+              <div key={stars} className="flex items-center gap-3 text-sm font-bold text-muted">
                 <span className="w-3 text-right">{stars}</span>
-                <Star size={12} fill="#FBBF24" className="text-amber-400 shrink-0" />
-                <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
-                  <div style={{ width: `${pct}%` }} className="h-full bg-amber-400 rounded-full" />
+                <Star size={12} fill="#FBBF24" className="text-warning shrink-0" />
+                <div className="flex-1 h-2 rounded-full bg-page overflow-hidden">
+                  <div style={{ width: `${pct}%` }} className="h-full bg-warning rounded-full" />
                 </div>
-                <span className="w-8 text-right text-slate-400 text-[10px]">{count}</span>
+                <span className="w-8 text-right text-muted text-[13px]">{count}</span>
               </div>
             );
           })}
         </div>
 
         {/* Sentiment Card */}
-        <div className="bg-gradient-to-br from-brand-evergreen to-emerald-700 text-white rounded-3xl p-6 shadow-lg relative overflow-hidden flex flex-col justify-between h-44">
+        <div className="bg-brand text-white rounded-3xl p-6 shadow-lg relative overflow-hidden flex flex-col justify-between h-44">
           <div className="absolute top-0 right-0 -mr-6 -mt-6 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-100">Umpan Balik Positif</span>
+            <span className="text-sm font-bold uppercase tracking-wider text-success">Umpan Balik Positif</span>
             <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
-              <Sparkles size={18} className="text-emerald-200" />
+              <Sparkles size={18} className="text-success" />
             </div>
           </div>
           <div className="flex items-baseline gap-2 mt-4">
             <span className="text-5xl font-black tracking-tight">{positiveRate}%</span>
           </div>
-          <p className="text-[11px] text-emerald-100/80 font-medium">Ulasan dengan rating bintang 4 atau 5.</p>
+          <p className="text-[13px] text-success/80 font-medium">Ulasan bintang 4 atau 5.</p>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-white p-4 rounded-3xl border border-slate-100 shadow-sm">
+      <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-white p-4 rounded-3xl border border-line shadow-sm">
         <div className="relative w-full md:w-80">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted">
             <Search size={16} />
           </div>
           <input
@@ -123,22 +123,22 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
             placeholder="Cari ulasan atau nama..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20 focus:border-brand-evergreen transition-all"
+            className="w-full pl-10 pr-4 py-2.5 bg-page border border-line rounded-2xl text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20 focus:border-brand-evergreen transition-all"
           />
         </div>
 
-        <div className="flex items-center gap-2 self-start md:self-auto text-xs font-bold text-slate-600">
-          <Filter size={14} className="text-slate-400" />
+        <div className="flex items-center gap-2 self-start md:self-auto text-sm font-bold text-muted">
+          <Filter size={14} className="text-muted" />
           <span>Filter Rating:</span>
           <div className="flex gap-1.5">
             {["all", "5", "4", "3", "2", "1"].map(rating => (
               <button
                 key={rating}
                 onClick={() => setRatingFilter(rating)}
-                className={`px-3 py-1.5 rounded-xl border text-[10px] font-black transition-all ${
+                className={`px-3 py-1.5 rounded-xl border text-[13px] font-black transition-all ${
                   ratingFilter === rating
                     ? "bg-brand-navy text-white border-brand-navy shadow-sm"
-                    : "bg-slate-50 text-slate-500 border-slate-200 hover:border-slate-300"
+                    : "bg-page text-muted border-line hover:border-line"
                 }`}
               >
                 {rating === "all" ? "Semua" : `${rating} ★`}
@@ -164,9 +164,9 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
             return (
               <div 
                 key={review.id}
-                className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow relative overflow-hidden group"
+                className="bg-white rounded-3xl p-6 border border-line shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow relative overflow-hidden group"
               >
-                <div className="absolute top-4 right-4 text-slate-100 group-hover:text-slate-200 transition-colors pointer-events-none">
+                <div className="absolute top-4 right-4 text-muted group-hover:text-muted transition-colors pointer-events-none">
                   <Quote size={40} className="transform rotate-180" />
                 </div>
 
@@ -179,27 +179,27 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
                           key={i}
                           size={14}
                           fill={i < review.rating ? "#FBBF24" : "none"}
-                          className={i < review.rating ? "text-amber-400" : "text-slate-200"}
+                          className={i < review.rating ? "text-warning" : "text-muted"}
                         />
                       ))}
                     </div>
-                    <span className="text-[10px] text-slate-400 font-bold">{dateStr}</span>
+                    <span className="text-[13px] text-muted font-bold">{dateStr}</span>
                   </div>
 
                   {/* Comment */}
-                  <p className="text-xs text-slate-600 font-medium leading-relaxed italic pr-6">
+                  <p className="text-sm text-muted font-medium leading-relaxed italic pr-6">
                     &quot;{review.comment}&quot;
                   </p>
                 </div>
 
                 {/* Sender & Target Mitra details */}
-                <div className="flex items-center gap-3 mt-6 pt-4 border-t border-slate-50">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-brand-navy to-slate-600 flex items-center justify-center text-white text-[10px] font-black shrink-0 border border-white/10 shadow-sm">
+                <div className="flex items-center gap-3 mt-6 pt-4 border-t border-line">
+                  <div className="w-8 h-8 rounded-full bg-brand flex items-center justify-center text-white text-[13px] font-black shrink-0 border border-white/10 shadow-sm">
                     {clientInitial}
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <span className="text-xs font-black text-brand-navy truncate">{clientName}</span>
-                    <span className="text-[9.5px] text-slate-400 font-bold">
+                    <span className="text-sm font-black text-ink truncate">{clientName}</span>
+                    <span className="text-[9.5px] text-muted font-bold">
                       Pendamping: <span className="text-brand-evergreen font-extrabold">{mitraName}</span>
                     </span>
                   </div>
@@ -209,8 +209,8 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
           })}
         </div>
       ) : (
-        <div className="text-center py-20 bg-white rounded-3xl border border-slate-100 shadow-sm text-slate-400 text-xs flex flex-col items-center gap-2">
-          <MessageSquare size={32} className="text-slate-200" />
+        <div className="text-center py-20 bg-white rounded-3xl border border-line shadow-sm text-muted text-sm flex flex-col items-center gap-2">
+          <MessageSquare size={32} className="text-muted" />
           Tidak ada ulasan kritik &amp; saran yang cocok dengan filter pencarian Anda.
         </div>
       )}

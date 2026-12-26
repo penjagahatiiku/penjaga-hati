@@ -25,7 +25,7 @@ export async function getMitraLedgerAction(mitraId: string, limit: number = 50) 
     const adminClient = createAdminClient()
     const { data, error } = await adminClient
       .from('mitra_ledger')
-      .select('id, entry_type, amount, balance_after, note, created_at')
+      .select('id, entry_type, amount, balance_after, note, created_at, order_id, order_segment_id')
       .eq('mitra_id', auth.mitraId)
       .order('created_at', { ascending: false })
       .limit(page.limit)

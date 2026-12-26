@@ -38,9 +38,9 @@ const validateHospital = (data: HospitalInput) => {
   if (c.name.length < 2) return 'Nama rumah sakit wajib diisi (min 2 karakter).'
   if (c.city.length < 2) return 'Kota wajib diisi.'
   if (c.address.length < 5) return 'Alamat wajib diisi (min 5 karakter).'
-  if ((c.latitude === null) !== (c.longitude === null)) return 'Latitude dan longitude harus diisi bersamaan.'
-  if (c.latitude !== null && (c.latitude < -90 || c.latitude > 90)) return 'Latitude tidak valid (-90 sampai 90).'
-  if (c.longitude !== null && (c.longitude < -180 || c.longitude > 180)) return 'Longitude tidak valid (-180 sampai 180).'
+  if ((c.latitude === null) !== (c.longitude === null)) return 'Koordinat lintang dan bujur harus diisi bersamaan.'
+  if (c.latitude !== null && (c.latitude < -90 || c.latitude > 90)) return 'Koordinat lintang tidak valid, harus -90 sampai 90.'
+  if (c.longitude !== null && (c.longitude < -180 || c.longitude > 180)) return 'Koordinat bujur tidak valid, harus -180 sampai 180.'
   return null
 }
 
@@ -75,7 +75,18 @@ export async function deleteHospitalAction(id: string) {
   try {
     const auth = await requireAdmin()
     if ('error' in auth) return { success: false, error: auth.error }
-    const { data: deletedRows, error } = await createAdminClient().from('hospitals').delete().eq('id', id).select('id')
+    const adminClient = createAdminClient()
+    // Rumah sakit berpesanan tidak boleh hilang dari riwayat: tolak dengan
+    // pesan manusiawi, bukan error foreign key mentah.
+    const { count: orderCount } = await adminClient
+      .from('orders').select('id', { count: 'exact', head: true }).eq('hospital_id', id)
+    if ((orderCount ?? 0) > 0) {
+      return {
+        success: false,
+        error: `Rumah sakit ini sudah dipakai ${orderCount} pesanan, jadi tidak dapat dihapus agar riwayat tetap utuh. Ubah nama atau alamatnya bila perlu, dan jangan dipakai untuk pesanan baru.`,
+      }
+    }
+    const { data: deletedRows, error } = await adminClient.from('hospitals').delete().eq('id', id).select('id')
     if (error) throw error
     if (!deletedRows?.length) return { success: false, error: 'Rumah sakit tidak ditemukan.' }
     revalidatePath('/admin/hospitals'); revalidatePath('/booking')

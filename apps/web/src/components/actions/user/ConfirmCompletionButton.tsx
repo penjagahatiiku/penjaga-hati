@@ -1,62 +1,82 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, CheckCircle2 } from "lucide-react";
-import { confirmOrderCompletionAction } from "@/app/user/orders/actions";
-import { toast } from "@/utils/toast";
 import { useRouter } from "next/navigation";
+import { confirmOrderCompletionAction } from "@/app/user/orders/actions";
+import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/States";
 
-export interface ConfirmCompletionButtonProps {
-  orderId: string;
-  onSuccess?: () => void | Promise<void>;
-  disabled?: boolean;
-}
-
+/** Konfirmasi Selesai (PR-29): konfirmasi menyebut akibatnya. */
 export default function ConfirmCompletionButton({
   orderId,
   onSuccess,
   disabled = false,
-}: ConfirmCompletionButtonProps) {
-  const [isPending, setIsPending] = useState(false);
+}: {
+  orderId: string;
+  onSuccess?: () => void | Promise<void>;
+  disabled?: boolean;
+}) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
 
-  const handleAction = async () => {
-    const isConfirmed = await toast.confirm("Konfirmasi Selesai", "Apakah Anda yakin ingin mengonfirmasi bahwa tugas pendampingan ini telah selesai?");
-    if (!isConfirmed) return;
-
-    setIsPending(true);
+  async function handleConfirm() {
+    setPending(true);
+    setError("");
     try {
-      const res = await confirmOrderCompletionAction(orderId);
-      if (res.success) {
-        toast.success("Pesanan Selesai", "Terima kasih telah mengonfirmasi penyelesaian tugas ini.");
-        if (onSuccess) {
-          await onSuccess();
-        } else {
-          router.refresh();
-        }
-      } else {
-        toast.error("Gagal Mengonfirmasi", res.error || "Terjadi kesalahan.");
+      const result = await confirmOrderCompletionAction(orderId);
+      if (!result.success) {
+        setError(result.error || "Konfirmasi gagal. Coba lagi, atau hubungi admin.");
+        return;
       }
-    } catch (err) {
-      toast.error("Error Sistem", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
+      setDone(true);
+      if (onSuccess) await onSuccess();
+      else router.refresh();
+    } catch {
+      setError("Konfirmasi gagal terkirim. Periksa koneksi lalu coba lagi.");
     } finally {
-      setIsPending(false);
+      setPending(false);
     }
-  };
+  }
+
+  if (done) {
+    return (
+      <Notice tone="success">
+        Pesanan terkonfirmasi selesai. Terima kasih, Anda dapat memberi ulasan di bawah.
+      </Notice>
+    );
+  }
+
+  if (!open) {
+    return (
+      <Button onClick={() => setOpen(true)} disabled={disabled} className="w-full">
+        Konfirmasi Selesai
+      </Button>
+    );
+  }
 
   return (
-    <button
-      onClick={handleAction}
-      disabled={isPending || disabled}
-      className="w-full flex items-center justify-center gap-2 rounded-xl py-3 px-8 bg-brand-evergreen hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-lg hover:shadow-emerald-900/30 active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
-    >
-      {isPending ? (
-        <Loader2 size={16} className="animate-spin" />
-      ) : (
-        <CheckCircle2 size={16} />
-      )}
-      <span>Konfirmasi Selesai</span>
-    </button>
+    <div className="rounded-card border border-line bg-surface px-4 py-4">
+      <p className="text-base leading-relaxed text-ink">
+        Konfirmasi bahwa pendampingan sudah selesai dilaksanakan. Sesudah dikonfirmasi, pesanan
+        tercatat Selesai dan Anda dapat memberi ulasan. Bila ada masalah, jangan konfirmasi dulu,
+        hubungi admin atau ajukan sengketa.
+      </p>
+      {error ? (
+        <p role="alert" className="mt-3 text-sm font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+        <Button onClick={handleConfirm} disabled={pending} className="flex-1">
+          {pending ? "Mengonfirmasi..." : "Ya, Konfirmasi Selesai"}
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending} className="flex-1">
+          Belum, Kembali
+        </Button>
+      </div>
+    </div>
   );
 }
-

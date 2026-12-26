@@ -5,6 +5,7 @@ import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import type { BookingInput } from './schema'
 import { createOrderForUser, normalizeProofPath } from './create'
+import { LEGAL_DRAFT_VERSION } from '@/lib/legal'
 
 export async function submitBookingAction(formData: BookingInput, paymentProofUrl: string | null) {
   try {
@@ -18,6 +19,15 @@ export async function submitBookingAction(formData: BookingInput, paymentProofUr
       return { success: false, error: 'Silakan login kembali.' }
     }
 
+    // Persetujuan wajib jalur web (PR-24): syarat dan privasi, plus
+    // persetujuan data kesehatan yang terpisah dan eksplisit.
+    if (formData.consentTerms !== true) {
+      return { success: false, error: 'Anda harus menyetujui Syarat Layanan dan Kebijakan Privasi untuk membuat pesanan.' }
+    }
+    if (formData.consentHealthData !== true) {
+      return { success: false, error: 'Anda harus menyetujui pemrosesan data kesehatan pasien untuk membuat pesanan.' }
+    }
+
     const proofPath = normalizeProofPath(user.id, paymentProofUrl)
     if (proofPath === 'invalid') {
       return { success: false, error: 'Bukti pembayaran tidak valid.' }
@@ -26,6 +36,26 @@ export async function submitBookingAction(formData: BookingInput, paymentProofUr
     const adminClient = createAdminClient()
     const result = await createOrderForUser(adminClient, user, formData, proofPath)
     if (!result.success) return result
+
+    // Catat persetujuan dengan waktu dan versi teks (PR-24) di
+    // timeline pesanan, sumber audit yang sama dengan notifikasi.
+    try {
+      await adminClient.from('order_timeline').insert({
+        order_id: result.orderId,
+        event_type: 'consent_recorded',
+        details: {
+          consent_terms: true,
+          consent_health_data: true,
+          legal_text_version: LEGAL_DRAFT_VERSION,
+          consented_at: new Date().toISOString(),
+          channel: 'web',
+        },
+        triggered_by: 'user',
+        created_by: user.id,
+      })
+    } catch (consentErr) {
+      console.error('Gagal mencatat persetujuan pesanan:', consentErr)
+    }
 
     // Send WhatsApp Notifications (CS & Mitra)
     try {
@@ -78,7 +108,7 @@ export async function submitBookingAction(formData: BookingInput, paymentProofUr
 
     revalidatePath('/user')
     revalidatePath('/admin')
-    return { success: true, orderId: result.orderId }
+    return { success: true, orderId: result.orderId, orderNumber: result.orderNumber }
   } catch (error) {
     if (error instanceof Error && error.name === 'ZodError') {
       const issues =

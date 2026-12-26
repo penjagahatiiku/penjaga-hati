@@ -2,313 +2,267 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, useRef } from "react";
-import { createClient } from "@/utils/supabase/client";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { useRouter } from "next/navigation";
-import { LogOut, ChevronDown, LayoutDashboard, Menu, X, Settings } from "lucide-react";
+import { ChevronDown, Menu, X } from "lucide-react";
+import { createClient } from "@/utils/supabase/client";
+import { buttonClass } from "@/components/ui/Button";
+
+/**
+ * Navbar publik berlabel teks (PR-28, Bagian 5.5 dan 6.1): Beranda,
+ * Paket dan Harga, Cara Kerja, FAQ, tombol utama Pesan Pendamping.
+ * Di HP menu berlabel dibuka tombol Menu, ditutup Escape, target
+ * sentuh minimum 44px. Tanpa gradasi, tanpa kaca buram.
+ */
+const NAV_LINKS = [
+  { href: "/", label: "Beranda" },
+  { href: "/paket", label: "Paket dan Harga" },
+  { href: "/cara-kerja", label: "Cara Kerja" },
+  { href: "/faq", label: "FAQ" },
+];
 
 export default function Navbar() {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<string | null>(null);
-  const [userName, setUserName] = useState<string>('');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [scrolled, setScrolled] = useState(false);
-  const [scrollProgress, setScrollProgress] = useState(0);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  
-  const supabase = createClient();
+  const [userName, setUserName] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const accountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const supabase = createClient();
     async function loadUser() {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (session?.user) {
         setUser(session.user);
-        const { data } = await supabase.from('users').select('role, full_name, avatar_url').eq('id', session.user.id).single();
-        const userRole = data?.role;
-        const name = data?.full_name;
-        const avatar = data?.avatar_url || session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture;
-
-        if (data) {
-          setRole(userRole);
-          setUserName(name || session.user.email?.split('@')[0] || 'User');
-          setAvatarUrl(avatar || null);
-        } else {
-          setRole(userRole);
-          setUserName(session.user.email?.split('@')[0] || 'User');
-          setAvatarUrl(null);
-        }
+        const { data } = await supabase
+          .from("users")
+          .select("role, full_name")
+          .eq("id", session.user.id)
+          .single();
+        setRole(data?.role ?? null);
+        setUserName(data?.full_name || session.user.email?.split("@")[0] || "Pengguna");
       }
-      setIsLoading(false);
+      setLoading(false);
     }
     loadUser();
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || !session) {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
         setUser(null);
         setRole(null);
-        setUserName('');
-        setAvatarUrl(null);
-      } else if (session.user) {
+        setUserName("");
+      } else {
         setUser(session.user);
       }
     });
-
     return () => subscription.unsubscribe();
-  }, [supabase]);
+  }, []);
 
-  // Handle click outside to close dropdown
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsDropdownOpen(false);
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setAccountOpen(false);
       }
+    }
+    function onClick(event: MouseEvent) {
+      if (accountRef.current && !accountRef.current.contains(event.target as Node)) {
+        setAccountOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onClick);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onClick);
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Handle scroll effects - shadow & progress bar
-  useEffect(() => {
-    const handleScroll = () => {
-      // Navbar shadow on scroll
-      setScrolled(window.scrollY > 10);
-      
-      // Calculate scroll progress
-      const scrollTop = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const scrolled = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
-      setScrollProgress(scrolled);
-    };
+  const dashboardHref =
+    role === "owner"
+      ? "/owner/dashboard"
+      : role === "admin"
+        ? "/admin/dashboard"
+        : role === "mitra"
+          ? "/mitra/dashboard"
+          : "/user/dashboard";
+  const dashboardLabel =
+    role === "owner" || role === "admin" || role === "mitra" ? "Dashboard" : "Pesanan Saya";
 
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const getDashboardLink = () => {
-    if (role === 'owner') return '/owner/dashboard';
-    if (role === 'admin') return '/admin/dashboard';
-    if (role === 'mitra') return '/mitra/dashboard';
-    return '/user/dashboard';
-  };
-
-  const handleLogout = async () => {
+  async function handleLogout() {
+    const supabase = createClient();
     await supabase.auth.signOut();
-    router.push('/'); router.refresh();
-  };
+    setMenuOpen(false);
+    setAccountOpen(false);
+    router.push("/");
+    router.refresh();
+  }
 
-  const userInitials = userName ? userName.charAt(0).toUpperCase() : 'U';
+  const linkClass = (href: string) =>
+    `flex min-h-[44px] items-center rounded-control px-3 text-base ${
+      pathname === href
+        ? "bg-brand-soft font-bold text-brand-strong"
+        : "font-medium text-ink hover:bg-brand-soft"
+    }`;
 
   return (
-    <nav className={`fixed top-0 w-full z-50 bg-white/80 backdrop-blur-md border-b border-gray-100 transition-shadow duration-300 ${scrolled ? 'shadow-lg' : 'shadow-none'}`}>
-      {/* Progress bar */}
-      <div 
-        className="absolute bottom-0 left-0 h-1 bg-gradient-to-r from-emerald-600 to-teal-600"
-        style={{ width: `${scrollProgress}%`, transition: 'width 0.1s ease-out' }}
-      />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-20">
-          {/* Logo - Wordmark Penjaga Hati (hitam & merah) */}
-          <Link href="/" className="flex-shrink-0 flex items-center gap-4 group">
-            <Image
-              src="/icon.png"
-              alt="Penjaga Hati Logo"
-              width={56}
-              height={56}
-              className="shrink-0"
-              priority
-            />
-            <span className="font-extrabold text-2xl tracking-tight leading-none select-none transition-transform duration-300 group-hover:scale-[1.02]">
-              <span className="text-black">Penjaga</span>{" "}
-              <span className="text-red-600">Hati</span>
-            </span>
-          </Link>
+    <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-surface">
+      <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="flex min-h-[44px] shrink-0 items-center gap-2">
+          <Image src="/icon.png" alt="" width={36} height={36} priority />
+          <span className="text-lg font-bold text-ink">
+            Penjaga <span className="text-brand-strong">Hati</span>
+          </span>
+        </Link>
 
-          {/* Desktop Menu */}
-          <div className="hidden md:flex items-center space-x-8">
-            <Link href="/" className="relative text-sm font-medium text-brand-evergreen group">
-              Beranda
-              <span className="absolute bottom-0 left-0 w-full h-0.5 bg-brand-evergreen transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"></span>
-            </Link>
-            <Link href="/#layanan" className="relative text-sm font-medium text-gray-600 hover:text-brand-evergreen transition-colors group">
-              Layanan
-              <span className="absolute bottom-0 left-0 w-full h-0.5 bg-brand-evergreen transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"></span>
-            </Link>
-            <Link href="/#paket" className="relative text-sm font-medium text-gray-600 hover:text-brand-evergreen transition-colors group">
-              Paket & Harga
-              <span className="absolute bottom-0 left-0 w-full h-0.5 bg-brand-evergreen transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"></span>
-            </Link>
-            <Link href="/booking" className="relative text-sm font-medium text-gray-600 hover:text-brand-evergreen transition-colors group">
-              Pesan Pendamping
-              <span className="absolute bottom-0 left-0 w-full h-0.5 bg-brand-evergreen transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left"></span>
-            </Link>
-          </div>
-
-          {/* Desktop CTA & User Menu */}
-          <div className="hidden md:flex items-center space-x-4">
-            {isLoading ? (
-              <div className="w-32 h-10 bg-gray-100 rounded-full animate-pulse"></div>
-            ) : user ? (
-              <div className="relative" ref={dropdownRef}>
-                <button 
-                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                  className="flex items-center gap-2 p-1.5 pr-3 rounded-full border border-gray-200 hover:bg-gray-50 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20"
-                >
-                  {avatarUrl ? (
-                    <div className="relative w-8 h-8 rounded-full overflow-hidden shrink-0 border border-gray-100">
-                      <Image src={avatarUrl} alt={userName} fill sizes="40px" className="object-cover rounded-full" />
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-center w-8 h-8 rounded-full bg-brand-evergreen text-white font-bold text-sm shrink-0">
-                      {userInitials}
-                    </div>
-                  )}
-                  <span className="text-sm font-medium text-brand-navy max-w-[100px] truncate">
-                    {userName}
-                  </span>
-                  <ChevronDown size={14} className={`text-gray-500 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-                </button>
-
-                {isDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.1)] border border-gray-100 py-2 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                    <div className="px-4 py-3 border-b border-gray-50 mb-1">
-                      <p className="text-xs text-gray-500 mb-0.5">Masuk sebagai</p>
-                      <p className="text-sm font-semibold text-brand-navy truncate">{user.email}</p>
-                    </div>
-                    
-                    <Link 
-                      href={getDashboardLink()} 
-                      onClick={() => setIsDropdownOpen(false)}
-                      className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-brand-evergreen transition-colors"
-                    >
-                      <LayoutDashboard size={16} />
-                      <span className="font-medium">Dashboard</span>
-                    </Link>
-
-                    {(role === 'user' || !role) && (
-                      <Link 
-                        href="/user/profile" 
-                        onClick={() => setIsDropdownOpen(false)}
-                        className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 hover:text-brand-evergreen transition-colors"
-                      >
-                        <Settings size={16} />
-                        <span className="font-medium">Pengaturan Akun</span>
-                      </Link>
-                    )}
-                    
-                    <div className="h-px bg-gray-50 my-1 w-full" />
-                    
-                    <button 
-                      onClick={handleLogout} 
-                      className="flex items-center w-full gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors text-left"
-                    >
-                      <LogOut size={16} />
-                      <span className="font-medium">Keluar</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <>
-                <Link href="/auth/login" className="text-sm font-semibold text-brand-navy hover:text-brand-evergreen transition-colors">
-                  Masuk
-                </Link>
-                <Link href="/auth/register" className="px-5 py-2.5 rounded-full bg-brand-evergreen text-white text-sm font-semibold hover:bg-emerald-700 transition-colors shadow-sm shadow-emerald-200">
-                  Daftar Sekarang
-                </Link>
-              </>
-            )}
-          </div>
-
-          {/* Mobile Menu Button */}
-          <div className="md:hidden flex items-center">
-            <button
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-2 text-gray-600 hover:text-brand-evergreen focus:outline-none"
+        <nav aria-label="Navigasi utama" className="hidden items-center gap-1 lg:flex">
+          {NAV_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={pathname === link.href ? "page" : undefined}
+              className={linkClass(link.href)}
             >
-              {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
-          </div>
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="hidden items-center gap-2 lg:flex">
+          <Link href="/booking" className={buttonClass("primary", "min-h-[44px] px-5")}>
+            Pesan Pendamping
+          </Link>
+          {loading ? (
+            <span role="status" className="px-3 text-sm text-muted">
+              Memuat akun
+            </span>
+          ) : user ? (
+            <div className="relative" ref={accountRef}>
+              <button
+                type="button"
+                onClick={() => setAccountOpen((open) => !open)}
+                aria-expanded={accountOpen}
+                aria-haspopup="menu"
+                className="flex min-h-[44px] items-center gap-2 rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
+              >
+                <span className="max-w-[140px] truncate">{userName}</span>
+                <ChevronDown size={16} aria-hidden="true" />
+              </button>
+              {accountOpen ? (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-60 rounded-card border border-line bg-surface py-2 shadow-lg"
+                >
+                  <p className="border-b border-line px-4 py-2 text-sm text-muted">
+                    Masuk sebagai
+                    <span className="block truncate font-semibold text-ink">{user.email}</span>
+                  </p>
+                  <Link href={dashboardHref} onClick={() => setAccountOpen(false)} className={linkClass(dashboardHref)}>
+                    {dashboardLabel}
+                  </Link>
+                  {role === "user" || !role ? (
+                    <Link href="/user/profile" onClick={() => setAccountOpen(false)} className={linkClass("/user/profile")}>
+                      Profil Saya
+                    </Link>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex min-h-[44px] w-full items-center rounded-control px-3 text-left text-base font-medium text-danger hover:bg-danger-soft"
+                  >
+                    Keluar
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <>
+              <Link href="/auth/login" className={linkClass("/auth/login")}>
+                Masuk
+              </Link>
+              <Link href="/auth/register" className={buttonClass("secondary")}>
+                Daftar
+              </Link>
+            </>
+          )}
         </div>
+
+        <button
+          type="button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-expanded={menuOpen}
+          aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-control border border-line bg-surface px-3 text-base font-semibold text-ink lg:hidden"
+        >
+          {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+          Menu
+        </button>
       </div>
 
-      {/* Mobile Menu Dropdown */}
-      {isMobileMenuOpen && (
-        <div className="md:hidden bg-white border-b border-gray-100 shadow-lg absolute w-full animate-in slide-in-from-top-4 duration-200">
-          <div className="px-4 pt-2 pb-6 space-y-1">
-            <Link href="/" onClick={() => setIsMobileMenuOpen(false)} className="block px-3 py-3 text-base font-medium text-brand-navy hover:text-brand-evergreen hover:bg-gray-50 rounded-lg">
-              Beranda
-            </Link>
-            <Link href="/#layanan" onClick={() => setIsMobileMenuOpen(false)} className="block px-3 py-3 text-base font-medium text-brand-navy hover:text-brand-evergreen hover:bg-gray-50 rounded-lg">
-              Layanan
-            </Link>
-            <Link href="/#paket" onClick={() => setIsMobileMenuOpen(false)} className="block px-3 py-3 text-base font-medium text-brand-navy hover:text-brand-evergreen hover:bg-gray-50 rounded-lg">
-              Paket & Harga
-            </Link>
-            <Link href="/booking" onClick={() => setIsMobileMenuOpen(false)} className="block px-3 py-3 text-base font-medium text-brand-navy hover:text-brand-evergreen hover:bg-gray-50 rounded-lg">
+      {menuOpen ? (
+        <nav aria-label="Menu" className="border-t border-line bg-surface lg:hidden">
+          <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-1 px-4 py-3 sm:px-6">
+            {NAV_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={pathname === link.href ? "page" : undefined}
+                onClick={() => setMenuOpen(false)}
+                className={linkClass(link.href)}
+              >
+                {link.label}
+              </Link>
+            ))}
+            <Link
+              href="/booking"
+              onClick={() => setMenuOpen(false)}
+              className={buttonClass("primary", "mt-2 w-full")}
+            >
               Pesan Pendamping
             </Link>
-
-            <div className="h-px bg-gray-100 my-4" />
-
-            {isLoading ? (
-              <div className="space-y-3 px-3 pt-2">
-                <div className="h-10 bg-gray-100 rounded-xl animate-pulse"></div>
-                <div className="h-10 bg-gray-100 rounded-xl animate-pulse"></div>
-              </div>
+            {loading ? (
+              <p role="status" className="px-3 py-2 text-sm text-muted">
+                Memuat akun
+              </p>
             ) : user ? (
-              <div className="space-y-1">
-                <div className="px-3 flex items-center gap-3 mb-3">
-                  {avatarUrl ? (
-                    <div className="relative w-10 h-10 rounded-full overflow-hidden shrink-0 border border-gray-100">
-                      <Image src={avatarUrl} alt={userName} fill sizes="40px" className="object-cover rounded-full" />
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-center w-10 h-10 rounded-full bg-brand-evergreen text-white font-bold text-lg shrink-0">
-                      {userInitials}
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-base font-semibold text-brand-navy">{userName}</p>
-                    <p className="text-sm text-gray-500">{user.email}</p>
-                  </div>
-                </div>
-                <Link href={getDashboardLink()} onClick={() => setIsMobileMenuOpen(false)} className="flex items-center gap-3 px-3 py-3 text-base font-medium text-brand-navy hover:text-brand-evergreen hover:bg-gray-50 rounded-lg">
-                  <LayoutDashboard size={20} />
-                  Dashboard
+              <>
+                <Link href={dashboardHref} onClick={() => setMenuOpen(false)} className={linkClass(dashboardHref)}>
+                  {dashboardLabel}
                 </Link>
-                {(role === 'user' || !role) && (
-                  <Link href="/user/profile" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center gap-3 px-3 py-3 text-base font-medium text-brand-navy hover:text-brand-evergreen hover:bg-gray-50 rounded-lg">
-                    <Settings size={20} />
-                    Pengaturan Akun
+                {role === "user" || !role ? (
+                  <Link href="/user/profile" onClick={() => setMenuOpen(false)} className={linkClass("/user/profile")}>
+                    Profil Saya
                   </Link>
-                )}
-                <button onClick={() => { handleLogout(); setIsMobileMenuOpen(false); }} className="w-full flex items-center gap-3 px-3 py-3 text-base font-medium text-red-600 hover:bg-red-50 rounded-lg">
-                  <LogOut size={20} />
+                ) : null}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex min-h-[44px] items-center rounded-control px-3 text-left text-base font-medium text-danger hover:bg-danger-soft"
+                >
                   Keluar
                 </button>
-              </div>
+              </>
             ) : (
-              <div className="flex flex-col gap-3 px-3 pt-2">
-                <Link href="/auth/login" onClick={() => setIsMobileMenuOpen(false)} className="w-full text-center py-3 text-brand-evergreen font-semibold border border-brand-evergreen rounded-xl hover:bg-emerald-50 transition-colors">
+              <div className="mt-2 flex flex-col gap-2">
+                <Link href="/auth/login" onClick={() => setMenuOpen(false)} className={buttonClass("secondary", "w-full")}>
                   Masuk
                 </Link>
-                <Link href="/auth/register" onClick={() => setIsMobileMenuOpen(false)} className="w-full text-center py-3 bg-brand-evergreen text-white font-semibold rounded-xl hover:bg-emerald-700 transition-colors shadow-md shadow-emerald-200">
-                  Daftar Sekarang
+                <Link href="/auth/register" onClick={() => setMenuOpen(false)} className={buttonClass("secondary", "w-full")}>
+                  Daftar
                 </Link>
               </div>
             )}
           </div>
-        </div>
-      )}
-    </nav>
+        </nav>
+      ) : null}
+    </header>
   );
 }
-
-
-
-

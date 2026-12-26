@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { createClient } from '@/utils/supabase/server'
 import { computeCancellationRefund } from '@/utils/server/refund'
+import { missingMitraRequirements } from '@/utils/server/mitraDocuments'
+import { restoreSuspendedSession, revokeSuspendedSession } from '@/utils/auth/revoke-session'
 
 /**
  * SECURITY: verify the current session belongs to an owner.
@@ -34,6 +36,13 @@ export async function approveMitra(mitraId: string, ownerId: string) {
     ownerId = auth.ownerId
 
     const adminClient = createAdminClient()
+    const { data: mitraRow } = await adminClient.from('mitras')
+      .select('bank_name, bank_account_number, bank_account_name').eq('id', mitraId).maybeSingle()
+    if (!mitraRow) return { success: false, error: 'Mitra tidak ditemukan.' }
+    const { data: docs } = await adminClient.from('mitra_documents')
+      .select('document_type, verification_status, expires_at').eq('mitra_id', mitraId)
+    const missing = missingMitraRequirements(docs ?? [], mitraRow)
+    if (missing.length) return { success: false, error: `Belum bisa diverifikasi, kurang: ${missing.join(', ')}.` }
     const { data: updatedRows, error } = await adminClient
       .from('mitras')
       .update({
@@ -87,6 +96,9 @@ export async function suspendUser(userId: string, ownerId: string, resourceType:
     if (error) throw error
     if (!updatedRows?.length) return { success: false, error: 'Pengguna tidak ditemukan.' }
 
+    // Cabut sesi berjalan, bukan hanya tandai nonaktif (PR-26).
+    await revokeSuspendedSession(adminClient, userId)
+
     try {
       await adminClient.from('admin_activity_log').insert({
         admin_id: ownerId,
@@ -126,6 +138,8 @@ export async function unsuspendUser(userId: string, ownerId: string, resourceTyp
 
     if (error) throw error
     if (!updatedRows?.length) return { success: false, error: 'Pengguna tidak ditemukan.' }
+
+    await restoreSuspendedSession(adminClient, userId)
 
     try {
       await adminClient.from('admin_activity_log').insert({
@@ -205,42 +219,15 @@ export async function rejectWithdrawal(withdrawalId: string, rejectionReason: st
     const auth = await requireOwner()
     if ('error' in auth) return { success: false, error: auth.error }
     ownerId = auth.ownerId
-
+    if (!rejectionReason?.trim()) return { success: false, error: 'Alasan penolakan wajib diisi.' }
     const adminClient = createAdminClient()
-    const now = new Date().toISOString()
-    const { data: cur, error: curErr } = await adminClient
-      .from('mitra_withdrawals')
-      .select('status, mitra_id, amount')
-      .eq('id', withdrawalId)
-      .maybeSingle()
-    if (curErr) throw curErr
-    if (!cur || cur.status !== 'pending') return { success: false, error: 'Penarikan sudah diproses.' }
-    // CAS + cek baris SEBELUM refund (double-refund guard, sama seperti admin).
-    const { data: rejectedRows, error } = await adminClient
-      .from('mitra_withdrawals')
-      .update({
-        status: 'rejected',
-        rejection_reason: rejectionReason,
-        approved_by: ownerId,
-        approved_at: now,
-        updated_at: now
-      })
-      .eq('id', withdrawalId)
-      .eq('status', 'pending')
-      .select('id')
-
-    if (error) throw error
-    if (!rejectedRows?.length) return { success: false, error: 'Penarikan sudah diproses.' }
-    // Dana kembali ke saldo mitra. RPC wajib; fallback kredit manual dihapus.
-    const { error: rpcErr } = await adminClient.rpc('reject_withdrawal_refund', { p_withdrawal_id: withdrawalId, p_mitra_id: cur.mitra_id, p_amount: cur.amount })
-    if (rpcErr) {
-      console.error('Refund penarikan owner gagal:', rpcErr)
-      return { success: false, error: 'Penarikan ditolak, tetapi pengembalian saldo gagal. Hubungi dukungan.' }
-    }
-
-    revalidatePath('/owner/keuangan')
-    revalidatePath('/owner/dashboard')
-    return { success: true }
+    // Satu transaksi: status rejected + ledger refund + saldo (PR-11).
+    const { data, error } = await adminClient.rpc('reject_withdrawal_transaction', {
+      p_withdrawal_id: withdrawalId, p_actor_id: ownerId, p_reason: rejectionReason.trim(),
+    })
+    if (error) return { success: false, error: error.message || 'Gagal menolak penarikan.' }
+    revalidatePath('/owner/keuangan'); revalidatePath('/owner/dashboard')
+    return { success: true, data }
   } catch (err) {
     console.error("Error rejecting withdrawal:", err)
     return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menolak penarikan." }
@@ -487,6 +474,13 @@ export async function updateAdminProfileAction(
 
     if (error) throw error
 
+    // Toggle aktif admin juga mencabut atau memulihkan sesi (PR-26).
+    if (formData.is_active) {
+      await restoreSuspendedSession(adminClient, adminId)
+    } else {
+      await revokeSuspendedSession(adminClient, adminId)
+    }
+
     // Log to activity log
     try {
       await adminClient.from('admin_activity_log').insert({
@@ -543,3 +537,55 @@ export async function getAdminPerformanceMetricsAction() {
   }
 }
 
+
+/**
+ * Undang admin baru (PR-32): tautan email untuk atur kata sandi
+ * sendiri, kata sandi tidak pernah diketahui owner. Verifikasi dua
+ * langkah diaktifkan admin pada akunnya sendiri; statusnya tidak
+ * diklaim dari sini karena belum terbaca dari penyedia autentikasi.
+ */
+export async function inviteAdminAction(fullName: string, email: string) {
+  try {
+    const auth = await requireOwner()
+    if ('error' in auth) return { success: false, error: auth.error }
+    const name = fullName.trim()
+    const mail = email.trim().toLowerCase()
+    if (name.length < 2) return { success: false, error: 'Nama admin wajib diisi.' }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) return { success: false, error: 'Email admin tidak valid.' }
+
+    const adminClient = createAdminClient()
+    const { data: authData, error: authError } = await adminClient.auth.admin.inviteUserByEmail(mail, {
+      data: { full_name: name },
+    })
+    if (authError) {
+      if (authError.message.includes('already registered')) {
+        return { success: false, error: 'Email sudah terdaftar. Gunakan email lain atau ubah peran akun yang ada lewat pemilik sistem.' }
+      }
+      return { success: false, error: 'Undangan gagal terkirim. Coba lagi.' }
+    }
+
+    const { error: userError } = await adminClient.from('users').upsert({
+      id: authData.user.id,
+      full_name: name,
+      email: mail,
+      role: 'admin',
+    })
+    if (userError) {
+      await adminClient.auth.admin.deleteUser(authData.user.id)
+      return { success: false, error: 'Profil admin gagal dibuat. Undangan dibatalkan.' }
+    }
+
+    await adminClient.from('admin_activity_log').insert({
+      admin_id: auth.ownerId,
+      action: 'invite_admin',
+      resource_type: 'users',
+      resource_id: authData.user.id,
+      changes: { full_name: name, email: mail },
+    })
+    revalidatePath('/owner/admins')
+    return { success: true }
+  } catch (err) {
+    console.error('inviteAdminAction Error:', err)
+    return { success: false, error: 'Undangan admin gagal. Coba lagi.' }
+  }
+}

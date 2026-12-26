@@ -1,10 +1,11 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { BookingSchema, type BookingInput } from './schema'
+import { buildPriceBreakdown, defaultShiftPattern, validatePackageInput, type PriceBreakdown } from '@/utils/server/pricing'
 
 type AdminClient = SupabaseClient
 
 export type CreateOrderResult =
-  | { success: true; orderId: string; orderNumber: string; totalAmount: number }
+  | { success: true; orderId: string; orderNumber: string; totalAmount: number; breakdown: PriceBreakdown; segmentCount: number }
   | { success: false; error: string }
 
 /**
@@ -47,7 +48,7 @@ export async function createOrderForUser(
 
   const { data: packageData, error: pkgError } = await adminClient
     .from('service_packages')
-    .select('base_price, price_per_unit, duration_hours')
+    .select('name, customer_price, shift_pattern, duration_hours, is_active')
     .eq('id', validatedData.packageId)
     .single()
 
@@ -55,13 +56,18 @@ export async function createOrderForUser(
     return { success: false, error: 'Paket layanan tidak ditemukan.' }
   }
 
-  const { data: mitraData } = await adminClient
-    .from('mitras')
-    .select('id, is_verified, is_available')
-    .eq('id', validatedData.mitraId)
-    .maybeSingle()
-  if (!mitraData || !mitraData.is_verified || !mitraData.is_available) {
-    return { success: false, error: 'Mitra tidak tersedia atau belum terverifikasi.' }
+  // Manual: mitra pilihan customer wajib terverifikasi dan tersedia.
+  // Otomatis: tidak ada mitra di awal, dispatch per segmen sesudah bayar
+  // terverifikasi, fallback antrean admin bila tidak ada kandidat.
+  if (validatedData.mitraSelectionMode === 'manual') {
+    const { data: mitraData } = await adminClient
+      .from('mitras')
+      .select('id, is_verified, is_available')
+      .eq('id', validatedData.mitraId)
+      .maybeSingle()
+    if (!mitraData || !mitraData.is_verified || !mitraData.is_available) {
+      return { success: false, error: 'Mitra tidak tersedia atau belum terverifikasi.' }
+    }
   }
 
   const { data: hospitalData } = await adminClient
@@ -80,38 +86,34 @@ export async function createOrderForUser(
     }
   }
 
-  // Harga: tier per unit dikali durasi pilihan; flat memakai base_price
-  // dan durasi wajib sama dengan durasi paket.
-  let totalAmount = 0
-  if (packageData.base_price && Number(packageData.base_price) > 0) {
-    if (packageData.duration_hours && validatedData.durationHours !== packageData.duration_hours) {
-      return { success: false, error: 'Durasi tidak sesuai paket yang dipilih.' }
-    }
-    totalAmount = Number(packageData.base_price)
-  } else if (packageData.price_per_unit && Number(packageData.price_per_unit) > 0) {
-    totalAmount = Number(packageData.price_per_unit) * validatedData.durationHours
+  // Satu rumus: customer_price paket adalah total, tidak dikalikan durasi.
+  if (!packageData.is_active) {
+    return { success: false, error: 'Paket ini sudah tidak aktif. Silakan pilih paket lain.' }
   }
-  if (totalAmount <= 0) {
-    return { success: false, error: 'Harga paket tidak valid. Silakan pilih paket lain.' }
+  const shiftPattern = packageData.shift_pattern || defaultShiftPattern(packageData.duration_hours)
+  const invalidPackage = validatePackageInput({
+    durationHours: packageData.duration_hours,
+    customerPrice: Number(packageData.customer_price),
+    shiftPattern,
+  })
+  if (invalidPackage) return { success: false, error: invalidPackage }
+  if (validatedData.durationHours !== packageData.duration_hours) {
+    return { success: false, error: 'Durasi tidak sesuai paket yang dipilih.' }
   }
+  const totalAmount = Number(packageData.customer_price)
 
-  // Rumus final: komisi flat dari setting (snapshot per order), batas order
-  // dari setting ditegakkan di sini (sebelumnya pajangan UI saja).
   const { data: settingRows } = await adminClient
     .from('system_settings')
     .select('setting_key, setting_value')
-    .in('setting_key', ['commission_percentage', 'min_order_amount', 'max_order_amount'])
+    .in('setting_key', ['commission_percentage', 'max_order_amount'])
   const settings = new Map((settingRows ?? []).map((s) => [s.setting_key, s.setting_value]))
   const commissionRate = Math.min(100, Math.max(0, Number(settings.get('commission_percentage') ?? 15) || 0))
-  const minOrder = Number(settings.get('min_order_amount') ?? 0) || 0
   const maxOrder = Number(settings.get('max_order_amount') ?? 0) || 0
-  if (minOrder > 0 && totalAmount < minOrder) {
-    return { success: false, error: `Total pesanan di bawah minimum Rp ${minOrder.toLocaleString('id-ID')}.` }
-  }
   if (maxOrder > 0 && totalAmount > maxOrder) {
     return { success: false, error: `Total pesanan melebihi maksimum Rp ${maxOrder.toLocaleString('id-ID')}.` }
   }
-  const mitraEarnings = Math.round(totalAmount * (1 - commissionRate / 100) * 100) / 100
+  const breakdown = buildPriceBreakdown({ customerPrice: totalAmount, shiftPattern, commissionRate })
+  const mitraEarnings = breakdown.mitraEarningTotal
   const orderNumber = `PGH-${new Date().getFullYear()}${crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`
 
   const patientCondition = [
@@ -141,7 +143,12 @@ export async function createOrderForUser(
     .insert({
       order_number: orderNumber,
       user_id: user.id,
-      mitra_id: validatedData.mitraId,
+      mitra_id: validatedData.mitraSelectionMode === 'manual' ? validatedData.mitraId : null,
+      mitra_selection_mode: validatedData.mitraSelectionMode,
+      package_name_snapshot: packageData.name,
+      customer_price_snapshot: breakdown.customerPrice,
+      commission_amount_snapshot: breakdown.commissionAmount,
+      mitra_earning_total_snapshot: breakdown.mitraEarningTotal,
       hospital_id: validatedData.hospitalId,
       package_id: validatedData.packageId,
       patient_name: validatedData.patientName,
@@ -176,7 +183,55 @@ export async function createOrderForUser(
     return { success: false, error: 'Gagal menyimpan pembayaran. Pesanan dibatalkan otomatis, silakan coba lagi.' }
   }
 
-  return { success: true, orderId: orderData.id, orderNumber, totalAmount }
+  // Segmen shift: 12 jam = 8+4 dua mitra, 24 jam = 8+8+8 tiga mitra.
+  // Paket 7 hari x 8 jam: segmen harian pada jam mulai yang sama.
+  const startMs = new Date(`${validatedData.startDate}T${validatedData.startTime}:00+07:00`).getTime()
+  const daily = shiftPattern.includes('x')
+  let cursor = startMs
+  const segmentRows = breakdown.segments.map((seg) => {
+    const startsAt = daily
+      ? startMs + (seg.segmentIndex - 1) * 24 * 60 * 60 * 1000
+      : cursor
+    const endsAt = startsAt + seg.hours * 60 * 60 * 1000
+    cursor = endsAt
+    return {
+      order_id: orderData.id,
+      segment_index: seg.segmentIndex,
+      starts_at: new Date(startsAt).toISOString(),
+      ends_at: new Date(endsAt).toISOString(),
+      mitra_id: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? validatedData.mitraId : null,
+      status: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? 'diterima' : 'menunggu_mitra',
+      assignment_source: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? 'manual_customer' : null,
+      customer_price_share: seg.customerPriceShare,
+      mitra_earning: seg.mitraEarning,
+    }
+  })
+  const { error: segmentError } = await adminClient.from('order_segments').insert(segmentRows)
+  if (segmentError) {
+    console.error('Create segments failed:', segmentError)
+    await adminClient.from('orders').delete().eq('id', orderData.id)
+    return { success: false, error: 'Gagal membuat jadwal shift. Pesanan dibatalkan otomatis, silakan coba lagi.' }
+  }
+
+  // Timeline transparan: kapan dibuat, mode pemilihan mitra, jumlah segmen.
+  await adminClient.from('order_timeline').insert({
+    order_id: orderData.id,
+    event_type: 'created',
+    status_after: paymentProofUrl ? 'verifying_payment' : 'pending_payment',
+    details: {
+      mitra_selection_mode: validatedData.mitraSelectionMode,
+      segment_count: segmentRows.length,
+      shift_pattern: shiftPattern,
+      customer_price: breakdown.customerPrice,
+      note: validatedData.mitraSelectionMode === 'otomatis'
+        ? 'Mitra dipilih otomatis per segmen sesudah pembayaran terverifikasi. Bila tidak ada kandidat, admin yang memilih.'
+        : 'Mitra dipilih sendiri oleh customer untuk segmen pertama.',
+    },
+    triggered_by: 'user',
+    created_by: user.id,
+  })
+
+  return { success: true, orderId: orderData.id, orderNumber, totalAmount, breakdown, segmentCount: segmentRows.length }
 }
 
 /** Normalisasi URL bukti transfer menjadi path bucket milik user. */

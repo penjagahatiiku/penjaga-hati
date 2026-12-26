@@ -18,9 +18,10 @@ import MitraMobileScreen from '../src/screens/MitraMobileScreen';
 import ChatScreen from '../src/screens/ChatScreen';
 import RegisterScreen from '../src/screens/RegisterScreen';
 import NotificationSheet from '../src/components/NotificationSheet';
-import PinaCareAssistant from '../src/components/PinaCareAssistant';
+import PenjagaHatiAssistant from '../src/components/PenjagaHatiAssistant';
 import { colors } from '../src/theme/colors';
 import { fetchNotifications, AppNotification } from '../src/utils/notifications';
+import { ACTIVE_ORDER_STATUSES } from '@penjaga-hati/utils';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -44,7 +45,7 @@ export default function MobileApp() {
     const { data } = await supabase.from('orders')
       .select('*, mitras(id, user_id, average_rating, users(full_name, phone)), hospitals(name)')
       .eq('user_id', session.user.id)
-      .in('status', ['pending_payment', 'waiting_mitra', 'accepted', 'in_transit', 'transit', 'arrived', 'in_progress', 'service_done'])
+      .in('status', [...ACTIVE_ORDER_STATUSES])
       .order('created_at', { ascending: false }).limit(1).maybeSingle();
     setActiveOrder(data ?? null);
   }, [session?.user.id]);
@@ -141,7 +142,7 @@ export default function MobileApp() {
   ];
 
   const titleMap: Record<Tab, string> = {
-    home: 'PINA',
+    home: 'Penjaga Hati',
     booking: 'Buat Pesanan',
     activity: 'Aktivitas Layanan',
     profile: 'Profil Saya',
@@ -185,7 +186,7 @@ export default function MobileApp() {
       />
 
       {/* Asisten AI mengambang — tersedia di semua tab */}
-      <PinaCareAssistant />
+      <PenjagaHatiAssistant />
     </KeyboardAvoidingView>
   );
 }
@@ -272,7 +273,7 @@ function AuthScreen() {
   return <KeyboardAvoidingView style={styles.authPage} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <ScrollView contentContainerStyle={styles.authScroll} keyboardShouldPersistTaps="handled">
       <View style={styles.brandMark}><Image source={require('../assets/logo.png')} style={styles.brandLogo} resizeMode="contain" /></View>
-      <Text style={styles.eyebrow}>PINA · PENJAGA HATI INDONESIA</Text>
+      <Text style={styles.eyebrow}>PENJAGA HATI INDONESIA</Text>
       <Text style={styles.authTitle}>Tenang, kami bantu{`\n`}menjaga yang tersayang.</Text>
       <Text style={styles.authSubtitle}>Akses pendamping pasien terverifikasi, status layanan real-time, dan bantuan keluarga dalam satu aplikasi.</Text>
       <View style={styles.authCard}>

@@ -1,10 +1,17 @@
 "use client";
 
-import { useRef, useState } from "react";
+/**
+ * Modal foto bukti langkah tugas mitra (PR-30, Bagian 6.3).
+ * Foto dari kamera atau galeri, pratinjau, ganti sebelum kirim,
+ * batas ukuran dan format tertulis. Gagal unggah bisa coba lagi
+ * tanpa mengulang langkah: berkas dan catatan tetap di modal.
+ */
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { X, UploadCloud, Loader2, CheckCircle2 } from "lucide-react";
 import { uploadWorkflowPhotoAction } from "@/app/mitra/pesanan/actions";
-import { toast } from "@/utils/toast";
+import { Button } from "@/components/ui/Button";
+import { TextAreaField } from "@/components/ui/Field";
+import { Notice } from "@/components/ui/States";
 import { compressImage } from "@/utils/imageCompression";
 
 export interface WorkflowPhotoModalProps {
@@ -13,18 +20,13 @@ export interface WorkflowPhotoModalProps {
   description?: string;
   orderId: string;
   step: string;
-  /** Jika true, foto wajib diunggah sebelum konfirmasi */
   requirePhoto?: boolean;
+  requireNotes?: boolean;
   confirmLabel?: string;
   onClose: () => void;
-  /** Dipanggil setelah user konfirmasi. Mengembalikan URL foto (jika ada) & catatan. */
   onConfirm: (proof: { photoUrl?: string; notes?: string }) => Promise<void> | void;
 }
 
-/**
- * Modal untuk mengunggah foto bukti + catatan pada transisi step workflow mitra.
- * Foto diunggah ke bucket 'order_photos' via server action sebelum konfirmasi.
- */
 export default function WorkflowPhotoModal({
   open,
   title,
@@ -32,6 +34,7 @@ export default function WorkflowPhotoModal({
   orderId,
   step,
   requirePhoto = false,
+  requireNotes = false,
   confirmLabel = "Konfirmasi",
   onClose,
   onConfirm,
@@ -39,20 +42,34 @@ export default function WorkflowPhotoModal({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
-  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isSubmitting) onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, isSubmitting, onClose]);
 
   if (!open) return null;
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
+    e.target.value = "";
     if (!f) return;
-    if (f.size > 10 * 1024 * 1024) {
-      toast.error("File Terlalu Besar", "Ukuran foto maksimal 10MB.");
+    if (!["image/jpeg", "image/png"].includes(f.type)) {
+      setError("Format foto harus JPG atau PNG. Pilih foto lain.");
       return;
     }
-    // Kompres gambar agar hemat ruang & aman dari limit 1MB Server Action
+    if (f.size > 10 * 1024 * 1024) {
+      setError("Ukuran foto maksimal 10 MB. Pilih foto yang lebih kecil.");
+      return;
+    }
+    setError(null);
     const compressed = await compressImage(f);
     setFile(compressed);
     setPreview(URL.createObjectURL(compressed));
@@ -60,141 +77,99 @@ export default function WorkflowPhotoModal({
 
   const handleConfirm = async () => {
     if (requirePhoto && !file) {
-      toast.warning("Foto Diperlukan", "Mohon unggah foto bukti terlebih dahulu.");
+      setError("Foto bukti wajib untuk langkah ini. Ambil foto dari kamera atau pilih dari galeri.");
       return;
     }
-
+    if (requireNotes && !notes.trim()) {
+      setError("Catatan wajib untuk langkah ini. Tulis kondisi pasien dan pesan serah terima.");
+      return;
+    }
+    setError(null);
     setIsSubmitting(true);
     try {
       let photoUrl: string | undefined;
-
       if (file) {
-        setIsUploading(true);
         const fd = new FormData();
         fd.append("file", file);
         fd.append("orderId", orderId);
         fd.append("step", step);
         const res = await uploadWorkflowPhotoAction(fd);
-        setIsUploading(false);
         if (!res.success || !res.publicUrl) {
-          toast.error("Gagal Mengunggah", res.error || "Upload foto gagal.");
-          setIsSubmitting(false);
+          setError("Foto gagal diunggah. Periksa sinyal lalu tekan tombol yang sama untuk coba lagi, langkah tidak perlu diulang.");
           return;
         }
         photoUrl = res.publicUrl;
       }
-
       await onConfirm({ photoUrl, notes: notes.trim() || undefined });
-      // Reset
       setFile(null);
       setPreview(null);
       setNotes("");
-    } catch (err) {
-      toast.error("Terjadi Kesalahan", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal memproses.");
+    } catch {
+      setError("Langkah gagal dikirim. Foto dan catatan tetap tersimpan di layar ini, coba lagi beberapa saat.");
     } finally {
-      setIsUploading(false);
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
-        {/* Header */}
-        <div className="flex items-center justify-between py-4 px-6 border-b border-gray-100">
-          <h3 className="font-bold text-brand-navy text-lg">{title}</h3>
-          <button
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50"
-          >
-            <X size={18} />
-          </button>
-        </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-modal bg-surface p-6 shadow-xl">
+        <h3 className="text-lg font-bold text-ink">{title}</h3>
+        {description ? <p className="mt-2 text-base leading-relaxed text-muted">{description}</p> : null}
+        {error ? (
+          <div className="mt-3">
+            <Notice tone="danger">{error}</Notice>
+          </div>
+        ) : null}
 
-        {/* Body */}
-        <div className="p-6 flex flex-col gap-4">
-          {description && <p className="text-sm text-gray-500">{description}</p>}
-
-          {/* Upload area */}
-          <div className="flex flex-col gap-1.5">
-            <label className="font-bold text-brand-navy text-xs uppercase tracking-wider">
-              Foto Bukti {requirePhoto && <span className="text-rose-500">*</span>}
-            </label>
-            <div
-              onClick={() => inputRef.current?.click()}
-              className={`flex flex-col items-center justify-center w-full h-40 border-2 border-dashed rounded-xl cursor-pointer transition-all overflow-hidden ${
-                preview ? "border-emerald-500 bg-emerald-50/40" : "border-gray-300 bg-gray-50 hover:bg-gray-100"
-              }`}
-            >
-              {preview ? (
-                <Image src={preview} alt="Preview" width={640} height={360} className="w-full h-full object-cover" />
-              ) : (
-                <div className="flex flex-col items-center justify-center text-center px-4">
-                  <UploadCloud className="w-8 h-8 mb-2 text-gray-400" />
-                  <p className="text-xs text-gray-600">
-                    <span className="font-bold text-brand-evergreen">Klik untuk unggah</span> foto
-                  </p>
-                  <p className="text-[10px] text-gray-400 mt-0.5">PNG / JPG (Maks. 5MB)</p>
-                </div>
-              )}
+        <div className="mt-4">
+          <p className="text-sm font-semibold text-ink">
+            Foto bukti{requirePhoto ? <span className="text-danger"> (wajib)</span> : " (opsional)"}
+          </p>
+          <p className="mt-1 text-sm text-muted">Format JPG atau PNG, maksimal 10 MB. Ambil dari kamera atau pilih dari galeri.</p>
+          {preview ? (
+            <div className="mt-2">
+              <Image src={preview} alt="Pratinjau foto bukti" width={640} height={360} className="h-48 w-full rounded-card border border-line object-cover" />
+              <Button variant="secondary" onClick={() => inputRef.current?.click()} disabled={isSubmitting} className="mt-2 w-full">
+                Ganti Foto
+              </Button>
             </div>
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/png, image/jpeg"
-              className="hidden"
-              onChange={handleFileChange}
-            />
-          </div>
-
-          {/* Notes */}
-          <div className="flex flex-col gap-1.5">
-            <label className="font-bold text-brand-navy text-xs uppercase tracking-wider">
-              Catatan (opsional)
-            </label>
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              placeholder="Tambahkan catatan kondisi pasien atau situasi..."
-              className="w-full rounded-xl py-2.5 px-3 bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-brand-evergreen focus:border-brand-evergreen outline-none transition-all text-sm resize-none"
-            />
-          </div>
+          ) : (
+            <Button variant="secondary" onClick={() => inputRef.current?.click()} disabled={isSubmitting} className="mt-2 w-full">
+              Ambil atau Pilih Foto
+            </Button>
+          )}
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/png, image/jpeg"
+            capture="environment"
+            className="hidden"
+            aria-label="Pilih foto bukti"
+            onChange={handleFileChange}
+          />
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-3 py-4 px-6 border-t border-gray-100 bg-gray-50/50">
-          <button
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="py-2.5 px-5 rounded-xl border border-gray-200 text-gray-600 font-semibold text-sm hover:bg-gray-100 transition-colors disabled:opacity-50"
-          >
-            Batal
-          </button>
-          <button
-            onClick={handleConfirm}
-            disabled={isSubmitting}
-            className="flex items-center gap-2 py-2.5 px-6 rounded-xl bg-brand-evergreen hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-md disabled:opacity-50"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                <span>{isUploading ? "Mengunggah..." : "Memproses..."}</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 size={16} />
-                <span>{confirmLabel}</span>
-              </>
-            )}
-          </button>
+        <div className="mt-4">
+          <TextAreaField
+            id={`catatan-${step}`}
+            label={requireNotes ? "Catatan serah terima" : "Catatan"}
+            help={requireNotes ? "Kondisi pasien, obat terakhir, dan pesan untuk mitra berikutnya atau keluarga." : undefined}
+            required={requireNotes}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={3}
+            maxLength={1000}
+          />
+        </div>
+
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>Batal</Button>
+          <Button onClick={handleConfirm} disabled={isSubmitting}>
+            {isSubmitting ? "Mengirim..." : confirmLabel}
+          </Button>
         </div>
       </div>
     </div>
   );
 }
-
-
-
-

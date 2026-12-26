@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { theme } from '../theme/colors';
 
 export type TabKey = 'home' | 'booking' | 'activity' | 'profile' | 'mitra-home' | 'mitra-earnings' | 'mitra-history' | 'mitra-profile';
 
@@ -20,11 +21,11 @@ export default function BottomNav({ tabs, active, onTab }: BottomNavProps) {
   return (
     <View style={styles.nav}>
       {tabs.map(({ key, icon, label }) => (
-        <TouchableOpacity key={key} style={styles.navItem} onPress={() => onTab(key)}>
+        <TouchableOpacity key={key} style={styles.navItem} onPress={() => onTab(key)} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active === key }}>
           <Ionicons
             name={active === key ? icon : `${icon}-outline` as any}
             size={23}
-            color={active === key ? '#147a6d' : '#87938f'}
+            color={active === key ? theme.brandStrong : theme.muted}
           />
           <Text style={[styles.navLabel, active === key && styles.navActive]}>
             {label}
@@ -38,9 +39,9 @@ export default function BottomNav({ tabs, active, onTab }: BottomNavProps) {
 const styles = StyleSheet.create({
   nav: {
     height: 78,
-    backgroundColor: '#fff',
+    backgroundColor: theme.surface,
     borderTopWidth: 1,
-    borderTopColor: '#dfe8e5',
+    borderTopColor: theme.line,
     flexDirection: 'row',
     paddingBottom: 8,
   },
@@ -51,12 +52,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   navLabel: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#87938f',
+    color: theme.muted,
   },
   navActive: {
-    color: '#147a6d',
+    color: theme.brandStrong,
     fontWeight: '800',
   },
 });

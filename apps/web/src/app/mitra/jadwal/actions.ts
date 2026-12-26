@@ -80,3 +80,18 @@ export async function saveMyAvailabilityAction(rows: AvailabilityRow[]) {
   revalidatePath('/mitra/dashboard')
   return { success: true }
 }
+
+/** Segmen diterima mendatang untuk menandai bentrok jadwal (PR-30). */
+export async function getMyAcceptedSegmentsAction() {
+  const ctx = await assertMitra()
+  if ('error' in ctx) return { success: false, data: [], error: ctx.error }
+  const { data, error } = await ctx.adminClient
+    .from('order_segments')
+    .select('id, segment_index, status, starts_at, ends_at')
+    .eq('mitra_id', ctx.mitraId)
+    .in('status', ['diterima', 'berangkat', 'tiba', 'berlangsung', 'serah_terima'])
+    .gte('ends_at', new Date().toISOString())
+    .order('starts_at', { ascending: true })
+  if (error) return { success: false, data: [], error: 'Jadwal tugas gagal dimuat.' }
+  return { success: true, data: data ?? [] }
+}

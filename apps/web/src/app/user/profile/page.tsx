@@ -1,272 +1,270 @@
 "use client";
 
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
-import { Loader2 } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
-import { createClient } from "@/utils/supabase/client";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "@/utils/toast";
+import Footer from "@/components/layout/Footer";
+import Navbar from "@/components/layout/Navbar";
+import PageLoader from "@/components/ui/PageLoader";
+import { ErrorState } from "@/components/ui/States";
+import CustomerNav from "@/components/user/CustomerNav";
+import { createClient } from "@/utils/supabase/client";
 import { updateUserPreferencesAction, uploadAvatarAction } from "./actions";
-
-// Sub-komponen Modular
-import SidebarMenu from "./components/SidebarMenu";
-import ProfileTab from "./components/ProfileTab";
+import NotificationsTab, { type NotificationPreferences } from "./components/NotificationsTab";
+import ProfileTab, { type ProfileData } from "./components/ProfileTab";
 import SecurityTab from "./components/SecurityTab";
-import NotificationsTab from "./components/NotificationsTab";
+import SidebarMenu from "./components/SidebarMenu";
 
+/**
+ * Profil customer (PR-29, Bagian 6.2): nama, email, WhatsApp,
+ * alamat, kontak darurat, keamanan ganti kata sandi, notifikasi
+ * dengan Simpan Pengaturan nyata. Keadaan loading, kosong data, dan
+ * error tampil di halaman.
+ */
 export default function UserProfilePage() {
   const router = useRouter();
-  const supabase = createClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState("profile");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  
-  // State form profil
-  const [profileData, setProfileData] = useState({
+  const [profileData, setProfileData] = useState<ProfileData>({
     full_name: "",
     email: "",
     phone: "",
-    address: ""
+    address: "",
+    emergency_contact: "",
   });
-
   const [passwordChangedAt, setPasswordChangedAt] = useState<string | null>(null);
   const [isEmailUser, setIsEmailUser] = useState(true);
-
-  // Preferensi notifikasi
-  const [preferences, setPreferences] = useState({
+  const [preferences, setPreferences] = useState<NotificationPreferences>({
     notifications_email: true,
-    notifications_whatsapp: true
+    notifications_whatsapp: true,
   });
+  const [prefSaving, setPrefSaving] = useState(false);
+  const [prefSuccess, setPrefSuccess] = useState(false);
+  const [prefError, setPrefError] = useState("");
 
-  // Ambil data user
   useEffect(() => {
+    let cancelled = false;
     async function loadData() {
-      const { data: { user } } = await supabase.auth.getUser();
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (!user) {
-        router.push('/auth/login');
+        router.push("/auth/login?next=/user/profile");
         return;
       }
-      setPasswordChangedAt(user.user_metadata?.password_changed_at || null);
-      
-      // Cek apakah user login via email/password atau OAuth (Google)
-      const providers = user.app_metadata?.providers || [];
-      const hasEmailProvider = providers.includes('email') || user.identities?.some(id => id.provider === 'email');
-      setIsEmailUser(!!hasEmailProvider);
-
-      // Ambil profile dari public.users
-      const { data: profile } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', user.id)
-        .single();
-
-      if (profile) {
-        setProfileData({
-          full_name: profile.full_name || "",
-          email: profile.email || user.email || "",
-          phone: profile.phone || "",
-          address: user.user_metadata?.address || "" // Read address from user auth metadata
-        });
-        setAvatarUrl(profile.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || null);
+      try {
+        if (!cancelled) {
+          setPasswordChangedAt(user.user_metadata?.password_changed_at || null);
+          const providers = user.app_metadata?.providers || [];
+          const hasEmailProvider =
+            providers.includes("email") || user.identities?.some((identity) => identity.provider === "email");
+          setIsEmailUser(Boolean(hasEmailProvider));
+        }
+        const [{ data: profile, error: profileError }, { data: prefs }] = await Promise.all([
+          supabase.from("users").select("full_name, email, phone, avatar_url").eq("id", user.id).single(),
+          supabase
+            .from("user_preferences")
+            .select("notifications_email, notifications_whatsapp")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+        ]);
+        if (cancelled) return;
+        if (profileError || !profile) {
+          setLoadError("Data profil gagal dimuat. Muat ulang halaman, atau hubungi admin.");
+        } else {
+          setProfileData({
+            full_name: profile.full_name || "",
+            email: profile.email || user.email || "",
+            phone: profile.phone || "",
+            address: user.user_metadata?.address || "",
+            emergency_contact: user.user_metadata?.emergency_contact || "",
+          });
+          setAvatarUrl(profile.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture || null);
+        }
+        if (prefs) {
+          setPreferences({
+            notifications_email: prefs.notifications_email !== false,
+            notifications_whatsapp: prefs.notifications_whatsapp !== false,
+          });
+        }
+      } catch {
+        if (!cancelled) setLoadError("Data profil gagal dimuat. Muat ulang halaman, atau hubungi admin.");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-
-      // Ambil preferensi notifikasi
-      const { data: prefs } = await supabase
-        .from('user_preferences')
-        .select('*')
-        .eq('user_id', user.id)
-        .single();
-
-      if (prefs) {
-        setPreferences({
-          notifications_email: prefs.notifications_email !== false,
-          notifications_whatsapp: prefs.notifications_whatsapp !== false
-        });
-      }
-      setLoading(false);
     }
     loadData();
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- fetch sekali saat mount
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setProfileData({ ...profileData, [e.target.name]: e.target.value });
-  };
-
-  const handleSaveProfile = async () => {
-    setIsSaving(true);
+  function handleChange(event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
+    setProfileData((prev) => ({ ...prev, [event.target.name]: event.target.value }));
     setSaveSuccess(false);
-    
+  }
+
+  async function handleSaveProfile() {
+    setSaveSuccess(false);
+    setSaveError("");
+    if (profileData.full_name.trim().length < 3) {
+      setSaveError("Nama lengkap minimal 3 karakter.");
+      return;
+    }
+    if (!/^[0-9+\-\s]{8,15}$/.test(profileData.phone.trim())) {
+      setSaveError("Nomor WhatsApp tidak valid. Isi 8 sampai 15 digit format Indonesia.");
+      return;
+    }
+    setIsSaving(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("User tidak ditemukan");
-
-      // 1. Update in public.users (hanya kolom yang ada di schema)
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sesi masuk berakhir. Masuk lagi lalu coba lagi.");
       const { error: profileError } = await supabase
-        .from('users')
-        .update({
-          full_name: profileData.full_name,
-          phone: profileData.phone
-        })
-        .eq('id', user.id);
-
-      if (profileError) throw profileError;
-
-      // 2. Update address in auth user metadata
+        .from("users")
+        .update({ full_name: profileData.full_name.trim(), phone: profileData.phone.trim() })
+        .eq("id", user.id);
+      if (profileError) throw new Error("Profil gagal disimpan. Coba lagi.");
       const { error: authError } = await supabase.auth.updateUser({
-        data: { address: profileData.address }
+        data: {
+          address: profileData.address.trim(),
+          emergency_contact: profileData.emergency_contact.trim(),
+        },
       });
-
-      if (authError) throw authError;
-
+      if (authError) throw new Error("Alamat dan kontak darurat gagal disimpan. Coba lagi.");
       setSaveSuccess(true);
-      toast.success("Profil Berhasil Diperbarui", "Perubahan profil Anda telah berhasil disimpan.");
-      setTimeout(() => setSaveSuccess(false), 3000);
     } catch (error) {
-      toast.error("Gagal Menyimpan Profil", (error instanceof Error ? error.message : "Terjadi kesalahan.") || "Terjadi kesalahan saat menyimpan data.");
+      setSaveError(error instanceof Error ? error.message : "Profil gagal disimpan. Coba lagi.");
     } finally {
       setIsSaving(false);
     }
-  };
+  }
 
-  const handleAvatarClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || e.target.files.length === 0) return;
-    const file = e.target.files[0];
-    
+  async function handleAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setSaveError("");
     if (!file.type.startsWith("image/")) {
-      toast.error("Format File Salah", "Mohon pilih file gambar (JPG/PNG).");
+      setSaveError("Berkas foto harus gambar JPG, PNG, atau GIF.");
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      toast.error("File Terlalu Besar", "Ukuran foto profil maksimal adalah 2MB.");
+      setSaveError("Ukuran foto profil maksimum 2 MB. Perkecil berkas lalu coba lagi.");
       return;
     }
-
     setIsUploading(true);
     try {
       const formData = new FormData();
-      formData.append('file', file);
-
-      // Panggil server action (bypass RLS pada bucket storage!)
-      const res = await uploadAvatarAction(formData);
-
-      if (!res.success) {
-        throw new Error(res.error);
-      }
-
-      setAvatarUrl(res.publicUrl || null);
-      toast.success("Foto Profil Diperbarui", "Foto profil Anda berhasil diunggah.");
-      
-      // Refresh halaman setelah jeda 1 detik agar navbar ikut ter-update
-      setTimeout(() => {
-        window.location.reload();
-      }, 1000);
-    } catch (err) {
-      console.error("Avatar upload error:", err);
-      toast.error("Gagal Mengunggah", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Terjadi kesalahan saat mengunggah foto.");
+      formData.append("file", file);
+      const result = await uploadAvatarAction(formData);
+      if (!result.success) throw new Error(result.error || "Foto profil gagal diunggah.");
+      setAvatarUrl(result.publicUrl || null);
+      setSaveSuccess(true);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Foto profil gagal diunggah.");
     } finally {
       setIsUploading(false);
     }
-  };
+  }
 
-  const handleTogglePreference = async (key: 'notifications_email' | 'notifications_whatsapp') => {
-    const updatedValue = !preferences[key];
-    setPreferences(prev => ({ ...prev, [key]: updatedValue }));
-
+  async function handleSavePreferences() {
+    setPrefSaving(true);
+    setPrefSuccess(false);
+    setPrefError("");
     try {
-      const res = await updateUserPreferencesAction({
-        [key]: updatedValue
+      const result = await updateUserPreferencesAction({
+        notifications_email: preferences.notifications_email,
+        notifications_whatsapp: preferences.notifications_whatsapp,
       });
-      if (res.success) {
-        toast.success("Preferensi Diperbarui", "Pengaturan notifikasi berhasil disimpan.");
-      } else {
-        throw new Error(res.error);
-      }
-    } catch (err) {
-      // Revert state jika gagal
-      setPreferences(prev => ({ ...prev, [key]: !updatedValue }));
-      toast.error("Gagal Memperbarui Preferensi", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Koneksi terputus.");
+      if (!result.success) throw new Error(result.error || "Pengaturan gagal disimpan.");
+      setPrefSuccess(true);
+    } catch (error) {
+      setPrefError(error instanceof Error ? error.message : "Pengaturan gagal disimpan. Coba lagi.");
+    } finally {
+      setPrefSaving(false);
     }
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col bg-gray-50">
-        <Navbar />
-        <div className="flex-1 flex items-center justify-center">
-          <Loader2 className="w-8 h-8 text-brand-evergreen animate-spin" />
-        </div>
-        <Footer />
-      </div>
-    );
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 font-sans antialiased">
+    <>
       <Navbar />
-      
-      <main className="flex-1 pt-24 pb-16 px-4 md:px-8 max-w-7xl mx-auto w-full">
-        {/* Header Section */}
-        <div className="flex flex-col gap-1 mb-8">
-          <h1 className="tracking-[-0.02em] font-bold text-brand-navy text-[26px]">
-            Pengaturan Akun
-          </h1>
-          <p className="text-[#6B7B8D] text-[15px]">
-            Kelola informasi profil, keamanan, dan preferensi akun Anda.
-          </p>
-        </div>
+      <main className="flex-1 bg-page pt-16">
+        <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:px-8">
+          <CustomerNav />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[28px] leading-[1.25] font-bold text-ink">Profil Saya</h1>
+            <p className="mt-1 text-base text-muted">
+              Data kontak, keamanan akun, dan pengaturan notifikasi Anda.
+            </p>
 
-        <div className="flex flex-col lg:flex-row gap-8">
-          {/* Sidebar Menu */}
-          <SidebarMenu activeTab={activeTab} setActiveTab={setActiveTab} />
-
-          {/* Main Content Area */}
-          <div className="flex-1">
-            {activeTab === "profile" && (
-              <ProfileTab 
-                profileData={profileData}
-                handleChange={handleChange}
-                handleSaveProfile={handleSaveProfile}
-                isSaving={isSaving}
-                saveSuccess={saveSuccess}
-                avatarUrl={avatarUrl}
-                handleAvatarClick={handleAvatarClick}
-                isUploading={isUploading}
-                fileInputRef={fileInputRef}
-                handleAvatarChange={handleAvatarChange}
-              />
-            )}
-
-            {activeTab === "security" && (
-              <SecurityTab 
-                isEmailUser={isEmailUser}
-                passwordChangedAt={passwordChangedAt}
-                onPasswordChanged={(timestamp) => setPasswordChangedAt(timestamp)}
-              />
-            )}
-
-            {activeTab === "notifications" && (
-              <NotificationsTab 
-                preferences={preferences}
-                handleTogglePreference={handleTogglePreference}
-              />
+            {loading ? (
+              <div className="mt-6">
+                <PageLoader label="Memuat data profil" />
+              </div>
+            ) : loadError ? (
+              <div className="mt-6">
+                <ErrorState
+                  title="Data profil gagal dimuat"
+                  description={loadError}
+                  onRetry={() => window.location.reload()}
+                />
+              </div>
+            ) : (
+              <div className="mt-6 flex flex-col gap-6 lg:flex-row">
+                <SidebarMenu activeTab={activeTab} setActiveTab={setActiveTab} />
+                <div className="min-w-0 flex-1">
+                  {activeTab === "profile" ? (
+                    <ProfileTab
+                      profileData={profileData}
+                      handleChange={handleChange}
+                      handleSaveProfile={handleSaveProfile}
+                      isSaving={isSaving}
+                      saveSuccess={saveSuccess}
+                      saveError={saveError}
+                      avatarUrl={avatarUrl}
+                      handleAvatarClick={() => fileInputRef.current?.click()}
+                      isUploading={isUploading}
+                      fileInputRef={fileInputRef}
+                      handleAvatarChange={handleAvatarChange}
+                    />
+                  ) : null}
+                  {activeTab === "security" ? (
+                    <SecurityTab
+                      isEmailUser={isEmailUser}
+                      passwordChangedAt={passwordChangedAt}
+                      onPasswordChanged={setPasswordChangedAt}
+                    />
+                  ) : null}
+                  {activeTab === "notifications" ? (
+                    <NotificationsTab
+                      preferences={preferences}
+                      onChangePreference={(key, value) => {
+                        setPreferences((prev) => ({ ...prev, [key]: value }));
+                        setPrefSuccess(false);
+                      }}
+                      onSave={handleSavePreferences}
+                      isSaving={prefSaving}
+                      saveSuccess={prefSuccess}
+                      saveError={prefError}
+                    />
+                  ) : null}
+                </div>
+              </div>
             )}
           </div>
         </div>
       </main>
-
       <Footer />
-    </div>
+    </>
   );
 }
-

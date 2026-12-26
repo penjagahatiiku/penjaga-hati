@@ -3,19 +3,19 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image, Tex
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 import { fetchOrderHistory, fetchOrderPhotos } from '../utils/orders';
+import { isActiveOrderStatus, orderStatusLabel } from '@penjaga-hati/utils';
 import FullScreenSheet from './FullScreenSheet';
 
-const STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
-  pending_payment: { label: 'Menunggu Pembayaran', color: '#B45309', bg: '#FEF3C7' },
-  waiting_mitra: { label: 'Mencari Mitra', color: '#B45309', bg: '#FEF3C7' },
-  accepted: { label: 'Mitra Ditugaskan', color: '#1D4ED8', bg: '#DBEAFE' },
-  in_transit: { label: 'Mitra Menuju Lokasi', color: '#1D4ED8', bg: '#DBEAFE' },
-  transit: { label: 'Mitra Menuju Lokasi', color: '#1D4ED8', bg: '#DBEAFE' },
-  arrived: { label: 'Mitra Tiba', color: '#1D4ED8', bg: '#DBEAFE' },
-  in_progress: { label: 'Berlangsung', color: '#086257', bg: '#ECFDF5' },
-  service_done: { label: 'Menunggu Konfirmasi', color: '#086257', bg: '#ECFDF5' },
-  completed: { label: 'Selesai', color: '#086257', bg: '#ECFDF5' },
-  cancelled: { label: 'Dibatalkan', color: '#EF4444', bg: '#FEE2E2' },
+const STATUS_META: Record<string, { color: string; bg: string }> = {
+  pending_payment: { color: '#B45309', bg: '#FEF3C7' },
+  waiting_mitra: { color: '#B45309', bg: '#FEF3C7' },
+  accepted: { color: '#1D4ED8', bg: '#DBEAFE' },
+  in_transit: { color: '#1D4ED8', bg: '#DBEAFE' },
+  arrived: { color: '#1D4ED8', bg: '#DBEAFE' },
+  in_progress: { color: '#086257', bg: '#ECFDF5' },
+  service_done: { color: '#086257', bg: '#ECFDF5' },
+  completed: { color: '#086257', bg: '#ECFDF5' },
+  cancelled: { color: '#EF4444', bg: '#FEE2E2' },
 };
 
 const formatRupiah = (n: number) => `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
@@ -69,12 +69,11 @@ export default function OrderHistoryList({
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'active' | 'completed' | 'cancelled'>('all');
 
-  const ACTIVE_STATUSES = ['pending_payment', 'waiting_mitra', 'accepted', 'in_transit', 'arrived', 'in_progress', 'service_done'];
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return orders.filter((o) => {
-      if (filter === 'active' && !ACTIVE_STATUSES.includes(o.status)) return false;
+      if (filter === 'active' && !isActiveOrderStatus(o.status)) return false;
       if (filter === 'completed' && o.status !== 'completed') return false;
       if (filter === 'cancelled' && o.status !== 'cancelled') return false;
       if (!q) return true;
@@ -96,7 +95,7 @@ export default function OrderHistoryList({
     if (f === 'all') return orders.length;
     if (f === 'completed') return orders.filter((o) => o.status === 'completed').length;
     if (f === 'cancelled') return orders.filter((o) => o.status === 'cancelled').length;
-    return orders.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
+    return orders.filter((o) => isActiveOrderStatus(o.status)).length;
   };
 
   useEffect(() => {
@@ -123,7 +122,7 @@ export default function OrderHistoryList({
   };
 
   const selMeta = selected
-    ? STATUS_META[selected.status] || { label: selected.status, color: colors.textLight, bg: colors.gray100 }
+    ? STATUS_META[selected.status] || { color: colors.textLight, bg: colors.gray100 }
     : null;
   const selPayment = selected
     ? Array.isArray(selected.payments)
@@ -207,7 +206,6 @@ export default function OrderHistoryList({
       ) : (
         filtered.map((order) => {
           const meta = STATUS_META[order.status] || {
-            label: order.status,
             color: colors.textLight,
             bg: colors.gray100,
           };
@@ -220,7 +218,7 @@ export default function OrderHistoryList({
             >
               <View style={styles.cardTop}>
                 <Text style={styles.cardOrderNo}>#{order.order_number || '—'}</Text>
-                <Text style={[styles.badge, { color: meta.color, backgroundColor: meta.bg }]}>{meta.label}</Text>
+                <Text style={[styles.badge, { color: meta.color, backgroundColor: meta.bg }]}>{orderStatusLabel(order.status)}</Text>
               </View>
               <Text style={styles.cardHospital} numberOfLines={1}>
                 {order.hospitals?.name || 'Rumah Sakit'}
@@ -250,7 +248,7 @@ export default function OrderHistoryList({
           <>
             <View style={styles.detailHero}>
               <Text style={styles.detailHeroLabel}>Status Pesanan</Text>
-              <Text style={styles.detailHeroStatus}>{selMeta.label}</Text>
+              <Text style={styles.detailHeroStatus}>{orderStatusLabel(selected.status)}</Text>
               <Text style={styles.detailHeroAmount}>{formatRupiah(selected.total_amount)}</Text>
             </View>
 

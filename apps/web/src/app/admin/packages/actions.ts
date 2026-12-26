@@ -3,6 +3,7 @@
 import { createAdminClient } from '@/utils/supabase/admin'
 import { requireAdmin } from '@/utils/auth/admin'
 import { revalidatePath } from 'next/cache'
+import { validatePackageInput, defaultShiftPattern } from '@/utils/server/pricing'
 
 export async function getPackagesAction() {
   try {
@@ -22,25 +23,35 @@ export async function getPackagesAction() {
   }
 }
 
-type PackageInput = { name: string, description: string, duration_hours: number, price_per_hour: number, base_price: number; tier?: string }
+type PackageInput = {
+  name: string
+  description: string
+  duration_hours: number
+  customer_price: number
+  shift_pattern?: string
+  is_active?: boolean
+}
 
-const cleanPackage = (data: PackageInput): PackageInput & { price_per_unit: number } => ({
+const cleanPackage = (data: PackageInput) => ({
   name: data.name?.trim() ?? '',
   description: data.description?.trim() ?? '',
   duration_hours: Number(data.duration_hours) || 0,
-  price_per_hour: Number(data.price_per_hour) || 0,
-  base_price: Number(data.base_price) || 0,
-  tier: data.tier?.trim() || undefined,
-  price_per_unit: Number(data.base_price) || 0,
+  customer_price: Number(data.customer_price) || 0,
+  // base_price dipertahankan sebagai cermin selama transisi, bukan sumber harga.
+  base_price: Number(data.customer_price) || 0,
+  shift_pattern: data.shift_pattern?.trim() || defaultShiftPattern(Number(data.duration_hours) || 0),
+  tier: null,
+  is_active: data.is_active ?? true,
 })
 
 const validatePackage = (data: PackageInput): string | null => {
   const c = cleanPackage(data)
   if (c.name.length < 3) return 'Nama paket wajib diisi (min 3 karakter).'
-  if (!(c.duration_hours > 0) || c.duration_hours > 720) return 'Durasi paket tidak valid.'
-  if (!(c.base_price > 0)) return 'Harga paket harus lebih dari 0.'
-  if (c.tier && !['bronze', 'silver', 'gold'].includes(c.tier.toLowerCase())) return 'Tier paket tidak dikenal.'
-  return null
+  return validatePackageInput({
+    durationHours: c.duration_hours,
+    customerPrice: c.customer_price,
+    shiftPattern: c.shift_pattern,
+  })
 }
 
 export async function addPackageAction(data: PackageInput) {

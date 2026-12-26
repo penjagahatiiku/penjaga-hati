@@ -130,7 +130,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
       });
 
       if (res.success) {
-        toast.success("Absensi Tercatat", "Check-in berhasil disimpan.");
+        toast.success("Absensi Tercatat", "Kehadiran berhasil disimpan.");
         setFile(null);
         setPreview(null);
         setNotes("");
@@ -142,20 +142,20 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
         toast.error("Gagal Absensi", res.error || "Terjadi kesalahan.");
       }
     } catch (err) {
-      toast.error("Error Sistem", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
+      toast.error("Gagal menghubungi server", (err instanceof Error ? err.message : "Terjadi kesalahan.") || "Gagal menghubungi server.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="flex flex-col rounded-2xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-      <div className="py-4 px-6 border-b border-gray-100 bg-purple-50/40 flex items-center justify-between">
-        <h2 className="font-bold text-brand-navy text-base flex items-center gap-2">
-          <Clock size={18} className="text-purple-600" />
+    <div className="flex flex-col rounded-card bg-white border border-line  overflow-hidden">
+      <div className="py-4 px-6 border-b border-line bg-brand-soft flex items-center justify-between">
+        <h2 className="font-bold text-ink text-base flex items-center gap-2">
+          <Clock size={18} className="text-brand" />
           Absensi Berkala (6 Jam)
         </h2>
-        <span className="text-xs font-bold text-purple-600 bg-purple-100 rounded-full px-2.5 py-1">
+        <span className="text-sm font-bold text-brand bg-brand-soft rounded-full px-2.5 py-1">
           {attendances.length}x tercatat
         </span>
       </div>
@@ -163,9 +163,9 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
       <div className="p-6 flex flex-col gap-5">
         {/* Status countdown */}
         {!canCheckIn && (
-          <div className="flex items-center gap-3 rounded-xl bg-amber-50 border border-amber-100 p-3">
-            <Clock size={18} className="text-amber-600 shrink-0" />
-            <p className="text-sm text-amber-700">
+          <div className="flex items-center gap-3 rounded-control bg-warning-soft border border-line p-3">
+            <Clock size={18} className="text-warning shrink-0" />
+            <p className="text-sm text-warning">
               Absensi berikutnya dalam{" "}
               <span className="font-bold">
                 {remainingH > 0 ? `${remainingH} jam ` : ""}{remainingM} menit
@@ -179,17 +179,17 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
           <div className="flex flex-col gap-3">
             <div
               onClick={() => inputRef.current?.click()}
-              className={`flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-xl cursor-pointer transition-all overflow-hidden ${
-                preview ? "border-emerald-500 bg-emerald-50/40" : "border-gray-300 bg-gray-50 hover:bg-gray-100"
+              className={`flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-control cursor-pointer transition-all overflow-hidden ${
+                preview ? "border-success-soft0 bg-success-soft/40" : "border-line bg-page hover:bg-line"
               }`}
             >
               {preview ? (
                 <Image src={preview} alt="Preview absensi" width={640} height={360} className="w-full h-full object-cover" />
               ) : (
                 <div className="flex flex-col items-center text-center px-4">
-                  <UploadCloud className="w-7 h-7 mb-1.5 text-gray-400" />
-                  <p className="text-xs text-gray-600">
-                    <span className="font-bold text-brand-evergreen">Unggah foto</span> absensi
+                  <UploadCloud className="w-7 h-7 mb-1.5 text-muted" />
+                  <p className="text-sm text-muted">
+                    <span className="font-bold text-brand">Unggah foto</span> absensi
                   </p>
                 </div>
               )}
@@ -200,10 +200,10 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
             <button
               type="button"
               onClick={captureGps}
-              className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+              className={`flex items-center justify-center gap-2 py-2.5 rounded-control border text-sm font-bold transition-all ${
                 gpsStatus === "done"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-600"
-                  : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                  ? "border-line bg-success-soft text-success"
+                  : "border-line text-muted hover:bg-page"
               }`}
             >
               {gpsStatus === "loading" ? (
@@ -218,19 +218,19 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
 
             {/* Pratinjau lokasi setelah GPS diambil */}
             {gpsStatus === "done" && gps && (
-              <div className="flex flex-col gap-2 rounded-xl border border-emerald-100 bg-emerald-50/50 p-3 animate-in fade-in slide-in-from-top-1 duration-300">
+              <div className="flex flex-col gap-2 rounded-control border border-line bg-success-soft/50 p-3 animate-in fade-in slide-in-from-top-1 duration-300">
                 <div className="flex items-start gap-2">
-                  <MapPin size={15} className="text-emerald-600 shrink-0 mt-0.5" />
+                  <MapPin size={15} className="text-success shrink-0 mt-0.5" />
                   <div className="flex flex-col min-w-0">
-                    <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wide">Lokasi Anda Saat Ini</span>
+                    <span className="text-[13px] font-bold text-success uppercase tracking-wide">Lokasi Anda Saat Ini</span>
                     {gpsAddress ? (
-                      <span className="text-xs text-gray-700 leading-snug">{gpsAddress}</span>
+                      <span className="text-sm text-ink leading-snug">{gpsAddress}</span>
                     ) : (
-                      <span className="text-xs text-gray-500 italic flex items-center gap-1">
+                      <span className="text-sm text-page0 italic flex items-center gap-1">
                         <Loader2 size={11} className="animate-spin" /> Mengambil nama lokasi...
                       </span>
                     )}
-                    <span className="text-[10px] text-gray-400 mt-0.5 font-mono">
+                    <span className="text-[13px] text-muted mt-0.5 font-mono">
                       {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}
                     </span>
                   </div>
@@ -239,7 +239,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
                   href={`https://www.google.com/maps?q=${gps.lat},${gps.lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="self-start text-[11px] font-bold text-emerald-700 underline hover:text-emerald-800"
+                  className="self-start text-[13px] font-bold text-success underline hover:text-emerald-800"
                 >
                   Lihat di Google Maps →
                 </a>
@@ -251,44 +251,44 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
               placeholder="Catatan kondisi pasien (opsional)..."
-              className="w-full rounded-xl py-2.5 px-3 bg-gray-50 border border-gray-200 focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition-all text-sm resize-none"
+              className="w-full rounded-control py-2.5 px-3 bg-page border border-line focus:ring-2 focus:ring-brand focus:border-brand outline-none transition-all text-sm resize-none"
             />
 
             <button
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="flex items-center justify-center gap-2 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm transition-all shadow-md disabled:opacity-50"
+              className="flex items-center justify-center gap-2 py-3 rounded-control bg-brand hover:bg-brand-strong text-white font-bold text-sm transition-all  disabled:opacity-50"
             >
               {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
-              <span>Check-in Sekarang</span>
+              <span>Catat Kehadiran</span>
             </button>
           </div>
         )}
 
         {/* Riwayat absensi */}
         <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-gray-500 text-xs font-bold uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-page0 text-sm font-bold uppercase tracking-wider">
             <History size={14} /> Riwayat Absensi
           </div>
           {loading ? (
             <div className="flex justify-center py-4">
-              <Loader2 size={20} className="animate-spin text-purple-500" />
+              <Loader2 size={20} className="animate-spin text-brand" />
             </div>
           ) : attendances.length === 0 ? (
-            <p className="text-sm text-gray-400 py-2">Belum ada absensi tercatat.</p>
+            <p className="text-sm text-muted py-2">Belum ada absensi tercatat.</p>
           ) : (
             <div className="flex flex-col gap-2">
               {attendances.map((att) => (
-                <div key={att.id} className="flex items-center gap-3 rounded-xl border border-gray-100 p-2.5 bg-gray-50/50">
+                <div key={att.id} className="flex items-center gap-3 rounded-control border border-line p-2.5 bg-page/50">
                   {att.photo_url ? (
                     <Image src={att.photo_url} alt="Absensi" width={44} height={44} className="w-11 h-11 rounded-lg object-cover shrink-0" />
                   ) : (
-                    <div className="w-11 h-11 rounded-lg bg-purple-100 flex items-center justify-center shrink-0">
-                      <Clock size={18} className="text-purple-500" />
+                    <div className="w-11 h-11 rounded-lg bg-brand-soft flex items-center justify-center shrink-0">
+                      <Clock size={18} className="text-brand" />
                     </div>
                   )}
                   <div className="flex flex-col min-w-0 flex-1">
-                    <span className="font-bold text-brand-navy text-xs">
+                    <span className="font-bold text-ink text-sm">
                       {new Date(att.check_in_time ?? "").toLocaleString("id-ID", {
                         day: "numeric",
                         month: "short",
@@ -296,9 +296,9 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
                         minute: "2-digit",
                       })} WIB
                     </span>
-                    {att.notes && <span className="text-[11px] text-gray-500 truncate">{att.notes}</span>}
+                    {att.notes && <span className="text-[13px] text-page0 truncate">{att.notes}</span>}
                     {att.gps_location && (
-                      <span className="text-[10px] text-emerald-600 flex items-center gap-0.5">
+                      <span className="text-[13px] text-success flex items-center gap-0.5">
                         <MapPin size={10} /> Lokasi tercatat
                       </span>
                     )}

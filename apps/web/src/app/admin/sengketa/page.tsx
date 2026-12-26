@@ -49,7 +49,7 @@ export default function AdminSengketaPage() {
   const decide = (dispute: DisputeRow, decision: "resolved" | "rejected") => {
     const resolution = (resolutions[dispute.id] || "").trim();
     if (resolution.length < 5) {
-      toast.error("Catatan resolusi wajib diisi minimal 5 karakter.");
+      toast.error("Keputusan wajib ditulis", "Isi catatan keputusan minimal 5 karakter, termasuk refund penuh, sebagian, atau ditolak.");
       return;
     }
     startTransition(async () => {
@@ -58,19 +58,19 @@ export default function AdminSengketaPage() {
         toast.error(res.error ?? "Gagal memutus laporan.");
         return;
       }
-      toast.success(decision === "resolved" ? "Laporan diselesaikan." : "Laporan ditolak.");
+      toast.success(decision === "resolved" ? "Sengketa diputuskan" : "Sengketa ditolak", "Keputusan tercatat di log aktivitas.");
       await fetchDisputes();
     });
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 lg:p-6">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-brand-navy font-bold text-lg font-serif">Sengketa Pesanan</h1>
-          <p className="text-slate-500 text-sm">Laporan masalah dari user dan mitra. Putusan dicatat di log aktivitas.</p>
+          <h1 className="text-ink font-bold text-lg font-serif">Sengketa</h1>
+          <p className="text-muted text-sm">Laporan masalah dari customer dan mitra. Keputusan tercatat; refund bila disetujui diproses dari detail pesanan.</p>
         </div>
-        <label className="flex items-center gap-2 text-xs font-bold text-slate-600 bg-white border border-slate-200 rounded-xl px-3 py-2">
+        <label className="flex items-center gap-2 text-sm font-bold text-muted bg-white border border-line rounded-control px-3 py-2">
           <input type="checkbox" checked={filter === "open"} onChange={(e) => setFilter(e.target.checked ? "open" : "all")} />
           Hanya yang terbuka
         </label>
@@ -78,73 +78,73 @@ export default function AdminSengketaPage() {
 
       {loading ? (
         <div className="flex flex-1 items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-brand-evergreen" />
+          <Loader2 className="w-8 h-8 animate-spin text-brand" />
         </div>
       ) : errorMsg ? (
-        <div className="flex flex-1 flex-col items-center justify-center rounded border border-slate-200 bg-white py-20 text-center shadow-sm">
-          <AlertCircle size={42} className="text-red-400" />
-          <p className="mt-3 font-bold text-brand-navy">Gagal Memuat Sengketa</p>
-          <button onClick={fetchDisputes} className="mt-4 rounded-xl bg-brand-evergreen px-4 py-2 text-xs font-bold text-white hover:bg-brand-evergreen/90">
+        <div className="flex flex-1 flex-col items-center justify-center rounded border border-line bg-white py-20 text-center ">
+          <AlertCircle size={42} className="text-danger" />
+          <p className="mt-3 font-bold text-ink">Gagal memuat sengketa</p>
+          <button onClick={fetchDisputes} className="mt-4 rounded-control bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand/90">
             Coba Lagi
           </button>
         </div>
       ) : visible.length === 0 ? (
-        <div className="rounded border border-slate-200 bg-white py-16 text-center text-sm text-slate-500 shadow-sm">
-          Tidak ada laporan untuk filter ini.
+        <div className="rounded border border-line bg-white py-16 text-center text-sm text-muted ">
+          Tidak ada sengketa terbuka. Matikan filter untuk melihat sengketa selesai.
         </div>
       ) : (
         <div className="flex flex-col gap-3 overflow-y-auto">
           {visible.map((d) => {
             const order = Array.isArray(d.orders) ? d.orders[0] : d.orders;
             return (
-              <article key={d.id} className="rounded border border-slate-200 bg-white p-4 shadow-sm">
+              <article key={d.id} className="rounded border border-line bg-white p-4 ">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-sm">
-                    <span className="font-bold text-brand-navy">{order?.order_number || d.order_id}</span>
-                    <span className="ml-2 text-xs text-slate-500">
-                      status order: {order?.status || "-"} · dilaporkan {d.raised_by_role || "-"} ·{" "}
+                    <span className="font-bold text-ink">{order?.order_number || d.order_id}</span>
+                    <span className="ml-2 text-sm text-muted">
+                      dilaporkan {d.raised_by_role === "mitra" ? "mitra" : d.raised_by_role === "customer" || d.raised_by_role === "user" ? "customer" : d.raised_by_role || "pihak terkait"} ·{" "}
                       {d.created_at ? new Date(d.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "-"}
                     </span>
                   </div>
                   <span
                     className={
                       d.status === "open"
-                        ? "rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700"
+                        ? "rounded-full bg-warning-soft px-2 py-0.5 text-sm font-bold text-warning"
                         : d.status === "resolved"
-                          ? "rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700"
-                          : "rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600"
+                          ? "rounded-full bg-success-soft px-2 py-0.5 text-sm font-bold text-success"
+                          : "rounded-full bg-line px-2 py-0.5 text-sm font-bold text-muted"
                     }
                   >
-                    {d.status}
+                    {d.status === "open" ? "Terbuka" : d.status === "resolved" ? "Selesai Diputuskan" : d.status === "rejected" ? "Ditolak" : "Status belum tercatat"}
                   </span>
                 </div>
-                <p className="mt-2 text-sm font-semibold text-slate-800">{d.reason}</p>
-                {d.description ? <p className="mt-1 text-sm text-slate-600">{d.description}</p> : null}
-                {d.resolution ? <p className="mt-2 rounded bg-slate-50 p-2 text-xs text-slate-600">Resolusi: {d.resolution}</p> : null}
+                <p className="mt-2 text-sm font-semibold text-ink">{d.reason}</p>
+                {d.description ? <p className="mt-1 text-sm text-muted">{d.description}</p> : null}
+                {d.resolution ? <p className="mt-2 rounded bg-page p-2 text-sm text-muted">Keputusan: {d.resolution}</p> : null}
 
                 {d.status === "open" ? (
                   <div className="mt-3 flex flex-col gap-2">
                     <textarea
                       value={resolutions[d.id] || ""}
                       onChange={(e) => setResolutions((prev) => ({ ...prev, [d.id]: e.target.value }))}
-                      placeholder="Catatan resolusi (wajib, minimal 5 karakter)"
+                      placeholder="Keputusan wajib ditulis: refund penuh, refund sebagian beserta jumlah, atau alasan ditolak"
                       rows={2}
-                      className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+                      className="w-full rounded-control border border-line p-3 text-sm"
                     />
                     <div className="flex gap-2">
                       <button
                         disabled={isPending}
                         onClick={() => decide(d, "resolved")}
-                        className="flex items-center gap-1.5 rounded-xl bg-brand-evergreen px-3 py-2 text-xs font-bold text-white hover:bg-brand-evergreen/90 disabled:opacity-50"
+                        className="flex items-center gap-1.5 rounded-control bg-brand px-3 py-2 text-sm font-bold text-white hover:bg-brand/90 disabled:opacity-50"
                       >
-                        <CheckCircle2 size={14} /> Selesaikan
+                        <CheckCircle2 size={14} /> Putuskan Sengketa
                       </button>
                       <button
                         disabled={isPending}
                         onClick={() => decide(d, "rejected")}
-                        className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-red-600 ring-1 ring-red-200 hover:bg-red-50 disabled:opacity-50"
+                        className="flex items-center gap-1.5 rounded-control bg-white px-3 py-2 text-sm font-bold text-danger ring-1 ring-line hover:bg-danger-soft disabled:opacity-50"
                       >
-                        <XCircle size={14} /> Tolak laporan
+                        <XCircle size={14} /> Tolak Sengketa
                       </button>
                     </div>
                   </div>

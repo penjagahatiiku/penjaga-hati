@@ -229,6 +229,7 @@ export async function updateMitraAvailabilityAction(
 export async function updateMitraLocationAction(
   latitude: number,
   longitude: number,
+  accuracyMeters?: number | null,
 ) {
   try {
     const supabase = await createClient()
@@ -241,6 +242,12 @@ export async function updateMitraLocationAction(
     if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
       return { success: false, error: 'Longitude tidak valid.' }
     }
+    // Akurasi GPS titik ini (PR-19): disimpan apa adanya, null bila
+    // perangkat tidak melaporkannya. Batas sanity 10 km.
+    const accuracy =
+      accuracyMeters != null && Number.isFinite(accuracyMeters) && accuracyMeters >= 0
+        ? Math.min(accuracyMeters, 10_000)
+        : null
 
     const adminClient = createAdminClient()
     const { data: mitraRows, error } = await adminClient
@@ -248,6 +255,7 @@ export async function updateMitraLocationAction(
       .update({
         latitude,
         longitude,
+        location_accuracy_meters: accuracy,
         location_updated_at: new Date().toISOString(),
       })
       .eq('user_id', user.id)

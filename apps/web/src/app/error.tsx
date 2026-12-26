@@ -2,8 +2,7 @@
 
 import { useEffect } from "react";
 import * as Sentry from "@sentry/nextjs";
-import { AlertTriangle, RefreshCw, Home } from "lucide-react";
-import Link from "next/link";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -12,61 +11,36 @@ interface ErrorProps {
 
 export default function Error({ error, reset }: ErrorProps) {
   useEffect(() => {
-    // Sebelumnya hanya console.error: error user (termasuk skew Server Action
-    // saat tab lama pasca-deploy) tak pernah sampai ke Sentry. Lapor selalu.
+    // Error pengguna dilaporkan ke Sentry, tidak hanya console.
     Sentry.captureException(error, { tags: { boundary: "app-error" } });
     console.error("Global app error caught:", error);
   }, [error]);
 
   // Skew build: klien lama mengirim Server Action ID ke build baru.
-  // reset() tidak cukup — halaman harus dimuat ulang penuh dari server.
-  const isStaleAction =
-    /Server Action/i.test(error.message) || Boolean(error.digest);
+  // reset() tidak cukup, halaman harus dimuat ulang penuh dari server.
+  const isStaleAction = /Server Action/i.test(error.message) || Boolean(error.digest);
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 relative overflow-hidden font-sans bg-[#F7FAFA]">
-      {/* Decorative blurred background circles */}
-      <div className="absolute top-[-10%] left-[-10%] w-[450px] h-[450px] rounded-full bg-red-500/5 blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[450px] h-[450px] rounded-full bg-[#E8853D]/5 blur-[100px] pointer-events-none" />
-
-      <div className="relative z-10 max-w-md w-full bg-white/75 backdrop-blur-xl border border-white/40 rounded-[2.5rem] p-8 md:p-10 shadow-[0_20px_50px_rgba(239,68,68,0.04)] text-center flex flex-col items-center">
-        {/* Animated pulse warning container */}
-        <div className="w-20 h-20 rounded-[1.5rem] bg-red-50 text-red-500 flex items-center justify-center mb-6 shadow-inner animate-pulse">
-          <AlertTriangle size={36} />
-        </div>
-
-        <span className="text-[11px] font-black text-red-600 uppercase tracking-[0.25em] bg-red-50 px-4 py-1.5 rounded-full mb-3 border border-red-100">
-          Kesalahan Sistem
-        </span>
-
-        <h1 className="text-2xl font-black text-[#1A2332] tracking-tight mb-2">
-          Terjadi Gangguan Sistem
-        </h1>
-        
-        <p className="text-gray-500 text-sm leading-relaxed mb-8">
+    <main className="flex flex-1 items-start justify-center bg-page px-4 py-16">
+      <div className="w-full max-w-[640px] rounded-card border border-line bg-surface px-5 py-8 sm:px-8">
+        <h1 className="text-2xl font-bold text-ink">Terjadi Gangguan</h1>
+        <p className="mt-3 text-base leading-relaxed text-muted">
           {isStaleAction
             ? "Halaman ini memakai versi lama setelah pembaruan situs. Muat ulang halaman untuk memakai versi terbaru, lalu coba lagi."
-            : "Maaf, terjadi gangguan sementara di server kami. Silakan klik tombol di bawah untuk memuat ulang rute atau kembali ke Beranda."}
+            : "Ada gangguan sementara di server kami. Coba lagi, atau kembali ke beranda. Bila pesanan Anda sedang berjalan, statusnya tidak berubah oleh gangguan ini."}
         </p>
-
-        <div className="flex flex-col sm:flex-row gap-3 w-full">
-          <button
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <Button
+            className="flex-1"
             onClick={() => (isStaleAction ? window.location.reload() : reset())}
-            className="flex-1 flex items-center justify-center gap-2 rounded-2xl py-3.5 px-6 bg-[#1B6B4A] text-white font-bold text-sm hover:bg-emerald-700 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-emerald-100"
           >
-            <RefreshCw size={16} />
-            <span>{isStaleAction ? "Muat Ulang Halaman" : "Coba Lagi"}</span>
-          </button>
-          
-          <Link
-            href="/"
-            className="flex-1 flex items-center justify-center gap-2 rounded-2xl py-3.5 px-6 bg-white border border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-all hover:scale-[1.02] active:scale-[0.98] shadow-sm"
-          >
-            <Home size={16} />
-            <span>Beranda</span>
-          </Link>
+            {isStaleAction ? "Muat Ulang Halaman" : "Coba Lagi"}
+          </Button>
+          <ButtonLink href="/" variant="secondary" className="flex-1">
+            Kembali ke Beranda
+          </ButtonLink>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

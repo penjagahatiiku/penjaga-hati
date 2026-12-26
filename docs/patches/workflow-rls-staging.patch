@@ -1,0 +1,20 @@
+# Patch untuk pemilik: job assertion RLS staging di .github/workflows/ci.yml
+# Syarat: secret STAGING_DB_URL menunjuk database STAGING saja.
+# Jangan pernah isi secret ini dengan URL produksi.
+#
+# Tambahkan job berikut di ci.yml:
+#
+#   rls-staging:
+#     runs-on: ubuntu-latest
+#     if: github.event_name == 'workflow_dispatch'
+#     steps:
+#       - uses: actions/checkout@v4
+#       - name: Jalankan assertion RLS ke staging
+#         env:
+#           STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+#         run: |
+#           test -n "$STAGING_DB_URL" || { echo "STAGING_DB_URL belum dipasang"; exit 1; }
+#           for f in supabase/tests/pr*.sql supabase/tests/pentest*.sql; do
+#             echo "== $f"
+#             psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 -f "$f"
+#           done

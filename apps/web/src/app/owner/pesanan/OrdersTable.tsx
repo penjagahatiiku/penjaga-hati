@@ -98,13 +98,13 @@ export default function OrdersTable({
     switch (status) {
       case "pending_payment":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-slate-100 text-slate-500 border border-slate-200">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-page text-muted border border-line">
             <Clock size={10} /> Menunggu Pembayaran
           </span>
         );
       case "waiting_mitra":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-50 text-brand-alpine border border-amber-200/50">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-warning text-brand-alpine border border-line/50">
             <Clock size={10} /> Butuh Mitra
           </span>
         );
@@ -113,31 +113,31 @@ export default function OrdersTable({
       case "arrived":
       case "in_progress":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-blue-50 text-blue-600 border border-blue-200/50">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-brand text-brand border border-line/50">
             <CheckCircle2 size={10} /> Berlangsung
           </span>
         );
       case "service_done":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-purple-50 text-purple-600 border border-purple-200/50">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-brand-soft text-brand border border-purple-200/50">
             <CheckCircle2 size={10} /> Konfirmasi Selesai
           </span>
         );
       case "completed":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-50 text-brand-evergreen border border-emerald-200/50">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-success text-brand-evergreen border border-line/50">
             <CheckCircle2 size={10} /> Selesai
           </span>
         );
       case "cancelled":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-rose-50 text-rose-600 border border-rose-200/50">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-rose-50 text-rose-600 border border-rose-200/50">
             <XCircle size={10} /> Dibatalkan
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-slate-50 text-slate-500 border border-slate-200">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-page text-muted border border-line">
             {status.replace(/_/g, " ")}
           </span>
         );
@@ -148,7 +148,7 @@ export default function OrdersTable({
   const getPaymentBadge = (paymentsData?: PaymentsData) => {
     if (!paymentsData) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-slate-100 text-slate-400">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-page text-muted">
           Belum Ada
         </span>
       );
@@ -156,7 +156,7 @@ export default function OrdersTable({
     const payment = Array.isArray(paymentsData) ? paymentsData[0] : paymentsData;
     if (!payment) {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-slate-100 text-slate-400">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-page text-muted">
           Belum Ada
         </span>
       );
@@ -165,14 +165,14 @@ export default function OrdersTable({
     switch (payment.status) {
       case "pending":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-50 text-amber-600 border border-amber-200/30">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-warning text-warning border border-line/30">
             Menunggu
           </span>
         );
       case "verified":
       case "completed":
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-50 text-brand-evergreen border border-emerald-200/30">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-success text-brand-evergreen border border-line/30">
             Lunas
           </span>
         );
@@ -185,7 +185,7 @@ export default function OrdersTable({
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-slate-50 text-slate-500">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-page text-muted">
             {payment.status}
           </span>
         );
@@ -239,15 +239,15 @@ export default function OrdersTable({
       {/* Stats Summary for Orders */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: "Menunggu / Butuh Mitra", value: stats.pending, icon: Clock, color: "text-amber-500 bg-amber-50 border-amber-100" },
-          { label: "Sedang Berlangsung", value: stats.active, icon: Calendar, color: "text-blue-500 bg-blue-50 border-blue-100" },
-          { label: "Selesai Sempurna", value: stats.completed, icon: CheckCircle2, color: "text-brand-evergreen bg-emerald-50 border-emerald-100" },
+          { label: "Menunggu / Butuh Mitra", value: stats.pending, icon: Clock, color: "text-warning bg-warning border-line" },
+          { label: "Sedang Berlangsung", value: stats.active, icon: Calendar, color: "text-brand bg-brand border-line" },
+          { label: "Selesai Sempurna", value: stats.completed, icon: CheckCircle2, color: "text-brand-evergreen bg-success border-line" },
           { label: "Dibatalkan", value: stats.cancelled, icon: XCircle, color: "text-rose-500 bg-rose-50 border-rose-100" },
         ].map((item, idx) => (
-          <div key={idx} className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
+          <div key={idx} className="bg-white p-5 rounded-3xl border border-line shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
             <div className="flex flex-col">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{item.label}</span>
-              <span className="text-2xl font-black text-brand-navy mt-1">{item.value}</span>
+              <span className="text-[13px] font-bold text-muted uppercase tracking-wider">{item.label}</span>
+              <span className="text-2xl font-black text-ink mt-1">{item.value}</span>
             </div>
             <div className={`w-10 h-10 rounded-2xl flex items-center justify-center border ${item.color}`}>
               <item.icon size={20} />
@@ -257,21 +257,21 @@ export default function OrdersTable({
       </div>
 
       {/* Toolbar / Search & Filter */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white rounded-3xl p-5 border border-line shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Search */}
-        <div className="flex items-center gap-2 w-full md:max-w-md bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-2.5 focus-within:border-brand-evergreen focus-within:ring-2 focus-within:ring-brand-evergreen/10 transition-all">
-          <Search size={18} className="text-slate-400 shrink-0" />
+        <div className="flex items-center gap-2 w-full md:max-w-md bg-page border border-line/80 rounded-2xl px-4 py-2.5 focus-within:border-brand-evergreen focus-within:ring-2 focus-within:ring-brand-evergreen/10 transition-all">
+          <Search size={18} className="text-muted shrink-0" />
           <input
             type="text"
-            placeholder="Cari ID Pesanan, Pelanggan, Pasien, atau RS..."
+            placeholder="Cari Nomor Pesanan, Pelanggan, Pasien, atau RS..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="bg-transparent outline-none text-xs text-brand-navy placeholder:text-slate-400 w-full"
+            className="bg-transparent outline-none text-sm text-ink placeholder:text-muted w-full"
           />
         </div>
 
         {/* Filter Quick Switcher */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/50 self-start md:self-auto">
+        <div className="flex items-center gap-1 bg-page p-1 rounded-2xl border border-line/50 self-start md:self-auto">
           {[
             { label: "Semua", value: "all" },
             { label: "Pending", value: "pending" },
@@ -282,10 +282,10 @@ export default function OrdersTable({
             <button
               key={item.value}
               onClick={() => setStatusFilter(item.value)}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer ${
                 statusFilter === item.value
-                  ? "bg-white text-brand-navy shadow-sm"
-                  : "text-slate-500 hover:text-brand-navy"
+                  ? "bg-white text-ink shadow-sm"
+                  : "text-muted hover:text-ink"
               }`}
             >
               {item.label}
@@ -295,30 +295,30 @@ export default function OrdersTable({
       </div>
 
       {/* Table Container */}
-      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-3xl border border-line shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/50 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                <th className="px-6 py-4">ID Pesanan</th>
-                <th className="px-6 py-4">Pelanggan & Pasien</th>
-                <th className="px-6 py-4">Pendamping (Mitra)</th>
-                <th className="px-6 py-4">Rumah Sakit & Paket</th>
-                <th className="px-6 py-4">Status & Bayar</th>
-                <th className="px-6 py-4">Total Biaya</th>
-                <th className="px-6 py-4 text-right">Aksi</th>
+              <tr className="border-b border-line bg-page/50 text-[13px] font-black uppercase tracking-wider text-muted">
+                <th className="px-6 py-4">Nomor Pesanan</th>
+                <th className="px-6 py-4">Customer dan Pasien</th>
+                <th className="px-6 py-4">Mitra</th>
+                <th className="px-6 py-4">Rumah Sakit dan Paket</th>
+                <th className="px-6 py-4">Status dan Pembayaran</th>
+                <th className="px-6 py-4">Total Pesanan</th>
+                <th className="px-6 py-4 text-right">Tindakan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-slate-100 text-sm">
               {filteredOrders.length > 0 ? (
                 filteredOrders.map((order) => {
                   const user = one(order.users);
                   const mitra = one(order.mitras);
                   const mitraUser = one(mitra?.users);
                   return (
-                    <tr key={order.id} className="hover:bg-slate-50/30 transition-colors group">
+                    <tr key={order.id} className="hover:bg-page/30 transition-colors group">
                       {/* ID */}
-                      <td className="px-6 py-4 font-semibold text-brand-evergreen text-xs">
+                      <td className="px-6 py-4 font-semibold text-brand-evergreen text-sm">
                         <Link href={`/owner/pesanan/${order.id}`} className="hover:underline">
                           #{order.id.slice(0, 8).toUpperCase()}
                         </Link>
@@ -328,15 +328,15 @@ export default function OrdersTable({
                       <td className="px-6 py-4">
                         <div className="flex flex-col gap-1.5">
                           <div className="flex flex-col">
-                            <span className="font-bold text-slate-800 text-[13px]">
+                            <span className="font-bold text-muted text-[13px]">
                               {user?.full_name || "Tanpa Nama"}
                             </span>
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-[13px] text-muted">
                               Hub: {user?.phone || user?.email}
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-500 bg-slate-50 rounded-lg px-2 py-1 border border-slate-100 w-fit">
-                            Pasien: <strong className="text-slate-700">{order.patient_name}</strong>
+                          <div className="text-[13px] text-muted bg-page rounded-lg px-2 py-1 border border-line w-fit">
+                            Pasien: <strong className="text-muted">{order.patient_name}</strong>
                           </div>
                         </div>
                       </td>
@@ -345,25 +345,25 @@ export default function OrdersTable({
                       <td className="px-6 py-4">
                         {mitra ? (
                           <div className="flex flex-col">
-                            <span className="font-semibold text-slate-700 text-xs">
+                            <span className="font-semibold text-muted text-sm">
                               {mitraUser?.full_name}
                             </span>
-                            <span className="text-[10px] text-slate-400 mt-0.5">
+                            <span className="text-[13px] text-muted mt-0.5">
                               {mitraUser?.phone || "Tidak ada telp"}
                             </span>
                           </div>
                         ) : (
-                          <span className="text-slate-400 italic text-[11px]">Belum ditugaskan</span>
+                          <span className="text-muted italic text-[13px]">Belum ditugaskan</span>
                         )}
                       </td>
 
                       {/* RS & Package */}
                       <td className="px-6 py-4">
                         <div className="flex flex-col">
-                          <span className="font-semibold text-slate-700 text-xs">
+                          <span className="font-semibold text-muted text-sm">
                             {one(order.hospitals)?.name || "Luar RS"}
                           </span>
-                          <span className="text-[10px] text-slate-400 mt-1">
+                          <span className="text-[13px] text-muted mt-1">
                             {one(order.service_packages)?.name || "Paket Pendampingan"}
                           </span>
                         </div>
@@ -377,8 +377,8 @@ export default function OrdersTable({
                         </div>
                       </td>
 
-                      {/* Total Biaya */}
-                      <td className="px-6 py-4 font-bold text-slate-800">
+                      {/* Total Pesanan */}
+                      <td className="px-6 py-4 font-bold text-muted">
                         {formatCurrency(Number(order.total_amount || (Array.isArray(order.payments) ? order.payments[0]?.amount : order.payments?.amount) || one(order.service_packages)?.base_price || 0))}
                       </td>
 
@@ -387,14 +387,14 @@ export default function OrdersTable({
                         <div className="flex justify-end items-center gap-2">
                           <button
                             onClick={() => setSelectedOrder(order)}
-                            className="p-2 text-slate-400 hover:text-brand-navy hover:bg-slate-50 rounded-xl transition-all border border-slate-200/50 bg-white shadow-sm cursor-pointer"
+                            className="p-2 text-muted hover:text-ink hover:bg-page rounded-xl transition-all border border-line/50 bg-white shadow-sm cursor-pointer"
                             title="Lihat Detail Lengkap"
                           >
                             <Eye size={14} />
                           </button>
                           <Link
                             href={`/owner/pesanan/${order.id}`}
-                            className="p-2 text-slate-400 hover:text-brand-navy hover:bg-slate-50 rounded-xl transition-all border border-slate-200/50 bg-white shadow-sm"
+                            className="p-2 text-muted hover:text-ink hover:bg-page rounded-xl transition-all border border-line/50 bg-white shadow-sm"
                             title="Halaman detail pesanan"
                           >
                             <FileText size={14} />
@@ -416,7 +416,7 @@ export default function OrdersTable({
                 })
               ) : (
                 <tr>
-                  <td colSpan={7} className="text-center py-12 text-slate-400 text-xs font-semibold">
+                  <td colSpan={7} className="text-center py-12 text-muted text-sm font-semibold">
                     Tidak ada data pesanan ditemukan.
                   </td>
                 </tr>
@@ -429,29 +429,29 @@ export default function OrdersTable({
       {/* Premium Glassmorphic Detail Modal */}
       {selectedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-all duration-300">
-          <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-100 flex flex-col overflow-hidden max-h-[90vh]">
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-line flex flex-col overflow-hidden max-h-[90vh]">
             {/* Modal Header */}
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50 to-white">
+            <div className="p-6 border-b border-line flex items-center justify-between bg-page">
               <div className="flex flex-col gap-1">
-                <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                <span className="text-[13px] font-black uppercase text-muted tracking-wider">
                   Detail Transaksi & Layanan
                 </span>
-                <h3 className="text-lg font-black text-brand-navy">
+                <h3 className="text-lg font-black text-ink">
                   Pesanan #{selectedOrder.id.slice(0, 8).toUpperCase()}
                 </h3>
               </div>
               <button
                 onClick={() => setSelectedOrder(null)}
-                className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="p-2 rounded-xl text-muted hover:bg-page transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Modal Content */}
-            <div className="p-6 overflow-y-auto custom-scrollbar flex flex-col gap-6 text-xs text-slate-700">
+            <div className="p-6 overflow-y-auto custom-scrollbar flex flex-col gap-6 text-sm text-muted">
               {/* Row 1: Patient and Booking user */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50/50 rounded-2xl p-5 border border-slate-100">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-page/50 rounded-2xl p-5 border border-line">
                 {/* Patient Info */}
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center gap-2 text-brand-evergreen font-bold">
@@ -460,16 +460,16 @@ export default function OrdersTable({
                   </div>
                   <div className="space-y-2 mt-1">
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase">Nama Lengkap</span>
-                      <span className="font-bold text-slate-800 mt-0.5">{selectedOrder.patient_name}</span>
+                      <span className="text-[13px] font-semibold text-muted uppercase">Nama Lengkap</span>
+                      <span className="font-bold text-muted mt-0.5">{selectedOrder.patient_name}</span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase">Umur Pasien</span>
-                      <span className="font-semibold text-slate-700 mt-0.5">{selectedOrder.patient_age || "-"} Tahun</span>
+                      <span className="text-[13px] font-semibold text-muted uppercase">Umur Pasien</span>
+                      <span className="font-semibold text-muted mt-0.5">{selectedOrder.patient_age || "-"} Tahun</span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase">Kondisi / Keluhan</span>
-                      <p className="text-slate-600 mt-0.5 leading-relaxed bg-white p-2.5 rounded-xl border border-slate-100">
+                      <span className="text-[13px] font-semibold text-muted uppercase">Kondisi / Keluhan</span>
+                      <p className="text-muted mt-0.5 leading-relaxed bg-white p-2.5 rounded-xl border border-line">
                         {selectedOrder.patient_condition || "Tidak ada catatan kondisi khusus."}
                       </p>
                     </div>
@@ -477,22 +477,22 @@ export default function OrdersTable({
                 </div>
 
                 {/* Customer Info */}
-                <div className="flex flex-col gap-3 border-t md:border-t-0 md:border-l border-slate-100 md:pl-6">
-                  <div className="flex items-center gap-2 text-brand-navy font-bold">
+                <div className="flex flex-col gap-3 border-t md:border-t-0 md:border-l border-line md:pl-6">
+                  <div className="flex items-center gap-2 text-ink font-bold">
                     <User size={16} />
-                    <span>Pemesan (Pelanggan)</span>
+                    <span>Customer Pemesan</span>
                   </div>
                   <div className="space-y-2 mt-1">
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase">Nama Pemesan</span>
-                      <span className="font-bold text-slate-800 mt-0.5">{one(selectedOrder.users)?.full_name || "Tanpa Nama"}</span>
+                      <span className="text-[13px] font-semibold text-muted uppercase">Nama Pemesan</span>
+                      <span className="font-bold text-muted mt-0.5">{one(selectedOrder.users)?.full_name || "Tanpa Nama"}</span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase">Email</span>
-                      <span className="font-semibold text-slate-600 mt-0.5">{one(selectedOrder.users)?.email || "-"}</span>
+                      <span className="text-[13px] font-semibold text-muted uppercase">Email</span>
+                      <span className="font-semibold text-muted mt-0.5">{one(selectedOrder.users)?.email || "-"}</span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase">WhatsApp</span>
+                      <span className="text-[13px] font-semibold text-muted uppercase">WhatsApp</span>
                       <span className="font-bold text-brand-evergreen mt-0.5 flex items-center gap-1">
                         <Phone size={10} /> {one(selectedOrder.users)?.phone || "-"}
                       </span>
@@ -504,26 +504,26 @@ export default function OrdersTable({
               {/* Row 2: Service Packages and Hospitals */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Hospital Info */}
-                <div className="flex flex-col gap-2.5 bg-slate-50/20 p-4 rounded-2xl border border-slate-100">
-                  <div className="flex items-center gap-2 text-brand-navy font-bold">
-                    <HospitalIcon size={16} className="text-slate-400" />
+                <div className="flex flex-col gap-2.5 bg-page/20 p-4 rounded-2xl border border-line">
+                  <div className="flex items-center gap-2 text-ink font-bold">
+                    <HospitalIcon size={16} className="text-muted" />
                     <span>Lokasi Rumah Sakit</span>
                   </div>
                   <div className="mt-1">
-                    <span className="font-bold text-slate-800 block text-xs">{one(selectedOrder.hospitals)?.name || "Luar Rumah Sakit"}</span>
-                    <span className="text-[11px] text-slate-400 mt-1 block leading-relaxed">{one(selectedOrder.hospitals)?.address || "Layanan dilakukan mandiri di rumah pasien."}</span>
+                    <span className="font-bold text-muted block text-sm">{one(selectedOrder.hospitals)?.name || "Luar Rumah Sakit"}</span>
+                    <span className="text-[13px] text-muted mt-1 block leading-relaxed">{one(selectedOrder.hospitals)?.address || "Layanan dilakukan mandiri di rumah pasien."}</span>
                   </div>
                 </div>
 
                 {/* Package Info */}
-                <div className="flex flex-col gap-2.5 bg-slate-50/20 p-4 rounded-2xl border border-slate-100">
-                  <div className="flex items-center gap-2 text-brand-navy font-bold">
-                    <PackageIcon size={16} className="text-slate-400" />
-                    <span>Layanan Yang Dipilih</span>
+                <div className="flex flex-col gap-2.5 bg-page/20 p-4 rounded-2xl border border-line">
+                  <div className="flex items-center gap-2 text-ink font-bold">
+                    <PackageIcon size={16} className="text-muted" />
+                    <span>Paket yang Dipilih</span>
                   </div>
                   <div className="mt-1">
-                    <span className="font-bold text-slate-800 block text-xs">{one(selectedOrder.service_packages)?.name || "Paket Pendamping"}</span>
-                    <span className="text-[11px] text-slate-400 mt-1 block leading-relaxed">
+                    <span className="font-bold text-muted block text-sm">{one(selectedOrder.service_packages)?.name || "Paket Pendamping"}</span>
+                    <span className="text-[13px] text-muted mt-1 block leading-relaxed">
                       Layanan pendampingan berkualitas tinggi.
                     </span>
                   </div>
@@ -531,11 +531,11 @@ export default function OrdersTable({
               </div>
 
               {/* Row 3: Payments */}
-              <div className="bg-slate-50/50 rounded-2xl p-5 border border-slate-100 flex flex-col gap-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <div className="flex items-center gap-2 text-slate-700 font-bold">
-                    <CreditCard size={16} className="text-slate-400" />
-                    <span>Bukti & Status Pembayaran</span>
+              <div className="bg-page/50 rounded-2xl p-5 border border-line flex flex-col gap-4">
+                <div className="flex items-center justify-between border-b border-line pb-2">
+                  <div className="flex items-center gap-2 text-muted font-bold">
+                    <CreditCard size={16} className="text-muted" />
+                    <span>Bukti dan Status Pembayaran</span>
                   </div>
                   <span>{getPaymentBadge(selectedOrder.payments)}</span>
                 </div>
@@ -543,22 +543,22 @@ export default function OrdersTable({
                 {(() => {
                   const payment = selectedOrder.payments ? (Array.isArray(selectedOrder.payments) ? selectedOrder.payments[0] : selectedOrder.payments) : null;
                   if (!payment) {
-                    return <span className="text-slate-400 italic text-center py-2">Belum ada catatan pembayaran.</span>;
+                    return <span className="text-muted italic text-center py-2">Belum ada catatan pembayaran.</span>;
                   }
                   return (
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs mt-1">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 text-sm mt-1">
                       <div className="space-y-1.5">
                         <div className="flex gap-4">
-                          <span className="text-slate-400">Metode:</span>
-                          <span className="font-bold text-slate-800">{payment.method?.toUpperCase() || "Transfer Bank"}</span>
+                          <span className="text-muted">Metode:</span>
+                          <span className="font-bold text-muted">{payment.method?.toUpperCase() || "Transfer Bank"}</span>
                         </div>
                         <div className="flex gap-4">
-                          <span className="text-slate-400">Total Pembayaran:</span>
-                          <span className="font-bold text-brand-navy">{formatCurrency(Number(payment.amount))}</span>
+                          <span className="text-muted">Total Pembayaran:</span>
+                          <span className="font-bold text-ink">{formatCurrency(Number(payment.amount))}</span>
                         </div>
                         <div className="flex gap-4">
-                          <span className="text-slate-400">Tanggal:</span>
-                          <span className="text-slate-600">
+                          <span className="text-muted">Tanggal:</span>
+                          <span className="text-muted">
                             {new Date(payment.created_at).toLocaleDateString("id-ID", {
                               day: "numeric",
                               month: "long",
@@ -572,19 +572,19 @@ export default function OrdersTable({
 
                       {payment.proof_of_transfer_url ? (
                         <div className="flex flex-col items-start gap-1">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase">Lampiran Bukti</span>
+                          <span className="text-[13px] font-bold text-muted uppercase">Lampiran Bukti</span>
                           <a
                             href={`/api/payments/${payment.id}/proof`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-evergreen hover:bg-emerald-600 text-white font-bold text-[10px] shadow-sm hover:shadow transition-all"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-evergreen hover:bg-success text-white font-bold text-[13px] shadow-sm hover:shadow transition-all"
                           >
                             <Eye size={12} />
                             Lihat Bukti Transfer
                           </a>
                         </div>
                       ) : (
-                        <span className="text-[10px] text-slate-400 italic font-medium">Bukti transfer belum diunggah</span>
+                        <span className="text-[13px] text-muted italic font-medium">Bukti transfer belum diunggah</span>
                       )}
                     </div>
                   );
@@ -593,13 +593,13 @@ export default function OrdersTable({
             </div>
 
             {/* Modal Footer */}
-            <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-[11px] font-medium text-slate-400">
+            <div className="p-6 bg-page border-t border-line flex items-center justify-between">
+              <span className="text-[13px] font-medium text-muted">
                 Dibuat pada: {new Date(selectedOrder.created_at).toLocaleString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' })}
               </span>
               <button
                 onClick={() => setSelectedOrder(null)}
-                className="px-5 py-2.5 rounded-2xl bg-brand-navy hover:bg-slate-800 text-white font-bold cursor-pointer"
+                className="px-5 py-2.5 rounded-2xl bg-brand-navy hover:bg-page text-white font-bold cursor-pointer"
               >
                 Tutup
               </button>

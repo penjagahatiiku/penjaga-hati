@@ -83,14 +83,14 @@ export default async function OwnerPenggunaPage({
     <div className="p-6 lg:p-8 flex flex-col gap-8 max-w-7xl mx-auto">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-black text-brand-navy tracking-tight">Daftar Pelanggan</h1>
-        <p className="text-slate-500 text-sm mt-1">
+        <h1 className="text-3xl font-black text-ink tracking-tight">Pengguna</h1>
+        <p className="text-muted text-sm mt-1">
           Pantau seluruh akun pelanggan platform Penjaga Hati dan kelola status pemblokiran akses mereka.
         </p>
       </div>
 
       {/* Toolbar / Search & Filter */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white rounded-3xl p-5 border border-line shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Search */}
         <form className="flex items-center gap-2 w-full md:max-w-md">
           <input
@@ -98,16 +98,16 @@ export default async function OwnerPenggunaPage({
             name="query"
             defaultValue={query}
             placeholder="Cari pelanggan berdasarkan nama, email, atau telp..."
-            className="flex-1 rounded-2xl border border-slate-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20 focus:border-brand-evergreen transition-all"
+            className="flex-1 rounded-2xl border border-line px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20 focus:border-brand-evergreen transition-all"
           />
           {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
-          <button type="submit" className="px-5 py-3 rounded-2xl bg-brand-navy text-white font-bold text-xs hover:bg-slate-800 transition-colors cursor-pointer">
+          <button type="submit" className="px-5 py-3 rounded-2xl bg-brand-navy text-white font-bold text-sm hover:bg-page transition-colors cursor-pointer">
             Cari
           </button>
         </form>
 
         {/* Filter Quick Switcher */}
-        <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/50 self-start md:self-auto">
+        <div className="flex items-center gap-1 bg-page p-1 rounded-2xl border border-line/50 self-start md:self-auto">
           {[
             { label: "Semua", value: "all" },
             { label: "Aktif", value: "active" },
@@ -118,10 +118,10 @@ export default async function OwnerPenggunaPage({
               <a
                 key={item.value}
                 href={`?filter=${item.value}${query ? `&query=${query}` : ""}`}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
                   isActive
-                    ? "bg-white text-brand-navy shadow-sm"
-                    : "text-slate-500 hover:text-brand-navy"
+                    ? "bg-white text-ink shadow-sm"
+                    : "text-muted hover:text-ink"
                 }`}
               >
                 {item.label}
@@ -132,17 +132,17 @@ export default async function OwnerPenggunaPage({
       </div>
 
       {/* Users Table */}
-      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-3xl border border-line shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/50 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                <th className="px-6 py-4">Nama Pelanggan</th>
+              <tr className="border-b border-line bg-page/50 text-[13px] font-black uppercase tracking-wider text-muted">
+                <th className="px-6 py-4">Nama Customer</th>
                 <th className="px-6 py-4">Kontak</th>
                 <th className="px-6 py-4">Tanggal Terdaftar</th>
                 <th className="px-6 py-4">Riwayat Pesanan</th>
                 <th className="px-6 py-4">Status Akun</th>
-                <th className="px-6 py-4 text-right">Aksi</th>
+                <th className="px-6 py-4 text-right">Tindakan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
@@ -150,33 +150,33 @@ export default async function OwnerPenggunaPage({
                 filteredUsers.map((u: UserRow) => {
                   const stats = orderStats[u.id] || { total: 0, completed: 0 };
                   return (
-                    <tr key={u.id} className="hover:bg-slate-50/30 transition-colors">
+                    <tr key={u.id} className="hover:bg-page/30 transition-colors">
                       {/* Name */}
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-slate-50 flex items-center justify-center text-slate-500 shrink-0">
+                          <div className="w-9 h-9 rounded-xl bg-page flex items-center justify-center text-muted shrink-0">
                             <User size={18} />
                           </div>
-                          <span className="font-bold text-slate-800">{u.full_name || 'Tanpa Nama'}</span>
+                          <span className="font-bold text-muted">{u.full_name || 'Tanpa Nama'}</span>
                         </div>
                       </td>
 
                       {/* Contact */}
                       <td className="px-6 py-4">
-                        <div className="flex flex-col gap-1 text-xs">
-                          <span className="flex items-center gap-1.5 text-slate-600 font-medium">
-                            <Mail size={12} className="text-slate-400" /> {u.email || '-'}
+                        <div className="flex flex-col gap-1 text-sm">
+                          <span className="flex items-center gap-1.5 text-muted font-medium">
+                            <Mail size={12} className="text-muted" /> {u.email || '-'}
                           </span>
-                          <span className="flex items-center gap-1.5 text-slate-500 font-medium">
-                            <Phone size={12} className="text-slate-400" /> {u.phone || '-'}
+                          <span className="flex items-center gap-1.5 text-muted font-medium">
+                            <Phone size={12} className="text-muted" /> {u.phone || '-'}
                           </span>
                         </div>
                       </td>
 
                       {/* Date Joined */}
-                      <td className="px-6 py-4 text-xs font-semibold text-slate-500">
+                      <td className="px-6 py-4 text-sm font-semibold text-muted">
                         <span className="flex items-center gap-1.5">
-                          <Calendar size={12} className="text-slate-400" />
+                          <Calendar size={12} className="text-muted" />
                           {new Date(u.created_at).toLocaleDateString("id-ID", {
                             day: "numeric",
                             month: "long",
@@ -187,14 +187,14 @@ export default async function OwnerPenggunaPage({
 
                       {/* Orders summary */}
                       <td className="px-6 py-4">
-                        <div className="flex items-center gap-4 text-xs font-bold">
+                        <div className="flex items-center gap-4 text-sm font-bold">
                           <span className="flex flex-col">
-                            <span className="text-brand-navy">{stats.total}</span>
-                            <span className="text-[10px] text-slate-400 font-normal mt-0.5">Total Order</span>
+                            <span className="text-ink">{stats.total}</span>
+                            <span className="text-[13px] text-muted font-normal mt-0.5">Total Pesanan</span>
                           </span>
                           <span className="flex flex-col">
-                            <span className="text-emerald-500">{stats.completed}</span>
-                            <span className="text-[10px] text-slate-400 font-normal mt-0.5">Selesai</span>
+                            <span className="text-success">{stats.completed}</span>
+                            <span className="text-[13px] text-muted font-normal mt-0.5">Selesai</span>
                           </span>
                         </div>
                       </td>
@@ -203,7 +203,7 @@ export default async function OwnerPenggunaPage({
                       <td className="px-6 py-4">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${
                           u.is_active 
-                            ? 'bg-emerald-500/10 text-emerald-600' 
+                            ? 'bg-success/10 text-success' 
                             : 'bg-rose-500/10 text-rose-600 animate-pulse'
                         }`}>
                           {u.is_active ? <CheckCircle2 size={10} /> : <ShieldAlert size={10} />}
@@ -226,7 +226,7 @@ export default async function OwnerPenggunaPage({
                 })
               ) : (
                 <tr>
-                  <td colSpan={6} className="text-center py-12 text-slate-400 text-xs font-semibold">
+                  <td colSpan={6} className="text-center py-12 text-muted text-sm font-semibold">
                     Tidak ada data pelanggan ditemukan.
                   </td>
                 </tr>

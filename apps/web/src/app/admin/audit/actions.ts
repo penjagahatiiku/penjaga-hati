@@ -20,6 +20,6 @@ export async function getActivityLogAction(limit = 100, offset = 0) {
     .order('created_at', { ascending: false })
     .range(safeOffset, safeOffset + safeLimit - 1)
 
-  if (error) return { success: false, data: [], error: error.message }
+  if (error) return { success: false, data: [], error: 'Log aktivitas gagal dimuat. Coba lagi.' }
   return { success: true, data: data ?? [], total: count ?? 0 }
 }

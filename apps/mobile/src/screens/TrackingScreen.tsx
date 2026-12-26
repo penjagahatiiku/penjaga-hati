@@ -7,6 +7,7 @@ import { countUnreadMessages, subscribeMessages } from '../utils/messages';
 import ReviewForm from '../components/ReviewForm';
 import OrderHistoryList from '../components/OrderHistoryList';
 import OrderTrackingFlow from '../components/OrderTrackingFlow';
+import { normalizeOrderStatus, orderStatusLabel } from '@penjaga-hati/utils';
 
 interface TrackingScreenProps {
   activeOrder: any;
@@ -22,7 +23,12 @@ const EVENT_META: Record<string, { label: string; icon: string; color: string }>
   payment_pending: { label: 'Bukti Pembayaran Diunggah', icon: 'card-outline', color: '#B45309' },
   payment_verified: { label: 'Pembayaran Diverifikasi', icon: 'shield-checkmark-outline', color: '#168273' },
   payment_rejected: { label: 'Pembayaran Ditolak', icon: 'close-circle-outline', color: '#EF4444' },
-  mitra_assigned: { label: 'Mitra Ditugaskan', icon: 'person-add-outline', color: '#1D4ED8' },
+  mitra_assigned: { label: 'Ditawarkan ke Mitra', icon: 'person-add-outline', color: '#1D4ED8' },
+  mitra_offer_expired: { label: 'Tawaran Kedaluwarsa, Mencari Kandidat Berikutnya', icon: 'hourglass-outline', color: '#B45309' },
+  dispatch_exhausted: { label: 'Pencarian Otomatis Habis, Admin Memilih Mitra', icon: 'alert-circle-outline', color: '#B45309' },
+  dispatch_escalated: { label: 'Admin Diberi Tahu Segmen Belum Ada Mitra', icon: 'notifications-outline', color: '#B45309' },
+  handover_checkin: { label: 'Mitra Pengganti Check-in Serah Terima', icon: 'swap-horizontal-outline', color: '#168273' },
+  handover_escalated: { label: 'Admin Dieskalasi Soal Serah Terima', icon: 'alert-circle-outline', color: '#B45309' },
   mitra_accepted: { label: 'Mitra Menerima Tugas', icon: 'checkmark-circle-outline', color: '#168273' },
   mitra_rejected: { label: 'Mitra Menolak Tugas', icon: 'close-outline', color: '#EF4444' },
   in_transit: { label: 'Mitra Menuju Lokasi', icon: 'car-outline', color: '#1D4ED8' },
@@ -33,7 +39,7 @@ const EVENT_META: Record<string, { label: string; icon: string; color: string }>
   reviewed: { label: 'Ulasan Dikirim', icon: 'star-outline', color: '#F59E0B' },
   // Event hasil trigger DB (session19): event_type = status baru.
   accepted: { label: 'Mitra Menerima Tugas', icon: 'checkmark-circle-outline', color: '#168273' },
-  waiting_mitra: { label: 'Menunggu Mitra', icon: 'hourglass-outline', color: '#B45309' },
+  waiting_mitra: { label: 'Mencari Mitra', icon: 'hourglass-outline', color: '#B45309' },
   service_done: { label: 'Menunggu Konfirmasi Selesai', icon: 'flag-outline', color: '#B45309' },
   pending_payment: { label: 'Menunggu Pembayaran', icon: 'card-outline', color: '#B45309' },
 };
@@ -232,7 +238,7 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
   const mitra = order?.mitras || null;
   const mitraName = mitra?.users?.full_name || 'Mencari Mitra';
   const mitraPhone = mitra?.users?.phone || null;
-  const mitraRating = mitra?.average_rating ? Number(mitra.average_rating).toFixed(1) : '5.0';
+  const mitraRating = mitra?.average_rating ? Number(mitra.average_rating).toFixed(1) : 'Belum ada ulasan';
 
   const isCompleted = status === 'completed';
   const isServiceDone = status === 'service_done';
@@ -244,11 +250,11 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
 
   // Progres 4 fase (selaras dengan OrderTrackingFlow & alur kerja mitra).
   const STATUS_RANK: Record<string, number> = {
-    pending_payment: 0, waiting_mitra: 0, accepted: 1, in_transit: 1, transit: 1,
+    pending_payment: 0, verifying_payment: 0, waiting_mitra: 0, accepted: 1, in_transit: 1,
     arrived: 2, in_progress: 3, service_done: 4, completed: 4,
   };
   const TOTAL_PHASES = 4;
-  const donePhases = status === 'cancelled' ? 0 : Math.max(0, STATUS_RANK[status] ?? 0);
+  const donePhases = status === 'cancelled' ? 0 : Math.max(0, STATUS_RANK[normalizeOrderStatus(status)] ?? 0);
 
   const pkg = order?.service_packages || null;
   const hospital = order?.hospitals || activeOrder.hospitals || null;
@@ -559,21 +565,8 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
   );
 }
 
-function getStatusLabel(status: string) {
-  switch (status) {
-    case 'pending_payment': return 'Menunggu Pembayaran';
-    case 'waiting_mitra': return 'Menunggu Mitra';
-    case 'accepted': return 'Mitra Siap';
-    case 'in_transit':
-    case 'transit': return 'Mitra Menuju Lokasi';
-    case 'arrived': return 'Mitra Tiba';
-    case 'in_progress': return 'Berlangsung';
-    case 'service_done': return 'Menunggu Konfirmasi';
-    case 'completed': return 'Selesai';
-    case 'cancelled': return 'Dibatalkan';
-    default: return status;
-  }
-}
+// Label status satu kamus bersama web+mobile (PR-21).
+const getStatusLabel = orderStatusLabel;
 
 const styles = StyleSheet.create({
   flexContainer: { flex: 1, backgroundColor: colors.background },
