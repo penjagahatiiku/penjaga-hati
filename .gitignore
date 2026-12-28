@@ -55,3 +55,4 @@ pentest-*/
 admin-db-refs.txt
 patch_profil.js
 threads_*.html
+supabase/.temp/
