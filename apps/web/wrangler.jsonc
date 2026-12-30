@@ -7,7 +7,13 @@
   "triggers": { "crons": ["* * * * *"] },
   // Jangan hapus secret (SUPABASE_SERVICE_ROLE_KEY) yang diset di dashboard.
   "keep_vars": true,
-  "previews": {},
+  "previews": {
+    "vars": {
+      "NEXT_PUBLIC_SUPABASE_URL": "https://alskjkzliovqkndgfvqy.supabase.co",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFsc2tqa3psaW92cWtuZGdmdnF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyNDY1MDYsImV4cCI6MjExMzgyMjUwNn0.T0su7kurGK8nl5PqVesh9RlFtE8gZE9QRxQEL_6YRBI",
+      "NEXT_PUBLIC_SENTRY_DSN": ""
+    }
+  },
   "vars": {
     // NEXT_PUBLIC_* memang publik (dikirim ke browser).
     "NEXT_PUBLIC_SUPABASE_URL": "https://ycywlgkzxbfplnceqqxr.supabase.co",
