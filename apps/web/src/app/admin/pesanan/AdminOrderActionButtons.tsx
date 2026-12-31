@@ -1,8 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { adminPost } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
-import { Loader2, UserPlus, CheckCircle, XCircle, ChevronDown } from "lucide-react";
+import { Loader2, UserPlus, CheckCircle, XCircle, X } from "lucide-react";
+import ConfirmDialog from "@/components/actions/admin/ConfirmDialog";
 import { distanceKmBetween, formatDistanceKm } from "@/utils/geo/distance";
 
 interface MitraOption {
@@ -19,6 +21,10 @@ interface AdminOrderActionButtonsProps {
   hospital?: { latitude?: number | null; longitude?: number | null } | null;
   onStatusUpdate?: (newStatus: string) => void;
   onAssigned?: (mitraId: string) => void;
+  /** Tugaskan hanya sesudah pembayaran terverifikasi. */
+  paymentVerified?: boolean;
+  /** Susun tombol vertikal penuh (kolom Tindakan tabel desktop). */
+  stacked?: boolean;
 }
 
 export default function AdminOrderActionButtons({
@@ -29,17 +35,26 @@ export default function AdminOrderActionButtons({
   hospital,
   onStatusUpdate,
   onAssigned,
+  paymentVerified = true,
+  stacked = false,
 }: AdminOrderActionButtonsProps) {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [showAssignDropdown, setShowAssignDropdown] = useState(false);
+  const [showAssignDialog, setShowAssignDialog] = useState(false);
   const [selectedMitraId, setSelectedMitraId] = useState("");
+  const [pendingStatus, setPendingStatus] = useState<string | null>(null);
+  const [confirmAssign, setConfirmAssign] = useState(false);
 
-  const handleUpdateStatus = async (newStatus: string, actionName: string) => {
-    const akibat = newStatus === "cancelled"
-      ? "Pesanan dibatalkan dan refund customer masuk antrean proses bila pembayaran sudah terverifikasi."
-      : "Pesanan ditandai selesai.";
-    const isConfirmed = await toast.confirm(actionName, akibat);
-    if (!isConfirmed) return;
+  // Dialog tugaskan: Escape menutup, bukan panel absolut yang terpotong tabel.
+  useEffect(() => {
+    if (!showAssignDialog) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !loading) setShowAssignDialog(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [showAssignDialog, loading]);
+
+  const handleUpdateStatus = async (newStatus: string) => {
+    setPendingStatus(null);
 
     setLoading(true);
     try {
@@ -50,6 +65,7 @@ export default function AdminOrderActionButtons({
           newStatus === "cancelled" ? "Pesanan dibatalkan." : "Pesanan ditandai selesai."
         );
         onStatusUpdate?.(newStatus);
+        router.refresh();
       } else {
         toast.error("Gagal Memperbarui", res.error || "Terjadi kesalahan.");
       }
@@ -66,6 +82,7 @@ export default function AdminOrderActionButtons({
       return;
     }
 
+    setConfirmAssign(false);
     setLoading(true);
     try {
       const res = await adminPost(`/api/admin/orders/${orderId}/mitra`, { mitraId: selectedMitraId });
@@ -74,9 +91,10 @@ export default function AdminOrderActionButtons({
           "Mitra Ditugaskan",
           "Mitra pendamping berhasil ditugaskan untuk pesanan ini."
         );
-        setShowAssignDropdown(false);
+        setShowAssignDialog(false);
         setSelectedMitraId("");
         onAssigned?.(selectedMitraId);
+        router.refresh();
       } else {
         toast.error("Gagal Menugaskan", res.error || "Terjadi kesalahan.");
       }
@@ -92,7 +110,7 @@ export default function AdminOrderActionButtons({
 
   
   return (
-    <div className="flex flex-col items-end gap-2 text-sm">
+    <div className={`flex flex-col gap-2 text-sm ${stacked ? "items-stretch" : "items-end"}`}>
       {loading && (
         <div className="flex items-center gap-1.5 text-muted font-medium py-1">
           <Loader2 size={14} className="animate-spin text-brand" />
@@ -101,24 +119,35 @@ export default function AdminOrderActionButtons({
       )}
 
       {!loading && !isFinished && (
-        <div className="flex items-center gap-2 flex-wrap justify-end">
+        <div className={`flex gap-2 ${stacked ? "flex-col items-stretch" : "flex-wrap items-center justify-end"}`}>
           {/* Assign Mitra Button & Dialog */}
-          {true && (
-            <div className="relative">
+          {(
+            <>
               <button
-                onClick={() => setShowAssignDropdown(!showAssignDropdown)}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
+                type="button"
+                disabled={!paymentVerified}
+                title={paymentVerified ? undefined : "Pembayaran belum terverifikasi"}
+                onClick={() => setShowAssignDialog(true)}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-muted"
               >
-                <UserPlus size={12} />
+                <UserPlus size={14} />
                 <span>{currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}</span>
-                <ChevronDown size={12} />
               </button>
+              {!paymentVerified ? (
+                <span className="text-sm font-semibold text-warning">Pembayaran belum terverifikasi, penugasan ditahan.</span>
+              ) : null}
 
-              {showAssignDropdown && (
-                <div className="absolute right-0 z-50 mt-2 flex max-h-[70vh] w-[min(24rem,90vw)] flex-col gap-3 overflow-y-auto rounded-card border border-line bg-surface p-4 text-left shadow-lg" role="group" aria-label="Kandidat mitra">
-                  <span className="text-base font-bold text-ink">
-                    {currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}
-                  </span>
+              {showAssignDialog && (
+                <div className="fixed inset-0 z-[100] flex items-end justify-center bg-ink/50 sm:items-center sm:p-4" onClick={() => { if (!loading) setShowAssignDialog(false); }}>
+                <div className="flex max-h-[92dvh] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-t-card border border-line bg-surface p-5 text-left shadow-xl sm:rounded-card" role="dialog" aria-modal="true" aria-label={currentMitraId ? "Ganti mitra" : "Tugaskan mitra"} onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-lg font-bold text-ink">
+                      {currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}
+                    </span>
+                    <button type="button" aria-label="Tutup dialog tugaskan mitra" onClick={() => setShowAssignDialog(false)} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-control border border-line text-ink hover:bg-brand-soft">
+                      <X size={18} />
+                    </button>
+                  </div>
                   <p className="text-sm text-muted">
                     Kandidat layak dapat dipilih. Kandidat tidak layak ditampilkan dengan alasannya.
                   </p>
@@ -156,7 +185,7 @@ export default function AdminOrderActionButtons({
                               <span className="block text-sm text-muted">
                                 {d?.availableToday === true ? "Tersedia hari ini" : d?.availableToday === false ? "Tidak tersedia hari ini" : "Jadwal hari ini belum diatur"}
                                 {d?.activeLoad ? ` · ${d.activeLoad} tugas aktif` : " · tidak ada tugas aktif"}
-                                {d?.rating ? ` · ulasan ${Number(d.rating).toFixed(1)}` : " · belum ada ulasan"}
+                                {d?.rating ? ` · ulasan ${Number(d.rating).toFixed(1).replace(".", ",")}` : " · belum ada ulasan"}
                               </span>
                               <span className="block text-sm text-muted">
                                 {dist
@@ -174,31 +203,34 @@ export default function AdminOrderActionButtons({
                       })}
                     </div>
                   )}
-                  <div className="flex items-center justify-end gap-2">
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <button
-                      onClick={() => setShowAssignDropdown(false)}
+                      type="button"
+                      onClick={() => setShowAssignDialog(false)}
                       className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
                     >
                       Batal
                     </button>
                     <button
-                      onClick={handleAssignMitra}
-                      disabled={!selectedMitraId}
+                      type="button"
+                      onClick={() => setConfirmAssign(true)}
+                      disabled={!selectedMitraId || loading}
                       className="inline-flex min-h-[44px] items-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
                     >
                       {currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}
                     </button>
                   </div>
                 </div>
+                </div>
               )}
-            </div>
+            </>
           )}
 
           {/* Complete Order Button */}
           {status === "service_done" && (
             <button
-              onClick={() => handleUpdateStatus("completed", "Tandai Selesai")}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
+              onClick={() => setPendingStatus("completed")}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
             >
               <CheckCircle size={12} />
               <span>Tandai Selesai</span>
@@ -207,8 +239,8 @@ export default function AdminOrderActionButtons({
 
           {/* Cancel Order Button */}
           <button
-            onClick={() => handleUpdateStatus("cancelled", "Batalkan Pesanan")}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-control border border-line bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft"
+            onClick={() => setPendingStatus("cancelled")}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-control border border-line bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft"
           >
             <XCircle size={12} />
             <span>Batalkan Pesanan</span>
@@ -221,6 +253,34 @@ export default function AdminOrderActionButtons({
           Pesanan selesai atau dibatalkan
         </span>
       )}
+      <ConfirmDialog
+        open={pendingStatus !== null}
+        title={pendingStatus === "cancelled" ? "Batalkan Pesanan Ini?" : "Tandai Pesanan Selesai?"}
+        description={pendingStatus === "cancelled"
+          ? "Pesanan dibatalkan, mitra tidak lagi ditugaskan, dan refund customer masuk antrean proses bila pembayaran sudah terverifikasi."
+          : "Pesanan ditutup sebagai selesai. Hak mitra dan riwayat segmen tetap tercatat."}
+        confirmLabel={pendingStatus === "cancelled" ? "Batalkan Pesanan" : "Tandai Selesai"}
+        danger={pendingStatus === "cancelled"}
+        pending={loading}
+        onCancel={() => setPendingStatus(null)}
+        onConfirm={() => { if (pendingStatus) void handleUpdateStatus(pendingStatus); }}
+      />
+      <ConfirmDialog
+        open={confirmAssign}
+        title={currentMitraId ? "Ganti Mitra Pesanan Ini?" : "Tugaskan Mitra Ini?"}
+        description={(() => {
+          const m = availableMitras.find((x) => x.id === selectedMitraId);
+          const u = Array.isArray(m?.users) ? m?.users[0] : m?.users;
+          const name = u?.full_name || "Mitra terpilih";
+          return currentMitraId
+            ? `${name} menggantikan mitra saat ini. Beri tahu customer dan mitra sebelumnya; segmen berjalan mengikuti aturan serah terima.`
+            : `${name} ditugaskan mendampingi pasien untuk pesanan ini dan menerima pemberitahuan tugas.`;
+        })()}
+        confirmLabel={currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}
+        pending={loading}
+        onCancel={() => setConfirmAssign(false)}
+        onConfirm={() => void handleAssignMitra()}
+      />
     </div>
   );
 }

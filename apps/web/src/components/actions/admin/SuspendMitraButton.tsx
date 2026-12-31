@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ShieldAlert, Loader2 } from "lucide-react";
 import { suspendMitraAction } from "@/app/admin/mitra/actions";
 import { toast } from "@/utils/toast";
@@ -19,6 +19,12 @@ export default function SuspendMitraButton({
   const [isOpen, setIsOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [isPending, setIsPending] = useState(false);
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !isPending) setIsOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [isOpen, isPending]);
 
   const handleSuspendConfirm = async () => {
     if (!reason || reason.length < 5) {
@@ -48,15 +54,15 @@ export default function SuspendMitraButton({
       <button
         onClick={() => setIsOpen(true)}
         disabled={disabled}
-        className="px-4 py-2 border border-line text-danger bg-danger-soft rounded-control  text-sm font-semibold hover:bg-line transition-colors disabled:opacity-50 flex items-center gap-2"
+        className="inline-flex min-h-[48px] items-center px-4 py-2 border border-line text-danger bg-danger-soft rounded-control  text-sm font-semibold hover:bg-line transition-colors disabled:opacity-50 flex items-center gap-2"
       >
         <ShieldAlert size={16} />
         <span>Tangguhkan Mitra</span>
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-card  max-w-md w-full p-6 text-ink">
+        <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4" onClick={() => { if (!isPending) setIsOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="Tangguhkan Mitra" className="bg-white rounded-t-card sm:rounded-card max-w-md w-full p-6 text-ink" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-ink mb-4">
               Tangguhkan Mitra
             </h3>
@@ -67,6 +73,7 @@ export default function SuspendMitraButton({
                   Alasan *
                 </label>
                 <textarea
+                  autoFocus
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Jelaskan alasan penangguhan..."

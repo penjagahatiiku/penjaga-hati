@@ -3,8 +3,51 @@
  * tanggal zona WIB, umur titik GPS, sisa waktu tawaran, rupiah utuh.
  * Fungsi murni agar bisa dites tanpa perangkat.
  */
+/**
+ * Rupiah utuh. Nilai kosong (null/undefined/bukan angka) tampil
+ * "belum tercatat", bukan Rp0 — Rp0 hanya untuk nol yang memang
+ * tercatat di data.
+ */
 export function formatRupiahMobile(value: number | null | undefined): string {
-  return `Rp${Number(value ?? 0).toLocaleString('id-ID')}`;
+  if (value == null || !Number.isFinite(Number(value))) return 'belum tercatat';
+  return `Rp${Number(value).toLocaleString('id-ID')}`;
+}
+
+export interface HakSegmenRincian {
+  /** Bagian harga paket untuk segmen ini (snapshot saat booking). */
+  hargaSegmen: number;
+  /** Hak mitra segmen ini (snapshot, 85% dari harga segmen). */
+  hakMitra: number;
+  /** Bagian platform (15% dari harga segmen). */
+  bagianPlatform: number;
+  persenMitra: number;
+  persenPlatform: number;
+}
+
+/**
+ * Rincian hak segmen dari snapshot server: harga segmen
+ * (customer_price_share) dan hak mitra (mitra_earning). Persen
+ * diturunkan dari snapshot itu sendiri, bukan konstanta UI, agar
+ * tetap benar bila komisi berubah. Null bila snapshot belum ada
+ * atau tidak masuk akal — UI menampilkan "belum tercatat" dan
+ * menonaktifkan Terima, bukan mengarang angka.
+ */
+export function rincianHakSegmen(
+  customerPriceShare: number | null | undefined,
+  mitraEarning: number | null | undefined,
+): HakSegmenRincian | null {
+  const harga = Number(customerPriceShare);
+  const hak = Number(mitraEarning);
+  if (!Number.isFinite(harga) || !Number.isFinite(hak)) return null;
+  if (harga <= 0 || hak <= 0 || hak > harga) return null;
+  const persenMitra = Math.round((hak / harga) * 100);
+  return {
+    hargaSegmen: harga,
+    hakMitra: hak,
+    bagianPlatform: harga - hak,
+    persenMitra,
+    persenPlatform: 100 - persenMitra,
+  };
 }
 
 const DATE_WIB = new Intl.DateTimeFormat('id-ID', {

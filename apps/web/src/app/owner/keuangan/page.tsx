@@ -3,6 +3,8 @@ import { getOwnerFinanceTotals } from "@/utils/server/ownerFinance";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/utils/auth/admin";
 import KeuanganClient, { type WithdrawalRow, type PaymentRow } from "./KeuanganClient";
+import { ErrorState } from "@/components/ui/States";
+import { buttonClass } from "@/components/ui/Button";
 
 export const revalidate = 0;
 
@@ -86,6 +88,17 @@ export default async function OwnerKeuanganPage() {
       </div>
 
       {/* Keuangan Client view */}
+      {withdrawalsErr || paymentsErr ? (
+        <ErrorState
+          title="Data keuangan gagal dimuat"
+          description="Data penarikan atau pembayaran tidak bisa diambil dari server, jadi angka dan daftar di halaman ini belum tentu kosong atau nol. Muat ulang halaman sebelum menyetujui atau menolak penarikan mana pun."
+          action={
+            <a href="/owner/keuangan" className={buttonClass("secondary")}>
+              Muat Ulang
+            </a>
+          }
+        />
+      ) : (
       <KeuanganClient
         withdrawals={(withdrawals || []) as unknown as WithdrawalRow[]}
         payments={mappedPayments}
@@ -94,6 +107,7 @@ export default async function OwnerKeuanganPage() {
         totalMitraLiability={totalMitraLiability}
         ownerId={ownerId}
       />
+      )}
     </div>
   );
 }

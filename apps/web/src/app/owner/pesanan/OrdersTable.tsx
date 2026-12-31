@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { 
   Search, 
 
@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import OrderActionButtons from "./OrderActionButtons";
 import Link from "next/link";
+import { OrderStatusBadge, PaymentStatusBadge, StatusBadge } from "@/components/ui/StatusBadge";
+import { distributeOrderStatuses } from "../dashboard/orderDistribution";
 
 interface MitraUser {
   full_name?: string | null;
@@ -92,104 +94,33 @@ export default function OrdersTable({
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState<OrderRow | null>(null);
+  const modalCloseRef = useRef<HTMLButtonElement>(null);
 
-  // Status badge utility
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "pending_payment":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-page text-muted border border-line">
-            <Clock size={10} /> Menunggu Pembayaran
-          </span>
-        );
-      case "waiting_mitra":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-warning text-brand-alpine border border-line/50">
-            <Clock size={10} /> Butuh Mitra
-          </span>
-        );
-      case "accepted":
-      case "in_transit":
-      case "arrived":
-      case "in_progress":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-brand text-brand border border-line/50">
-            <CheckCircle2 size={10} /> Berlangsung
-          </span>
-        );
-      case "service_done":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-brand-soft text-brand border border-purple-200/50">
-            <CheckCircle2 size={10} /> Konfirmasi Selesai
-          </span>
-        );
-      case "completed":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-success text-brand-evergreen border border-line/50">
-            <CheckCircle2 size={10} /> Selesai
-          </span>
-        );
-      case "cancelled":
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-rose-50 text-rose-600 border border-rose-200/50">
-            <XCircle size={10} /> Dibatalkan
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[13px] font-black uppercase bg-page text-muted border border-line">
-            {status.replace(/_/g, " ")}
-          </span>
-        );
-    }
-  };
+  useEffect(() => {
+    if (!selectedOrder) return;
+    modalCloseRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedOrder(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [selectedOrder]);
 
-  // Payment status badge utility
+  // Badge status dari kamus bersama (audit 31 Des D-K2/D-Tinggi):
+  // label pesanan tidak lagi digabung ("Berlangsung") atau tampil
+  // Inggris mentah untuk status tak dikenal.
+  const getStatusBadge = (status: string) => <OrderStatusBadge status={status} />;
+
   const getPaymentBadge = (paymentsData?: PaymentsData) => {
-    if (!paymentsData) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-page text-muted">
-          Belum Ada
-        </span>
-      );
-    }
     const payment = Array.isArray(paymentsData) ? paymentsData[0] : paymentsData;
     if (!payment) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-page text-muted">
-          Belum Ada
-        </span>
-      );
+      return <StatusBadge label="Belum Ada Pembayaran" tone="neutral" />;
     }
-
-    switch (payment.status) {
-      case "pending":
-        return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-warning text-warning border border-line/30">
-            Menunggu
-          </span>
-        );
-      case "verified":
-      case "completed":
-        return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-success text-brand-evergreen border border-line/30">
-            Lunas
-          </span>
-        );
-      case "failed":
-      case "rejected":
-        return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-rose-50 text-rose-600 border border-rose-200/30">
-            Gagal/Ditolak
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-page text-muted">
-            {payment.status}
-          </span>
-        );
-    }
+    // Nilai lama completed pada pembayaran = terverifikasi, sama
+    // seperti halaman detail pesanan owner.
+    return (
+      <PaymentStatusBadge status={payment.status === "completed" ? "verified" : payment.status} />
+    );
   };
 
   // Format IDR Currency
@@ -201,17 +132,9 @@ export default function OrdersTable({
     }).format(val);
   };
 
-  // Stats calculation
-  const stats = initialOrders.reduce(
-    (acc, o) => {
-      if (["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(o.status)) acc.active += 1;
-      else if (o.status === "completed") acc.completed += 1;
-      else if (["pending_payment", "waiting_mitra"].includes(o.status)) acc.pending += 1;
-      else if (o.status === "cancelled") acc.cancelled += 1;
-      return acc;
-    },
-    { active: 0, completed: 0, pending: 0, cancelled: 0 }
-  );
+  // Stats calculation: distribusi bersama dashboard agar verifying,
+  // sengketa, dan ditolak terhitung dan jumlah ember = total.
+  const stats = distributeOrderStatuses(initialOrders);
 
   // Filters application
   const filteredOrders = initialOrders.filter((o) => {
@@ -222,13 +145,15 @@ export default function OrdersTable({
       one(o.hospitals)?.name?.toLowerCase().includes(searchTerm.toLowerCase());
 
     if (statusFilter === "pending") {
-      return matchesSearch && ["pending_payment", "waiting_mitra"].includes(o.status);
+      return matchesSearch && ["pending_payment", "verifying_payment", "waiting_mitra"].includes(o.status);
     } else if (statusFilter === "active") {
-      return matchesSearch && ["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(o.status);
+      return matchesSearch && ["accepted", "accepted_by_mitra", "in_transit", "arrived", "in_progress", "service_done"].includes(o.status);
     } else if (statusFilter === "completed") {
       return matchesSearch && o.status === "completed";
+    } else if (statusFilter === "disputed") {
+      return matchesSearch && o.status === "disputed";
     } else if (statusFilter === "cancelled") {
-      return matchesSearch && o.status === "cancelled";
+      return matchesSearch && ["cancelled", "rejected"].includes(o.status);
     }
 
     return matchesSearch;
@@ -237,12 +162,13 @@ export default function OrdersTable({
   return (
     <div className="flex flex-col gap-6">
       {/* Stats Summary for Orders */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {[
-          { label: "Menunggu / Butuh Mitra", value: stats.pending, icon: Clock, color: "text-warning bg-warning border-line" },
-          { label: "Sedang Berlangsung", value: stats.active, icon: Calendar, color: "text-brand bg-brand border-line" },
-          { label: "Selesai Sempurna", value: stats.completed, icon: CheckCircle2, color: "text-brand-evergreen bg-success border-line" },
-          { label: "Dibatalkan", value: stats.cancelled, icon: XCircle, color: "text-rose-500 bg-rose-50 border-rose-100" },
+          { label: "Menunggu Pembayaran / Mitra", value: stats.pending, icon: Clock, color: "text-warning bg-warning-soft border-line" },
+          { label: "Sedang Berlangsung", value: stats.active, icon: Calendar, color: "text-brand-strong bg-brand-soft border-line" },
+          { label: "Selesai", value: stats.completed, icon: CheckCircle2, color: "text-success bg-success-soft border-line" },
+          { label: "Dalam Sengketa", value: stats.disputed, icon: XCircle, color: "text-danger bg-danger-soft border-line" },
+          { label: "Dibatalkan / Ditolak", value: stats.cancelled, icon: XCircle, color: "text-danger bg-danger-soft border-line" },
         ].map((item, idx) => (
           <div key={idx} className="bg-white p-5 rounded-3xl border border-line shadow-sm flex items-center justify-between hover:shadow-md transition-shadow">
             <div className="flex flex-col">
@@ -263,6 +189,7 @@ export default function OrdersTable({
           <Search size={18} className="text-muted shrink-0" />
           <input
             type="text"
+            aria-label="Cari pesanan"
             placeholder="Cari Nomor Pesanan, Pelanggan, Pasien, atau RS..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -274,13 +201,15 @@ export default function OrdersTable({
         <div className="flex items-center gap-1 bg-page p-1 rounded-2xl border border-line/50 self-start md:self-auto">
           {[
             { label: "Semua", value: "all" },
-            { label: "Pending", value: "pending" },
+            { label: "Menunggu", value: "pending" },
             { label: "Berlangsung", value: "active" },
             { label: "Selesai", value: "completed" },
-            { label: "Batal", value: "cancelled" }
+            { label: "Sengketa", value: "disputed" },
+            { label: "Batal / Ditolak", value: "cancelled" }
           ].map((item) => (
             <button
               key={item.value}
+              aria-pressed={statusFilter === item.value}
               onClick={() => setStatusFilter(item.value)}
               className={`px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer ${
                 statusFilter === item.value
@@ -301,7 +230,7 @@ export default function OrdersTable({
             <thead>
               <tr className="border-b border-line bg-page/50 text-[13px] font-black uppercase tracking-wider text-muted">
                 <th className="px-6 py-4">Nomor Pesanan</th>
-                <th className="px-6 py-4">Customer dan Pasien</th>
+                <th className="px-6 py-4">Pelanggan dan Pasien</th>
                 <th className="px-6 py-4">Mitra</th>
                 <th className="px-6 py-4">Rumah Sakit dan Paket</th>
                 <th className="px-6 py-4">Status dan Pembayaran</th>
@@ -324,7 +253,7 @@ export default function OrdersTable({
                         </Link>
                       </td>
 
-                      {/* Customer & Patient */}
+                      {/* Pelanggan & Pasien */}
                       <td className="px-6 py-4">
                         <div className="flex flex-col gap-1.5">
                           <div className="flex flex-col">
@@ -379,7 +308,9 @@ export default function OrdersTable({
 
                       {/* Total Pesanan */}
                       <td className="px-6 py-4 font-bold text-muted">
-                        {formatCurrency(Number(order.total_amount || (Array.isArray(order.payments) ? order.payments[0]?.amount : order.payments?.amount) || one(order.service_packages)?.base_price || 0))}
+                        {order.total_amount != null
+                          ? formatCurrency(Number(order.total_amount))
+                          : "Belum tercatat"}
                       </td>
 
                       {/* Actions */}
@@ -428,8 +359,14 @@ export default function OrdersTable({
 
       {/* Premium Glassmorphic Detail Modal */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-all duration-300">
-          <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-line flex flex-col overflow-hidden max-h-[90vh]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-all duration-300" onClick={() => setSelectedOrder(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Detail pesanan ${selectedOrder.id.slice(0, 8).toUpperCase()}`}
+            className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-line flex flex-col overflow-hidden max-h-[90vh]"
+            onClick={(event) => event.stopPropagation()}
+          >
             {/* Modal Header */}
             <div className="p-6 border-b border-line flex items-center justify-between bg-page">
               <div className="flex flex-col gap-1">
@@ -441,7 +378,9 @@ export default function OrdersTable({
                 </h3>
               </div>
               <button
+                ref={modalCloseRef}
                 onClick={() => setSelectedOrder(null)}
+                aria-label="Tutup detail pesanan"
                 className="p-2 rounded-xl text-muted hover:bg-page transition-colors cursor-pointer"
               >
                 <X size={18} />
@@ -480,7 +419,7 @@ export default function OrdersTable({
                 <div className="flex flex-col gap-3 border-t md:border-t-0 md:border-l border-line md:pl-6">
                   <div className="flex items-center gap-2 text-ink font-bold">
                     <User size={16} />
-                    <span>Customer Pemesan</span>
+                    <span>Pelanggan Pemesan</span>
                   </div>
                   <div className="space-y-2 mt-1">
                     <div className="flex flex-col">
@@ -599,7 +538,7 @@ export default function OrdersTable({
               </span>
               <button
                 onClick={() => setSelectedOrder(null)}
-                className="px-5 py-2.5 rounded-2xl bg-brand-navy hover:bg-page text-white font-bold cursor-pointer"
+                className="px-5 py-2.5 rounded-2xl bg-brand-navy hover:bg-brand-strong text-white font-bold cursor-pointer"
               >
                 Tutup
               </button>

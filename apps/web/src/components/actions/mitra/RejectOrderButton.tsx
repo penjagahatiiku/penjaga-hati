@@ -20,7 +20,7 @@ const ALASAN = [
   "Alasan lain",
 ] as const;
 
-/** Tolak tawaran dengan pilihan alasan (Bagian 6.3). Menolak tidak dihukum strike. */
+/** Tolak tawaran dengan pilihan alasan (Bagian 6.3). Menolak tidak dihukum catatan pelanggaran. */
 export default function RejectOrderButton({ orderId, mitraId, onSuccess, disabled = false }: RejectOrderButtonProps) {
   const [open, setOpen] = useState(false);
   const [alasan, setAlasan] = useState<string>(ALASAN[0]);
@@ -50,7 +50,7 @@ export default function RejectOrderButton({ orderId, mitraId, onSuccess, disable
     try {
       const res = await rejectOrderAction(orderId, mitraId, reason);
       if (res.success) {
-        toast.success("Tawaran ditolak", "Segmen ditawarkan ke mitra berikutnya. Menolak tawaran tidak dikenai strike.");
+        toast.success("Tawaran ditolak", "Segmen ditawarkan ke mitra berikutnya. Menolak tawaran tidak dikenai catatan pelanggaran.");
         setOpen(false);
         await onSuccess();
       } else {
@@ -73,7 +73,7 @@ export default function RejectOrderButton({ orderId, mitraId, onSuccess, disable
           <div className="w-full max-w-md rounded-modal bg-surface p-6 shadow-xl">
             <h3 id="tolak-judul" className="text-lg font-bold text-ink">Tolak Tawaran Ini?</h3>
             <p className="mt-2 text-base leading-relaxed text-muted">
-              Segmen akan ditawarkan ke mitra berikutnya. Menolak tawaran yang belum diterima tidak dikenai strike.
+              Segmen akan ditawarkan ke mitra berikutnya. Menolak tawaran yang belum diterima tidak dikenai catatan pelanggaran.
             </p>
             <fieldset className="mt-4">
               <legend className="text-sm font-semibold text-ink">Alasan penolakan (wajib)</legend>

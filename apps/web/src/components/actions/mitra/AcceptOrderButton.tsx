@@ -19,7 +19,7 @@ export default function AcceptOrderButton({ orderId, mitraId, onSuccess, disable
     try {
       const res = await acceptOrderAction(orderId, mitraId);
       if (res.success) {
-        toast.success("Tugas diterima", "Status berubah menjadi Mitra Menerima. Langkah berikutnya tampil di detail tugas.");
+        toast.success("Tugas diterima", "Langkah berikutnya tampil di detail tugas.");
         await onSuccess();
       } else {
         toast.error("Tugas belum bisa diterima", res.error || "Coba lagi beberapa saat.");

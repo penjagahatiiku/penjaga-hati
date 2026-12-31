@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2, UserPlus } from "lucide-react";
 import { adminPost } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
+import ConfirmDialog from "./ConfirmDialog";
 
 export interface AssignMitraButtonProps {
   orderId: string;
@@ -14,6 +15,9 @@ export interface AssignMitraButtonProps {
   }>;
   onSuccess: () => void | Promise<void>;
   disabled?: boolean;
+  disabledReason?: string | null;
+  /** Nama mitra saat ini, untuk konfirmasi ganti mitra. */
+  currentMitraName?: string | null;
 }
 
 export default function AssignMitraButton({
@@ -21,9 +25,17 @@ export default function AssignMitraButton({
   availableMitras,
   onSuccess,
   disabled = false,
+  disabledReason,
+  currentMitraName,
 }: AssignMitraButtonProps) {
   const [selectedMitraId, setSelectedMitraId] = useState("");
   const [isPending, setIsPending] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const selectedName = (() => {
+    const m = availableMitras.find((x) => x.id === selectedMitraId);
+    const u = Array.isArray(m?.users) ? m?.users[0] : m?.users;
+    return u?.full_name || "mitra terpilih";
+  })();
 
   const handleAssign = async () => {
     if (!selectedMitraId) {
@@ -31,6 +43,7 @@ export default function AssignMitraButton({
       return;
     }
 
+    setConfirmOpen(false);
     setIsPending(true);
     try {
       const res = await adminPost(`/api/admin/orders/${orderId}/mitra`, { mitraId: selectedMitraId });
@@ -55,8 +68,9 @@ export default function AssignMitraButton({
       </p>
 
       <div className="flex flex-col gap-2">
-        <label className="text-[13px] font-black uppercase text-muted tracking-widest">Pilih Mitra</label>
+        <label htmlFor={`assign-mitra-${orderId}`} className="text-[13px] font-black uppercase text-muted tracking-widest">Pilih Mitra</label>
         <select
+          id={`assign-mitra-${orderId}`}
           value={selectedMitraId}
           onChange={(e) => setSelectedMitraId(e.target.value)}
           disabled={isPending || disabled}
@@ -74,8 +88,12 @@ export default function AssignMitraButton({
         </select>
       </div>
 
+      {disabled && disabledReason ? (
+        <p role="status" className="rounded-control border border-line bg-warning-soft p-3 text-base font-semibold text-warning">{disabledReason}</p>
+      ) : null}
       <button
-        onClick={handleAssign}
+        type="button"
+        onClick={() => setConfirmOpen(true)}
         disabled={isPending || !selectedMitraId || disabled}
         className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
       >
@@ -84,8 +102,19 @@ export default function AssignMitraButton({
         ) : (
           <UserPlus size={20} />
         )}
-        <span>Tugaskan Mitra</span>
+        <span>{currentMitraName ? "Ganti Mitra" : "Tugaskan Mitra"}</span>
       </button>
+      <ConfirmDialog
+        open={confirmOpen}
+        title={currentMitraName ? "Ganti Mitra Pesanan Ini?" : "Tugaskan Mitra Ini?"}
+        description={currentMitraName
+          ? `${currentMitraName} diganti ${selectedName}. Beri tahu customer dan mitra sebelumnya; segmen yang sudah berjalan mengikuti aturan serah terima.`
+          : `${selectedName} ditugaskan mendampingi pasien untuk pesanan ini dan menerima pemberitahuan tugas.`}
+        confirmLabel={currentMitraName ? "Ganti Mitra" : "Tugaskan Mitra"}
+        pending={isPending}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => void handleAssign()}
+      />
     </div>
   );
 }

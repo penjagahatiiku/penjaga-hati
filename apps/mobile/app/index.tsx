@@ -20,12 +20,14 @@ import RegisterScreen from '../src/screens/RegisterScreen';
 import NotificationSheet from '../src/components/NotificationSheet';
 import PenjagaHatiAssistant from '../src/components/PenjagaHatiAssistant';
 import { colors } from '../src/theme/colors';
+import { officialWhatsAppUrl } from '../src/config/official';
 import { fetchNotifications, AppNotification } from '../src/utils/notifications';
 import { ACTIVE_ORDER_STATUSES } from '@penjaga-hati/utils';
 
 WebBrowser.maybeCompleteAuthSession();
 
-const WHATSAPP_URL = 'https://wa.me/628123456789';
+// Nomor CS resmi dari config; null berarti tombol WhatsApp disembunyikan.
+const WHATSAPP_URL = officialWhatsAppUrl();
 type Tab = 'home' | 'booking' | 'activity' | 'profile';
 
 export default function MobileApp() {
@@ -116,7 +118,7 @@ export default function MobileApp() {
     <TrackingScreen
       activeOrder={activeOrder}
       userId={session.user.id}
-      onContactWhatsApp={() => Linking.openURL(WHATSAPP_URL)}
+      onContactWhatsApp={WHATSAPP_URL ? () => Linking.openURL(WHATSAPP_URL) : undefined}
       onOpenChat={activeOrder?.mitra_id || activeOrder?.mitras ? () => setShowChat(true) : undefined}
       onRefresh={loadActiveOrder}
     />
@@ -128,7 +130,7 @@ export default function MobileApp() {
       userName={session.user.user_metadata?.full_name || session.user.email?.split('@')[0]}
       onNavigateToBooking={() => setTab('booking')}
       onNavigateToTracking={() => setTab('activity')}
-      onNavigateToWhatsApp={() => Linking.openURL(WHATSAPP_URL)}
+      onNavigateToWhatsApp={WHATSAPP_URL ? () => Linking.openURL(WHATSAPP_URL) : undefined}
       onNavigateToDirectory={() => setShowDirectory(true)}
       onNavigateToProfile={() => setTab('profile')}
     />
@@ -275,7 +277,7 @@ function AuthScreen() {
       <View style={styles.brandMark}><Image source={require('../assets/logo.png')} style={styles.brandLogo} resizeMode="contain" /></View>
       <Text style={styles.eyebrow}>PENJAGA HATI INDONESIA</Text>
       <Text style={styles.authTitle}>Tenang, kami bantu{`\n`}menjaga yang tersayang.</Text>
-      <Text style={styles.authSubtitle}>Akses pendamping pasien terverifikasi, status layanan real-time, dan bantuan keluarga dalam satu aplikasi.</Text>
+      <Text style={styles.authSubtitle}>Akses pendamping pasien terverifikasi, pantau status layanan, dan bantuan keluarga dalam satu aplikasi.</Text>
       <View style={styles.authCard}>
         <Text style={styles.cardTitle}>Masuk ke akun</Text>
         <Text style={styles.label}>Alamat email</Text>

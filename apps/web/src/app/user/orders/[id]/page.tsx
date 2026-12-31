@@ -263,8 +263,11 @@ export default async function OrderDetailPage({
               </p>
             </div>
 
+            {/* Di HP panel Tindakan tampil tepat di bawah ringkasan status
+                (order-1), bukan terkubur di dasar halaman (audit UI 31 Des
+                T4); di layar lebar ia tetap kolom kanan di bawah pembayaran. */}
             <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
-              <div className="flex flex-col gap-6 xl:col-span-2">
+              <div className="order-2 flex flex-col gap-6 xl:order-none xl:col-span-2 xl:row-span-2">
                 <section aria-labelledby="pasien-judul" className="rounded-card border border-line bg-surface px-5 py-5">
                   <h2 id="pasien-judul" className="text-lg font-bold text-ink">
                     Pasien, rumah sakit, dan jadwal
@@ -426,113 +429,122 @@ export default async function OrderDetailPage({
                 ) : null}
               </div>
 
-              <div className="flex flex-col gap-6">
-                <section aria-labelledby="uang-judul" className="rounded-card border border-line bg-surface px-5 py-5">
-                  <h2 id="uang-judul" className="text-lg font-bold text-ink">
-                    Pembayaran dan refund
-                  </h2>
-                  <dl className="mt-2">
-                    <div className="flex flex-wrap justify-between gap-2 py-2">
-                      <dt className="text-base text-muted">Harga paket</dt>
-                      <dd className="text-base font-semibold text-ink">{formatRupiah(totalPrice)}</dd>
-                    </div>
-                    <div className="flex flex-wrap justify-between gap-2 py-2">
-                      <dt className="text-base text-muted">Biaya layanan</dt>
-                      <dd className="text-base font-semibold text-ink">Sudah termasuk harga paket</dd>
-                    </div>
-                    <div className="mt-1 flex flex-wrap justify-between gap-2 border-t border-line pt-3">
-                      <dt className="text-base font-bold text-ink">Total</dt>
-                      <dd className="text-lg font-bold text-brand-strong">{formatRupiah(totalPrice)}</dd>
-                    </div>
-                  </dl>
-                  <div className="mt-4 flex flex-col gap-3">
-                    {payment ? (
-                      <p className="flex flex-wrap items-center gap-2 text-base text-ink">
-                        Status pembayaran <PaymentStatusBadge status={payment.status} />
-                      </p>
-                    ) : (
-                      <Notice tone="warning">
-                        Belum ada catatan pembayaran untuk pesanan ini. Hubungi admin bila Anda
-                        sudah membayar.
-                      </Notice>
-                    )}
-                    {payment?.proof_of_transfer_url ? (
-                      <p>
-                        <a
-                          href={`/api/payments/${payment.id}/proof`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex min-h-[44px] items-center text-base font-semibold text-brand-strong underline"
-                        >
-                          Lihat Bukti Pembayaran
-                        </a>
-                      </p>
-                    ) : null}
-                    {cancellation ? (
-                      <div className="rounded-card bg-page px-4 py-3">
-                        <p className="flex flex-wrap items-center gap-2 text-base text-ink">
-                          Status refund{" "}
-                          <RefundStatusBadge status={cancellation.refund_status} />
-                        </p>
-                        <p className="mt-2 text-base text-ink">
-                          Nominal refund:{" "}
-                          <strong>{formatRupiah(cancellation.refund_amount)}</strong>
-                        </p>
-                        {cancellation.cancelled_at ? (
-                          <p className="mt-1 text-sm text-muted">
-                            Dibatalkan {formatTanggalJamWib(cancellation.cancelled_at)}
-                            {cancellation.refund_processed_at
-                              ? `, refund terkirim ${formatTanggalJamWib(cancellation.refund_processed_at)}`
-                              : ""}
-                            .
-                          </p>
-                        ) : null}
-                        {cancellation.reason ? (
-                          <p className="mt-1 text-sm text-muted">Alasan: {cancellation.reason}</p>
-                        ) : null}
-                        {cancellation.refund_proof_path ? (
-                          <p className="mt-1 text-sm text-muted break-all">Referensi bukti refund: {cancellation.refund_proof_path}</p>
-                        ) : null}
-                      </div>
-                    ) : order.status === "cancelled" ? (
-                      <p className="text-base text-muted">
-                        Tidak ada catatan refund untuk pembatalan ini, karena pembayaran belum
-                        terverifikasi atau tidak ada uang yang bergerak.
-                      </p>
-                    ) : null}
+              <section aria-labelledby="uang-judul" className="order-3 self-start rounded-card border border-line bg-surface px-5 py-5 xl:order-none">
+                <h2 id="uang-judul" className="text-lg font-bold text-ink">
+                  Pembayaran dan refund
+                </h2>
+                <dl className="mt-2">
+                  <div className="flex flex-wrap justify-between gap-2 py-2">
+                    <dt className="text-base text-muted">Harga paket</dt>
+                    <dd className="text-base font-semibold text-ink">{formatRupiah(totalPrice)}</dd>
                   </div>
-                </section>
-
-                <section aria-labelledby="tindakan-judul" className="rounded-card border border-line bg-surface px-5 py-5">
-                  <h2 id="tindakan-judul" className="text-lg font-bold text-ink">
-                    Tindakan
-                  </h2>
-                  <div className="mt-4 flex flex-col gap-3">
-                    {order.status === "service_done" ? (
-                      <ConfirmCompletionButton orderId={order.id} />
-                    ) : null}
-                    <ButtonLink href={adminHref} variant="secondary" external className="w-full">
-                      Hubungi Admin
-                    </ButtonLink>
-                    {canCancel ? (
-                      <>
-                        <RescheduleButton orderId={order.id} currentStart={order.start_datetime} />
-                        <CancelOrderButton
-                          orderId={order.id}
-                          orderNumber={order.order_number ?? order.id}
-                          paymentVerified={paymentVerified}
-                        />
-                      </>
-                    ) : null}
-                    {order.status === "completed" || order.status === "in_progress" || order.status === "service_done" ? (
-                      <ReportProblemButton orderId={order.id} />
-                    ) : null}
-                    <p className="text-sm leading-relaxed text-muted">
-                      Jam layanan dan jam dukungan pelanggan menunggu keputusan pemilik.
+                  <div className="flex flex-wrap justify-between gap-2 py-2">
+                    <dt className="text-base text-muted">Biaya layanan</dt>
+                    <dd className="text-base font-semibold text-ink">Sudah termasuk harga paket</dd>
+                  </div>
+                  <div className="mt-1 flex flex-wrap justify-between gap-2 border-t border-line pt-3">
+                    <dt className="text-base font-bold text-ink">Total</dt>
+                    <dd className="text-lg font-bold text-brand-strong">{formatRupiah(totalPrice)}</dd>
+                  </div>
+                </dl>
+                <div className="mt-4 flex flex-col gap-3">
+                  {payment ? (
+                    <p className="flex flex-wrap items-center gap-2 text-base text-ink">
+                      Status pembayaran <PaymentStatusBadge status={payment.status} />
                     </p>
-                  </div>
-                </section>
-              </div>
+                  ) : (
+                    <Notice tone="warning">
+                      Belum ada catatan pembayaran untuk pesanan ini. Hubungi admin bila Anda
+                      sudah membayar.
+                    </Notice>
+                  )}
+                  {payment?.proof_of_transfer_url ? (
+                    <p>
+                      <a
+                        href={`/api/payments/${payment.id}/proof`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex min-h-[44px] items-center text-base font-semibold text-brand-strong underline"
+                      >
+                        Lihat Bukti Pembayaran
+                      </a>
+                    </p>
+                  ) : null}
+                  {cancellation ? (
+                    <div className="rounded-card bg-page px-4 py-3">
+                      <p className="flex flex-wrap items-center gap-2 text-base text-ink">
+                        Status refund{" "}
+                        <RefundStatusBadge status={cancellation.refund_status} />
+                      </p>
+                      <p className="mt-2 text-base text-ink">
+                        Nominal refund:{" "}
+                        <strong>{formatRupiah(cancellation.refund_amount)}</strong>
+                      </p>
+                      {cancellation.cancelled_at ? (
+                        <p className="mt-1 text-sm text-muted">
+                          Dibatalkan {formatTanggalJamWib(cancellation.cancelled_at)}
+                          {cancellation.refund_processed_at
+                            ? `, refund terkirim ${formatTanggalJamWib(cancellation.refund_processed_at)}`
+                            : ""}
+                          .
+                        </p>
+                      ) : null}
+                      {cancellation.reason ? (
+                        <p className="mt-1 text-sm text-muted">Alasan: {cancellation.reason}</p>
+                      ) : null}
+                      {cancellation.refund_proof_path ? (
+                        <p className="mt-1 text-sm text-muted break-all">Referensi bukti refund: {cancellation.refund_proof_path}</p>
+                      ) : null}
+                    </div>
+                  ) : order.status === "cancelled" ? (
+                    <p className="text-base text-muted">
+                      Tidak ada catatan refund untuk pembatalan ini, karena pembayaran belum
+                      terverifikasi atau tidak ada uang yang bergerak.
+                    </p>
+                  ) : null}
+                </div>
+              </section>
+
+              <section aria-labelledby="tindakan-judul" className="order-1 self-start rounded-card border border-line bg-surface px-5 py-5 xl:order-none">
+                <h2 id="tindakan-judul" className="text-lg font-bold text-ink">
+                  Tindakan
+                </h2>
+                <div className="mt-4 flex flex-col gap-3">
+                  {order.status === "service_done" ? (
+                    <ConfirmCompletionButton orderId={order.id} />
+                  ) : null}
+                  <ButtonLink href={adminHref} variant="secondary" external className="w-full">
+                    Hubungi Admin
+                  </ButtonLink>
+                  {canCancel ? (
+                    <>
+                      <RescheduleButton orderId={order.id} currentStart={order.start_datetime} />
+                      <CancelOrderButton
+                        orderId={order.id}
+                        orderNumber={order.order_number ?? order.id}
+                        paymentVerified={paymentVerified}
+                      />
+                    </>
+                  ) : null}
+                  {/* Batal mandiri hanya sebelum mitra berangkat (server
+                      menolak status berjalan); tengah shift lewat admin
+                      dengan refund proporsional, selaras Kebijakan Refund. */}
+                  {["in_transit", "arrived", "in_progress"].includes(order.status) ? (
+                    <Notice tone="warning">
+                      Pendampingan sudah berjalan, jadi pembatalan tidak lagi lewat tombol
+                      mandiri. Untuk membatalkan di tengah shift, hubungi admin lewat tombol di
+                      atas; admin memprosesnya dengan refund proporsional terhadap sisa shift,
+                      dan shift yang belum jalan dikembalikan penuh.
+                    </Notice>
+                  ) : null}
+                  {order.status === "completed" || order.status === "in_progress" || order.status === "service_done" ? (
+                    <ReportProblemButton orderId={order.id} />
+                  ) : null}
+                  <p className="text-sm leading-relaxed text-muted">
+                    Jam layanan dan jam dukungan pelanggan menunggu keputusan pemilik.
+                  </p>
+                </div>
+              </section>
             </div>
           </div>
         </div>

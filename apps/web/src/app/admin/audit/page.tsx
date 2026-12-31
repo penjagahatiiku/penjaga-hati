@@ -11,8 +11,8 @@ const ACTION_LABEL: Record<string, string> = {
   approve_mitra: "Memverifikasi mitra",
   reject_mitra: "Menolak mitra",
   suspend_mitra: "Menangguhkan mitra",
-  suspend_user: "Menangguhkan akun customer",
-  reactivate_user: "Mengaktifkan akun customer",
+  suspend_user: "Menangguhkan akun pelanggan",
+  reactivate_user: "Mengaktifkan akun pelanggan",
   hide_review: "Menyembunyikan ulasan",
   publish_review: "Menampilkan ulasan",
   verify_payment: "Memverifikasi pembayaran",
@@ -24,8 +24,8 @@ const ACTION_LABEL: Record<string, string> = {
 const RESOURCE_LABEL: Record<string, string> = {
   mitra: "Mitra",
   mitras: "Mitra",
-  user: "Customer",
-  users: "Customer",
+  user: "Pelanggan",
+  users: "Pelanggan",
   reviews: "Ulasan",
   orders: "Pesanan",
   order: "Pesanan",
@@ -126,10 +126,10 @@ export default function AdminAuditPage() {
                       </td>
                       <td className="py-3 px-4 text-sm text-ink font-medium">{admin?.full_name || admin?.email || "—"}</td>
                       <td className="py-3 px-4">
-                        <span className="text-[13px] font-bold px-2 py-0.5 rounded bg-line text-ink">{ACTION_LABEL[log.action ?? ""] ?? (log.action ?? "Tindakan").replace(/_/g, " ")}</span>
+                        <span className="text-[13px] font-bold px-2 py-0.5 rounded bg-line text-ink">{ACTION_LABEL[log.action ?? ""] ?? "Tindakan admin"}</span>
                       </td>
                       <td className="py-3 px-4 text-sm text-muted">
-                        {RESOURCE_LABEL[log.resource_type ?? ""] ?? (log.resource_type ?? "Objek").replace(/_/g, " ")}
+                        {RESOURCE_LABEL[log.resource_type ?? ""] ?? "Objek tercatat"}
                         {log.resource_id ? <span className="block font-mono text-[13px] text-muted">{String(log.resource_id).slice(0, 8)}</span> : null}
                       </td>
                       <td className="py-3 px-4 text-[13px] text-muted max-w-[320px] truncate" title={summary || undefined}>

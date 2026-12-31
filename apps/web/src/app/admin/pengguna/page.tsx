@@ -4,6 +4,7 @@ import { Search, User, Calendar, ShieldCheck, Loader2, Ban, RotateCcw } from "lu
 import { useState, useEffect } from "react";
 import { getPenggunaAction, suspendUserAction, reactivateUserAction, getDeletedUsersAction } from "./actions";
 import { toast } from "@/utils/toast";
+import ConfirmDialog from "@/components/actions/admin/ConfirmDialog";
 
 type UserRow = { id: string; full_name?: string | null; phone?: string | null; email?: string | null; created_at?: string | null; is_active?: boolean | null; total_orders?: number };
 
@@ -18,6 +19,7 @@ export default function AdminPenggunaPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [suspendTarget, setSuspendTarget] = useState<{ id: string; name: string } | null>(null);
   const [suspendReason, setSuspendReason] = useState("");
+  const [pendingReactivate, setPendingReactivate] = useState<UserRow | null>(null);
 
   const fetchUsers = async (offset = 0) => {
     if (offset === 0) setLoading(true); else setLoadingMore(true);
@@ -254,7 +256,7 @@ export default function AdminPenggunaPage() {
                         </div>
                         <div className="flex flex-col">
                           <span className="font-medium text-ink text-sm">{user.full_name || 'Tanpa Nama'}</span>
-                          <span className="text-muted text-[13px]">{user.phone || '-'}</span>
+                          <span className="text-muted text-[13px]">WA: {user.phone || "belum diisi"}</span>
                         </div>
                       </div>
                     </td>
@@ -274,7 +276,7 @@ export default function AdminPenggunaPage() {
                       {processingId === user.id ? (
                         <Loader2 size={16} className="animate-spin text-brand inline" />
                       ) : user.is_active === false ? (
-                        <button disabled={processingId !== null} onClick={() => handleReactivate(user.id)} className="inline-flex items-center gap-1 rounded border border-line bg-success-soft px-2.5 py-1 text-[13px] font-medium text-success hover:bg-success-soft transition-colors disabled:opacity-50">
+                        <button disabled={processingId !== null} onClick={() => setPendingReactivate(user)} className="inline-flex items-center gap-1 rounded border border-line bg-success-soft px-2.5 py-1 text-[13px] font-medium text-success hover:bg-success-soft transition-colors disabled:opacity-50">
                           <RotateCcw size={12} /> Aktifkan Akun
                         </button>
                       ) : (
@@ -298,6 +300,15 @@ export default function AdminPenggunaPage() {
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={pendingReactivate !== null}
+        title="Aktifkan Akun Kembali?"
+        description={`${pendingReactivate?.full_name || pendingReactivate?.email || "Akun ini"} dapat masuk dan memesan lagi.`}
+        confirmLabel="Aktifkan Akun"
+        pending={processingId !== null}
+        onCancel={() => setPendingReactivate(null)}
+        onConfirm={() => { const u = pendingReactivate; setPendingReactivate(null); if (u) void handleReactivate(u.id); }}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState, ErrorState, Notice } from "@/components/ui/States";
 import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
 import { AvailabilityCard, OfferActions, OfferCountdown } from "@/components/mitra/MitraWidgets";
+import { HakSegmenRincian, rincianHakSegmen } from "@/components/mitra/HakSegmenRincian";
 import { formatHariIniWib, formatRupiah, formatTanggalJamWib } from "@/lib/format";
 import { distanceKmBetween, formatDistanceKm } from "@/utils/geo/distance";
 import { deriveSegmentDisplayStatus } from "@penjaga-hati/utils";
@@ -26,6 +27,7 @@ type SegmentRow = {
   starts_at: string;
   ends_at: string;
   mitra_earning: number | null;
+  customer_price_share: number | null;
   offer_expires_at: string | null;
 };
 
@@ -95,10 +97,13 @@ export default async function MitraDashboardPage() {
   const firstName = mitraUser?.full_name?.split(" ")[0] ?? "Mitra";
   const now = new Date();
 
-  const [{ data: segmentData }, { data: ledgerToday }] = await Promise.all([
+  const [
+    { data: segmentData, error: segmentError },
+    { data: ledgerToday, error: ledgerError },
+  ] = await Promise.all([
     admin
       .from("order_segments")
-      .select("id, order_id, segment_index, status, starts_at, ends_at, mitra_earning, offer_expires_at")
+      .select("id, order_id, segment_index, status, starts_at, ends_at, mitra_earning, customer_price_share, offer_expires_at")
       .eq("mitra_id", mitra.id)
       .in("status", ["ditawarkan", "diterima", "berangkat", "tiba", "berlangsung", "serah_terima"])
       .order("starts_at", { ascending: true }),
@@ -110,14 +115,32 @@ export default async function MitraDashboardPage() {
       .gte("created_at", awalHariWib(now)),
   ]);
 
+  if (segmentError || ledgerError) {
+    return (
+      <ErrorState
+        title="Tawaran dan pendapatan gagal dimuat"
+        description="Data tugas atau ledger tidak dapat diambil dari server saat ini, jadi angka tidak ditampilkan sebagai kosong. Muat ulang halaman, atau hubungi admin bila ada tugas berjalan."
+        action={<ButtonLink href="/mitra/dashboard" variant="secondary">Muat Ulang</ButtonLink>}
+      />
+    );
+  }
   const segments = (segmentData ?? []) as SegmentRow[];
   const orderIds = [...new Set(segments.map((seg) => seg.order_id))];
-  const { data: orderData } = orderIds.length
+  const { data: orderData, error: orderError } = orderIds.length
     ? await admin
         .from("orders")
         .select("id, order_number, patient_name, patient_age, patient_condition, status, hospitals:hospital_id (name, latitude, longitude)")
         .in("id", orderIds)
-    : { data: [] as OrderRow[] };
+    : { data: [] as OrderRow[], error: null };
+  if (orderError) {
+    return (
+      <ErrorState
+        title="Detail tugas gagal dimuat"
+        description="Pesanan untuk tawaran dan tugas Anda tidak dapat diambil dari server saat ini. Muat ulang halaman."
+        action={<ButtonLink href="/mitra/dashboard" variant="secondary">Muat Ulang</ButtonLink>}
+      />
+    );
+  }
   const orders = new Map(((orderData ?? []) as OrderRow[]).map((order) => [order.id, order]));
 
   const shownStatus = (seg: SegmentRow) =>
@@ -161,7 +184,9 @@ export default async function MitraDashboardPage() {
           </div>
           <div>
             <dt className="text-sm font-semibold text-ink">Hak Anda segmen ini</dt>
-            <dd className="font-bold text-brand-strong">{formatRupiah(seg.mitra_earning)}</dd>
+            <dd>
+              <HakSegmenRincian customerPriceShare={seg.customer_price_share} mitraEarning={seg.mitra_earning} showTiming />
+            </dd>
           </div>
           <div>
             <dt className="text-sm font-semibold text-ink">Pasien</dt>
@@ -179,8 +204,20 @@ export default async function MitraDashboardPage() {
         {withActions ? (
           <div className="mt-3">
             <p className="text-base"><OfferCountdown expiresAt={seg.offer_expires_at} /></p>
-            <p className="mt-1 text-sm text-muted">Menolak tawaran tidak dikenai strike. Lewat batas tanpa respons dicatat sistem.</p>
-            <OfferActions orderId={seg.order_id} mitraId={mitra!.id} />
+            <p className="mt-1 text-sm text-muted">Menolak tawaran tidak dikenai catatan pelanggaran. Lewat batas tanpa respons dicatat sistem.</p>
+            {!rincianHakSegmen(seg.customer_price_share, seg.mitra_earning) ? (
+              <p className="mt-1 text-sm font-semibold text-warning">
+                Terima dinonaktifkan sampai hak segmen tercatat dan tampil. Hubungi admin bila ini berlanjut.
+              </p>
+            ) : null}
+            <OfferActions
+              orderId={seg.order_id}
+              mitraId={mitra!.id}
+              acceptDisabled={
+                !rincianHakSegmen(seg.customer_price_share, seg.mitra_earning) ||
+                (seg.offer_expires_at != null && new Date(seg.offer_expires_at).getTime() <= now.getTime())
+              }
+            />
           </div>
         ) : (
           <div className="mt-4">
@@ -253,9 +290,15 @@ export default async function MitraDashboardPage() {
           </div>
           <div>
             <dt className="text-sm font-semibold text-muted">Saldo bisa ditarik, dari ledger saldo mitra</dt>
-            <dd className="mt-1 text-2xl font-bold text-brand-strong">{formatRupiah(mitra.balance)}</dd>
+            <dd className="mt-1 text-2xl font-bold text-brand-strong">
+              {mitra.balance == null ? "Saldo belum tercatat" : formatRupiah(mitra.balance)}
+            </dd>
           </div>
         </dl>
+        <p className="mt-3 text-base text-muted">
+          Hak Anda 85% dari harga tiap segmen, platform 15%. Rincian persis per segmen tampil di kartu
+          tawaran dan tugas dari snapshot saat pesanan dibuat.
+        </p>
         <div className="mt-4">
           <ButtonLink href="/mitra/pendapatan" variant="secondary">Lihat Pendapatan dan Tarik Saldo</ButtonLink>
         </div>

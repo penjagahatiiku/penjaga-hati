@@ -12,7 +12,7 @@ export const SITE_URL = 'https://penjaga-hati.com'
 export const SITE_NAME = 'Penjaga Hati'
 export const LEGAL_NAME = 'PT Penjaga Hati Indonesia'
 export const SITE_DESCRIPTION =
-  'Layanan pendamping pasien nonmedis di rumah sakit oleh PT Penjaga Hati Indonesia. Paket 8 jam mulai Rp119.000, mitra bergantian per shift, status pesanan dapat dipantau keluarga.'
+  'Layanan pendamping pasien nonmedis di rumah sakit oleh PT Penjaga Hati Indonesia. Paket mulai Rp65.000, paket 8 jam Rp119.000, mitra bergantian per shift, status pesanan dapat dipantau keluarga.'
 export const SITE_OG_IMAGE = '/logo.png'
 
 /** Halaman publik nyata yang boleh diindeks. Tanpa auth dan booking. */

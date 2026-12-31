@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { 
   TrendingUp, 
   CreditCard, 
-  Clock, 
-  CheckCircle2, 
-  XCircle, 
+  Clock,
 
   Search, 
   X,
@@ -17,6 +15,8 @@ import {
 import { approveWithdrawal, rejectWithdrawal } from "../actions";
 import { toast } from "@/utils/toast";
 import { samarkanRekening } from "@/lib/format";
+import { PaymentStatusBadge, WithdrawalStatusBadge } from "@/components/ui/StatusBadge";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 type WithdrawalUser = {
   full_name: string | null;
@@ -75,6 +75,18 @@ export default function KeuanganClient({
   
   // Rejection modal state
   const [rejectingWithdrawalId, setRejectingWithdrawalId] = useState<string | null>(null);
+  const [approvingWithdrawal, setApprovingWithdrawal] = useState<WithdrawalRow | null>(null);
+  const rejectTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!rejectingWithdrawalId) return;
+    rejectTextareaRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setRejectingWithdrawalId(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [rejectingWithdrawalId]);
   const [rejectionReason, setRejectionReason] = useState("");
 
   // Currency Formatter
@@ -145,9 +157,7 @@ export default function KeuanganClient({
   };
 
   const handleApprove = async (id: string) => {
-    const confirmApprove = await toast.confirm("Setujui dan Tandai Terkirim", "Pastikan transfer ke rekening mitra sudah dilakukan. Pengajuan ditandai terkirim dan saldo mitra berkurang sebesar nominal ini.");
-    if (!confirmApprove) return;
-
+    setApprovingWithdrawal(null);
     setLoadingActionId(id);
     try {
       const res = await approveWithdrawal(id, ownerId);
@@ -206,7 +216,7 @@ export default function KeuanganClient({
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {[
           {
-            title: "Total Omzet (Revenue)",
+            title: "Total Omzet",
             value: formatCurrency(totalRevenue),
             desc: "Semua pembayaran terverifikasi",
             icon: TrendingUp,
@@ -238,23 +248,24 @@ export default function KeuanganClient({
             value: formatCurrency(totalMitraLiability),
             desc: "Liabilitas — bukan pengurang profit",
             icon: CreditCard,
-            color: "bg-page",
+            color: "bg-surface border border-line",
+            neutral: true,
           },
         ].map((card, idx) => (
           <div 
             key={idx}
-            className={`relative overflow-hidden rounded-3xl p-6 ${card.color} text-white shadow-xl flex flex-col justify-between h-44 hover:shadow-2xl hover:scale-[1.02] transition-all duration-300`}
+            className={`relative overflow-hidden rounded-3xl p-6 ${card.color} ${"neutral" in card && card.neutral ? "text-ink" : "text-white"} shadow-xl flex flex-col justify-between h-44 hover:shadow-2xl hover:scale-[1.02] transition-all duration-300`}
           >
             <div className="absolute top-0 right-0 -mr-6 -mt-6 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold uppercase tracking-wider opacity-80">{card.title}</span>
-              <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center backdrop-blur-sm">
+              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${"neutral" in card && card.neutral ? "bg-brand-soft text-brand-strong" : "bg-white/20 backdrop-blur-sm"}`}>
                 <card.icon size={20} />
               </div>
             </div>
             <div className="flex flex-col mt-4">
               <span className="text-2xl lg:text-3xl font-black tracking-tight">{card.value}</span>
-              <span className="text-[13px] opacity-70 mt-1 font-medium">{card.desc}</span>
+              <span className={`text-[13px] mt-1 font-medium ${"neutral" in card && card.neutral ? "text-muted" : "opacity-70"}`}>{card.desc}</span>
             </div>
           </div>
         ))}
@@ -314,7 +325,7 @@ export default function KeuanganClient({
             {[
               { label: "Semua", value: "all" },
               { label: "Menunggu Persetujuan", value: "pending" },
-              { label: "Selesai (Terbayar)", value: "completed" },
+              { label: "Terkirim", value: "completed" },
               { label: "Ditolak", value: "rejected" }
             ].map((item) => (
               <button
@@ -405,23 +416,9 @@ export default function KeuanganClient({
                         {/* Status */}
                         <td className="px-6 py-4">
                           <div className="flex flex-col gap-1 items-start">
-                            {w.status === "pending" && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-warning text-warning border border-line/50">
-                                <Clock size={10} /> Menunggu
-                              </span>
-                            )}
-                            {w.status === "completed" && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-success text-brand-evergreen border border-line/50">
-                                <CheckCircle2 size={10} /> Terbayar
-                              </span>
-                            )}
-                            {w.status === "rejected" && (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider bg-rose-50 text-rose-600 border border-rose-200/50">
-                                <XCircle size={10} /> Ditolak
-                              </span>
-                            )}
+                            <WithdrawalStatusBadge status={w.status} />
                             {w.rejection_reason && (
-                              <span className="text-[9px] text-muted italic block mt-1 max-w-xs truncate" title={w.rejection_reason}>
+                              <span className="text-[13px] text-muted italic block mt-1 max-w-xs truncate" title={w.rejection_reason}>
                                 Ket: &quot;{w.rejection_reason}&quot;
                               </span>
                             )}
@@ -433,7 +430,7 @@ export default function KeuanganClient({
                           {isPending ? (
                             <div className="flex justify-end items-center gap-2">
                               <button
-                                onClick={() => handleApprove(w.id)}
+                                onClick={() => setApprovingWithdrawal(w)}
                                 disabled={isProcessing}
                                 className="px-3 py-1.5 rounded-xl bg-brand-evergreen hover:bg-success disabled:opacity-50 text-white font-bold text-sm shadow-md shadow-emerald-500/10 cursor-pointer"
                               >
@@ -448,7 +445,7 @@ export default function KeuanganClient({
                               </button>
                             </div>
                           ) : (
-                            <span className="text-[13px] font-black text-muted uppercase tracking-widest">Done</span>
+                            <span className="text-[13px] font-semibold text-muted">Tidak ada aksi</span>
                           )}
                         </td>
                       </tr>
@@ -482,7 +479,6 @@ export default function KeuanganClient({
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredPayments.length > 0 ? (
                   filteredPayments.map((p) => {
-                    const isVerified = p.status === "verified";
                     return (
                       <tr key={p.id} className="hover:bg-page/30 transition-colors">
                         <td className="px-6 py-4 font-bold text-brand-evergreen">
@@ -507,16 +503,7 @@ export default function KeuanganClient({
                           {formatCurrency(Number(p.amount))}
                         </td>
                         <td className="px-6 py-4">
-                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                            isVerified
-                              ? "bg-success text-brand-evergreen border border-line/50"
-                              : p.status === "pending"
-                              ? "bg-warning text-warning border border-line/50"
-                              : "bg-rose-50 text-rose-600 border border-rose-200/50"
-                          }`}>
-                            {isVerified ? <CheckCircle2 size={10} /> : p.status === "pending" ? <Clock size={10} /> : <XCircle size={10} />}
-                            {isVerified ? "Lunas" : p.status === "pending" ? "Menunggu" : "Gagal"}
-                          </span>
+                          <PaymentStatusBadge status={p.status === "completed" ? "verified" : p.status} />
                         </td>
                       </tr>
                     );
@@ -536,15 +523,22 @@ export default function KeuanganClient({
 
       {/* Rejection Reason Modal */}
       {rejectingWithdrawalId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-all duration-300">
-          <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-line p-6 flex flex-col gap-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-all duration-300" onClick={() => setRejectingWithdrawalId(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tolak-penarikan-judul"
+            className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-line p-6 flex flex-col gap-4"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-2 text-rose-500 font-bold">
                 <AlertTriangle size={20} />
-                <h3 className="text-base font-black text-ink">Tolak Penarikan</h3>
+                <h3 id="tolak-penarikan-judul" className="text-base font-black text-ink">Tolak Penarikan</h3>
               </div>
               <button
                 onClick={() => setRejectingWithdrawalId(null)}
+                aria-label="Tutup dialog tolak penarikan"
                 className="p-1 rounded-lg text-muted hover:bg-page transition-colors cursor-pointer"
               >
                 <X size={18} />
@@ -556,10 +550,12 @@ export default function KeuanganClient({
             </p>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-[13px] font-black uppercase text-muted tracking-wider">
+              <label htmlFor="alasan-penolakan" className="text-[13px] font-black uppercase text-muted tracking-wider">
                 Alasan Penolakan
               </label>
               <textarea
+                id="alasan-penolakan"
+                ref={rejectTextareaRef}
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="Contoh: Nomor rekening tidak cocok, saldo tidak mencukupi, dll."
@@ -586,6 +582,21 @@ export default function KeuanganClient({
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={approvingWithdrawal !== null}
+        title={`Tandai penarikan ${approvingWithdrawal?.mitras?.[0]?.users?.[0]?.full_name || "mitra ini"} terkirim?`}
+        description={
+          approvingWithdrawal
+            ? `Pastikan transfer ${formatCurrency(Number(approvingWithdrawal.amount))} ke ${samarkanRekening(approvingWithdrawal.bank_name, approvingWithdrawal.bank_account_number)} a.n. ${approvingWithdrawal.bank_account_name || "-"} sudah dilakukan. Pengajuan ditandai terkirim dan saldo mitra berkurang sebesar nominal ini.`
+            : ""
+        }
+        confirmLabel="Setujui dan Tandai Terkirim"
+        tone="primary"
+        busy={loadingActionId !== null}
+        onConfirm={() => approvingWithdrawal && handleApprove(approvingWithdrawal.id)}
+        onCancel={() => setApprovingWithdrawal(null)}
+      />
     </div>
   );
 }

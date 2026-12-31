@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { getLaporanStatsAction } from "./actions";
 import { toast } from "@/utils/toast";
 import dynamic from "next/dynamic";
+import { orderStatusLabel } from "@penjaga-hati/utils";
 
 const LaporanChart = dynamic(() => import("./LaporanChart"), { ssr: false });
 
@@ -16,7 +17,7 @@ type ChartPoint = {
 
 export default function AdminLaporanPage() {
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState<'7days' | 'this_month' | 'last_month'>('last_month');
+  const [period, setPeriod] = useState<'7days' | 'this_month' | 'last_month'>('this_month');
   const [stats, setStats] = useState<{
     totalOrders: number; totalRevenue: number; completedOrders: number; cancelledOrders: number;
     refundTotal?: number; activeMitraCount?: number;
@@ -94,15 +95,19 @@ export default function AdminLaporanPage() {
             <option value="last_month">Bulan Lalu</option>
           </select>
           <button
+            type="button"
+            disabled={loading}
             onClick={handleExportCSV}
-            className="flex items-center gap-2 rounded py-2 px-4 bg-white border border-line text-ink font-medium text-sm hover:bg-page transition-colors  cursor-pointer"
+            className="flex min-h-[44px] items-center gap-2 rounded py-2 px-4 bg-white border border-line text-ink font-medium text-sm hover:bg-page transition-colors cursor-pointer disabled:opacity-50"
           >
             <Download size={16} />
             <span>Ekspor CSV</span>
           </button>
           <button
+            type="button"
+            disabled={loading}
             onClick={handleExportPDF}
-            className="flex items-center gap-2 rounded py-2 px-4 bg-ink text-white font-medium text-sm hover:bg-blue-900 transition-colors  cursor-pointer"
+            className="flex min-h-[44px] items-center gap-2 rounded py-2 px-4 bg-ink text-white font-medium text-sm hover:bg-blue-900 transition-colors cursor-pointer disabled:opacity-50"
           >
             <Download size={16} />
             <span>Cetak Laporan</span>
@@ -114,7 +119,7 @@ export default function AdminLaporanPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="bg-white p-5 rounded border border-line  flex flex-col gap-2 hover:shadow transition-shadow">
           <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Omzet Terverifikasi</span>
-          <span className="text-3xl font-bold text-ink">Rp {stats.totalRevenue.toLocaleString('id-ID')}</span>
+          <span className="text-3xl font-bold text-ink">{loading ? 'Memuat…' : `Rp ${stats.totalRevenue.toLocaleString('id-ID')}`}</span>
         </div>
         <div className="bg-white p-5 rounded border border-line  flex flex-col gap-2 hover:shadow transition-shadow">
           <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Total Pesanan</span>
@@ -152,7 +157,7 @@ export default function AdminLaporanPage() {
             {Object.entries(stats.ordersByStatus ?? {}).length === 0 ? (
               <li className="text-muted">Belum ada pesanan pada periode ini.</li>
             ) : Object.entries(stats.ordersByStatus ?? {}).map(([status, count]) => (
-              <li key={status}>{status.replace(/_/g, " ")}: {count}</li>
+              <li key={status}>{orderStatusLabel(status)}: {count}</li>
             ))}
           </ul>
         </div>

@@ -10,6 +10,11 @@ export type NotificationPreferences = {
  * Tab notifikasi (PR-29, Bagian 6.2): pilihan diubah lalu tombol
  * "Simpan Pengaturan" yang benar-benar menyimpan ke server,
  * keadaan tersimpan tampil di halaman.
+ *
+ * Kejujuran klaim (audit UI 31 Des T3): belum ada kode pengirim
+ * email/WhatsApp untuk pembaruan pesanan, jadi tab ini menyatakan
+ * notifikasi belum aktif dan pilihan hanya tersimpan untuk nanti.
+ * Status pesanan yang nyata ada pada detail pesanan.
  */
 export default function NotificationsTab({
   preferences,
@@ -30,12 +35,12 @@ export default function NotificationsTab({
     {
       key: "notifications_email",
       label: "Notifikasi email",
-      description: "Pembaruan status pesanan dikirim ke email akun Anda.",
+      description: "Bila layanan ini aktif nanti, pembaruan status pesanan dikirim ke email akun Anda.",
     },
     {
       key: "notifications_whatsapp",
       label: "Notifikasi WhatsApp",
-      description: "Pembaruan pesanan dikirim ke nomor WhatsApp profil Anda.",
+      description: "Bila layanan ini aktif nanti, pembaruan pesanan dikirim ke nomor WhatsApp profil Anda.",
     },
   ];
 
@@ -47,6 +52,13 @@ export default function NotificationsTab({
       <p className="mt-2 text-base leading-relaxed text-muted">
         Pilih saluran pembaruan pesanan, lalu simpan pengaturan.
       </p>
+      <div className="mt-4">
+        <Notice tone="warning">
+          Notifikasi email dan WhatsApp belum aktif, jadi belum ada pesan yang dikirim ke Anda.
+          Pilihan di bawah hanya tersimpan untuk saat layanan ini dinyalakan. Untuk sekarang,
+          pantau status pesanan pada detail pesanan Anda.
+        </Notice>
+      </div>
 
       {saveSuccess ? (
         <div className="mt-4">
@@ -77,7 +89,9 @@ export default function NotificationsTab({
                 {option.description}
               </span>
               <span className="mt-1 block text-sm font-semibold text-brand-strong">
-                {preferences[option.key] ? "Aktif" : "Tidak aktif"}
+                {preferences[option.key]
+                  ? "Dipilih, menunggu layanan notifikasi aktif"
+                  : "Tidak dipilih"}
               </span>
             </span>
           </label>

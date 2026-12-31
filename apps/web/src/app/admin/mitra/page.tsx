@@ -182,7 +182,7 @@ export default function AdminMitraPage() {
                         </div>
                         <div className="flex flex-col">
                           <span className="font-medium text-ink text-sm">{user?.full_name || 'Tanpa Nama'}</span>
-                          <span className="text-muted text-[13px]">{user?.phone}</span>
+                          <span className="text-muted text-[13px]">WA: {user?.phone || "belum diisi"}</span>
                         </div>
                       </div>
                     </td>

@@ -28,7 +28,7 @@ export interface MitraNextStepCardProps {
 const STEP_COPY: Record<string, { title: string; hint: string }> = {
   waiting_mitra: {
     title: "Keputusan Anda",
-    hint: "Terima untuk mulai bersiap, atau tolak dengan alasan bila benar-benar berhalangan. Menolak tawaran tidak dikenai strike.",
+    hint: "Terima untuk mulai bersiap, atau tolak dengan alasan bila benar-benar berhalangan. Menolak tawaran tidak dikenai catatan pelanggaran.",
   },
   accepted: {
     title: "Langkah berikutnya: berangkat",

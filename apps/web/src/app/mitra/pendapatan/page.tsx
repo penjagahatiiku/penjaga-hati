@@ -6,7 +6,7 @@
  * segmen dan penarikan, tombol Tarik Saldo minimum Rp100.000.
  * Rekening tujuan tampil tersamar. Tanpa istilah teknis.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
 import {
@@ -77,6 +77,8 @@ export default function MitraPendapatanPage() {
   const [amountError, setAmountError] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [withdrawLoadFailed, setWithdrawLoadFailed] = useState(false);
+  const withdrawDialogRef = useRef<HTMLDivElement>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -109,8 +111,14 @@ export default function MitraPendapatanPage() {
       setError(null);
       if (summaryRes.data) setSummary(summaryRes.data);
       setLedger((ledgerRes.data as LedgerRow[]) ?? []);
+      // Status penarikan gagal dimuat tidak boleh disamarkan jadi
+      // "tidak ada penarikan berjalan": tombol tarik dinonaktifkan.
       if (withdrawRes.success && withdrawRes.data) {
         setWithdrawals((withdrawRes.data.withdrawals as WithdrawalRow[]) ?? []);
+        setWithdrawLoadFailed(false);
+      } else {
+        setWithdrawals([]);
+        setWithdrawLoadFailed(true);
       }
     } catch {
       setError("Data pendapatan gagal dimuat. Coba lagi beberapa saat.");
@@ -123,6 +131,16 @@ export default function MitraPendapatanPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- muat data eksternal saat halaman dibuka
     void fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    if (!showWithdraw) return;
+    withdrawDialogRef.current?.querySelector<HTMLElement>("input, button")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !submitting) setShowWithdraw(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [showWithdraw, submitting]);
 
   const bulanIni = ledger
     .filter((row) => row.entry_type === "earning" && row.created_at && new Date(row.created_at).getTime() >= awalBulanWib(new Date()))
@@ -222,7 +240,10 @@ export default function MitraPendapatanPage() {
             <dd className="mt-1 text-3xl font-bold text-brand-strong">{formatRupiah(saldo)}</dd>
           </div>
           <div>
-            <dt className="text-sm font-semibold text-muted">Pendapatan bulan ini, dari segmen selesai</dt>
+            <dt className="text-sm font-semibold text-muted">
+              Pendapatan bulan ini, dari segmen selesai
+              {ledger.length >= 100 ? " (dihitung dari 100 catatan terakhir yang dimuat)" : ""}
+            </dt>
             <dd className="mt-1 text-2xl font-bold text-ink">{formatRupiah(bulanIni)}</dd>
           </div>
           <div>
@@ -232,7 +253,7 @@ export default function MitraPendapatanPage() {
           </div>
         </dl>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Button onClick={() => setShowWithdraw(true)} disabled={kurang > 0 || adaPenarikanBerjalan || !hasBank} className="w-full sm:w-auto">
+          <Button onClick={() => setShowWithdraw(true)} disabled={kurang > 0 || adaPenarikanBerjalan || !hasBank || withdrawLoadFailed} className="w-full sm:w-auto">
             Tarik Saldo
           </Button>
           <Button variant="secondary" onClick={exportCsv} disabled={exporting} className="w-full sm:w-auto">
@@ -243,6 +264,14 @@ export default function MitraPendapatanPage() {
           <p className="mt-3 text-base text-muted">
             Minimum penarikan {formatRupiah(MIN_TARIK)}. Saldo Anda kurang {formatRupiah(kurang)} lagi.
           </p>
+        ) : null}
+        {withdrawLoadFailed ? (
+          <div className="mt-3">
+            <Notice tone="warning">
+              Status penarikan gagal dimuat, jadi Tarik Saldo dinonaktifkan sementara agar tidak terjadi
+              pengajuan ganda. Muat ulang halaman untuk mencoba lagi.
+            </Notice>
+          </div>
         ) : null}
         {adaPenarikanBerjalan ? (
           <div className="mt-3"><Notice>Satu pengajuan penarikan sedang berjalan. Pengajuan berikutnya bisa dibuat sesudah yang ini selesai.</Notice></div>
@@ -258,6 +287,11 @@ export default function MitraPendapatanPage() {
 
       <section aria-label="Riwayat saldo" className="flex flex-col gap-3">
         <h2 className="text-lg font-bold text-ink">Riwayat Saldo</h2>
+        {ledger.length >= 100 ? (
+          <p className="text-base text-muted">
+            Menampilkan 100 catatan terakhir. Ekspor CSV berisi catatan yang sama dengan yang tampil di sini.
+          </p>
+        ) : null}
         {ledger.length === 0 ? (
           <EmptyState title="Belum ada riwayat saldo" description="Hak segmen yang selesai dan penarikan Anda akan tercatat di sini." />
         ) : (
@@ -276,9 +310,13 @@ export default function MitraPendapatanPage() {
                   </div>
                   <div className="text-right">
                     <p className={`text-base font-bold ${Number(row.amount ?? 0) < 0 ? "text-danger" : "text-success"}`}>
-                      {Number(row.amount ?? 0) < 0 ? "- " : "+ "}{formatRupiah(Math.abs(Number(row.amount ?? 0)))}
+                      {row.amount == null
+                        ? "Nominal belum tercatat"
+                        : `${Number(row.amount) < 0 ? "- " : "+ "}${formatRupiah(Math.abs(Number(row.amount)))}`}
                     </p>
-                    <p className="text-sm text-muted">Saldo {formatRupiah(row.balance_after)}</p>
+                    <p className="text-sm text-muted">
+                      Saldo {row.balance_after == null ? "belum tercatat" : formatRupiah(row.balance_after)}
+                    </p>
                   </div>
                 </li>
               ))}
@@ -304,7 +342,9 @@ export default function MitraPendapatanPage() {
                     {row.rejection_reason ? <p className="text-sm text-danger">Alasan ditolak: {row.rejection_reason}</p> : null}
                   </div>
                   <div className="flex flex-col items-end gap-1">
-                    <p className="text-base font-bold text-ink">{formatRupiah(row.amount)}</p>
+                    <p className="text-base font-bold text-ink">
+                      {row.amount == null ? "Nominal belum tercatat" : formatRupiah(row.amount)}
+                    </p>
                     <WithdrawalStatusBadge status={row.status} />
                   </div>
                 </li>
@@ -317,6 +357,10 @@ export default function MitraPendapatanPage() {
       <section aria-label="Cara penarikan bekerja" className="rounded-card border border-line bg-surface p-5">
         <h2 className="text-lg font-bold text-ink">Cara Penarikan Bekerja</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-base leading-relaxed text-muted">
+          <li>
+            Hak Anda 85% dari harga tiap segmen, platform 15%. Rincian persis per segmen tampil di kartu
+            tawaran dan detail tugas dari snapshot saat pesanan dibuat.
+          </li>
           <li>Hak segmen masuk saldo sesudah shift selesai dan pesanan ditutup sesuai alur.</li>
           <li>Tekan Tarik Saldo bila saldo mencapai {formatRupiah(MIN_TARIK)}, lalu ajukan nominalnya.</li>
           <li>Owner memeriksa pengajuan dan mengirim dana ke rekening tersamar di atas, perkiraan 1 kali 24 jam kerja.</li>
@@ -329,7 +373,7 @@ export default function MitraPendapatanPage() {
 
       {showWithdraw ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="tarik-judul">
-          <div className="w-full max-w-md rounded-modal bg-surface p-6 shadow-xl">
+          <div ref={withdrawDialogRef} className="w-full max-w-md rounded-modal bg-surface p-6 shadow-xl">
             <h2 id="tarik-judul" className="text-lg font-bold text-ink">Tarik Saldo</h2>
             <dl className="mt-3 space-y-2 text-base text-muted">
               <div className="flex justify-between gap-3"><dt>Saldo bisa ditarik</dt><dd className="font-bold text-ink">{formatRupiah(saldo)}</dd></div>

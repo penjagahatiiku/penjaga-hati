@@ -128,6 +128,13 @@ const TIMELINE_EVENT_LABEL: Record<string, string> = {
   completed: 'Selesai',
   cancelled: 'Dibatalkan',
   refund_processed: 'Refund terkirim',
+  admin_status_change: 'Status diubah admin',
+  owner_status_change: 'Status diubah pemilik',
+  consent_recorded: 'Persetujuan pemesan tercatat',
+  whatsapp_booking_notification: 'Notifikasi WhatsApp pemesanan dikirim',
+  waiting_mitra: 'Mencari mitra pendamping',
+  accepted: 'Mitra menerima tugas',
+  service_done: 'Layanan selesai, menunggu konfirmasi',
 }
 
 /**
@@ -153,7 +160,7 @@ export function segmentJourney(
         segmentIndex: seg.segment_index,
         status: seg.status,
         label: segmentStatusLabel(seg.status),
-        lastEvent: last ? (TIMELINE_EVENT_LABEL[last.event_type] ?? last.event_type) : null,
+        lastEvent: last ? (TIMELINE_EVENT_LABEL[last.event_type] ?? 'Peristiwa pesanan tercatat') : null,
         lastEventAt: last?.created_at ?? null,
       }
     })

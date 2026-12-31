@@ -4,6 +4,7 @@ import { Plus, Edit, Trash2, Package, Loader2, X, CheckCircle2, Clock, Award } f
 import { useState, useEffect } from "react";
 import { addPackageAction, updatePackageAction, deletePackageAction, getPackagesAction } from "./actions";
 import { toast } from "@/utils/toast";
+import ConfirmDialog from "@/components/actions/admin/ConfirmDialog";
 
 const formatDuration = (hours: number) => `${hours || 0} Jam`;
 
@@ -16,6 +17,8 @@ export default function AdminPackagesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PackageRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -89,9 +92,10 @@ export default function AdminPackagesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    const isConfirmed = await toast.confirm("Konfirmasi Hapus", "Apakah Anda yakin ingin menghapus paket layanan ini?");
-    if (!isConfirmed) return;
+    setDeleting(true);
     const result = await deletePackageAction(id);
+    setDeleting(false);
+    setPendingDelete(null);
     if (result.success) {
       toast.success("Paket layanan berhasil dihapus");
       fetchPackages();
@@ -219,18 +223,22 @@ export default function AdminPackagesPage() {
                     <div className="w-10 h-10 rounded flex items-center justify-center bg-page border border-line text-ink">
                       <Package size={20} />
                     </div>
-                    <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
+                        type="button"
                         onClick={() => handleOpenEdit(pkg)}
-                        className="p-1.5 rounded text-muted hover:text-ink hover:bg-page transition-colors cursor-pointer border border-transparent hover:border-line"
+                        aria-label={`Ubah ${pkg.name ?? "paket"}`}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-base font-semibold text-ink transition-colors cursor-pointer hover:bg-brand-soft"
                       >
-                        <Edit size={16} />
+                        <Edit size={16} /> Ubah
                       </button>
                       <button
-                        onClick={() => handleDelete(pkg.id ?? "")}
-                        className="p-1.5 rounded text-muted hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer border border-transparent hover:border-line"
+                        type="button"
+                        onClick={() => setPendingDelete(pkg)}
+                        aria-label={`Hapus ${pkg.name ?? "paket"}`}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control border border-danger bg-surface px-3 text-base font-semibold text-danger transition-colors cursor-pointer hover:bg-danger-soft"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={16} /> Hapus
                       </button>
                     </div>
                   </div>
@@ -260,6 +268,17 @@ export default function AdminPackagesPage() {
       </div>
 
       {/* Modal Form */}
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Hapus Paket Layanan Ini?"
+        description={`${pendingDelete?.name ?? "Paket ini"} dihapus dan tidak dapat dipilih pemesan baru. Pesanan lama yang memakai paket ini tetap tercatat.`}
+        confirmLabel="Hapus Paket"
+        danger
+        pending={deleting}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => { if (pendingDelete?.id) void handleDelete(pendingDelete.id); }}
+      />
+
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
           <div className="bg-white rounded-control shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-line">
