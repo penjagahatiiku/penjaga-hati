@@ -188,7 +188,7 @@ export default async function AdminPesananPage() {
                   <div className="text-left sm:text-right shrink-0">
                     <p className="text-sm font-bold text-danger">Menunggu {formatWaitAge(age)}</p>
                     <p className="text-sm font-medium text-muted">{SLA_LABEL[state]}</p>
-                    <div className="mt-2 flex flex-col items-start gap-2 sm:items-end">
+                    <div className="mt-2 flex w-full flex-col items-stretch gap-2 sm:w-auto sm:items-end">
                       <AdminOrderActionButtons
                         orderId={seg.order_id}
                         status={seg.orders?.status ?? "waiting_mitra"}
