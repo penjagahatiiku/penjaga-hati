@@ -167,5 +167,14 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  // Halaman terproteksi tidak boleh di-cache browser/CDN: sesudah
+  // logout, tombol Back / muat ulang harus menabrak gerbang sesi,
+  // bukan menyajikan HTML pesanan lama.
+  if (isOwnerPath || isAdminPath || isMitraPath || isUserPath) {
+    supabaseResponse.headers.set(
+      'Cache-Control',
+      'no-store, no-cache, must-revalidate, private',
+    )
+  }
   return supabaseResponse
 }

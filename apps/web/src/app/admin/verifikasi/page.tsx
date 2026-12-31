@@ -182,6 +182,21 @@ export default function AdminVerifikasiPage() {
   const effectiveId = visible.some((p) => p.id === selectedId) ? selectedId : visible[0]?.id ?? null;
   const selected = payments.find((p) => p.id === effectiveId) ?? null;
 
+  // Sesudah verifikasi/tolak sukses: ubah state lokal SEKETIKA agar
+  // panel tidak sesaat tetap "Menunggu Verifikasi", lalu muat ulang
+  // dari server untuk angka final.
+  const handleProcessed = (paymentId: string, nextStatus: string) => {
+    setPayments((prev) =>
+      prev.map((p) =>
+        p.id === paymentId
+          ? { ...p, status: nextStatus, verified_at: nextStatus === "verified" ? new Date().toISOString() : p.verified_at }
+          : p,
+      ),
+    );
+    setNow(new Date());
+    void load();
+  };
+
   const handleSelect = (id: string) => {
     setSelectedId(id);
     if (window.innerWidth < 1024) {
@@ -359,8 +374,8 @@ export default function AdminVerifikasiPage() {
 
               {isPending(selected) ? (
                 <div className="mt-auto flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
-                  <RejectPaymentButton paymentId={selected.id} onSuccess={() => void load()} />
-                  <VerifyPaymentButton paymentId={selected.id} orderId={selected.order_id} onSuccess={() => void load()} />
+                  <RejectPaymentButton paymentId={selected.id} onSuccess={() => handleProcessed(selected.id, "rejected")} />
+                  <VerifyPaymentButton paymentId={selected.id} orderId={selected.order_id} onSuccess={() => handleProcessed(selected.id, "verified")} />
                 </div>
               ) : (
                 <div className="mt-auto flex items-center gap-2 rounded-lg border border-line bg-page p-3 text-sm text-muted">

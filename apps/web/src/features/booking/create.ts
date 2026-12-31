@@ -202,7 +202,10 @@ export async function createOrderForUser(
       starts_at: new Date(startsAt).toISOString(),
       ends_at: new Date(endsAt).toISOString(),
       mitra_id: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? validatedData.mitraId : null,
-      status: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? 'diterima' : 'menunggu_mitra',
+      // Manual customer: mitra pilihan belum menerima. Segmen
+      // 'ditawarkan' tanpa offered_at; tawaran resmi + batas terima
+      // baru dimulai sesudah pembayaran terverifikasi.
+      status: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? 'ditawarkan' : 'menunggu_mitra',
       assignment_source: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? 'manual_customer' : null,
       customer_price_share: seg.customerPriceShare,
       mitra_earning: seg.mitraEarning,

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "@/utils/auth/admin";
 import AdminOrdersTable, { type AdminOrderRow } from "./AdminOrdersTable";
+import QueueAutoRefresh from "./QueueAutoRefresh";
+import RetryDispatchButton from "./RetryDispatchButton";
 import { queueAgeMinutes, slaState, formatWaitAge, SLA_LABEL, EXHAUSTED_REASON_LABEL, parseEscalationSettings } from "@/utils/server/escalation";
 
 export const revalidate = 0; // Fetch real-time data on every request
@@ -30,7 +32,7 @@ export default async function AdminPesananPage() {
       mitras:mitra_id (id, user_id, users!mitras_user_id_fkey(full_name, phone)),
       hospitals:hospital_id (name, address, latitude, longitude),
       service_packages:package_id (name, base_price),
-      payments (id, status, amount, method, proof_of_transfer_url, created_at)
+      payments (id, status, amount, method, proof_of_transfer_url, created_at, verified_at)
     `)
     .order("created_at", { ascending: false });
 
@@ -148,6 +150,7 @@ export default async function AdminPesananPage() {
       </div>
 
       {/* Antrean segmen exhausted: urutan pertama, umur tunggu dan SLA tampil */}
+      <QueueAutoRefresh />
       {queue.length > 0 && (
         <section aria-label="Antrean segmen belum ada mitra" className="rounded-card border border-line bg-danger-soft p-5">
           <div className="flex items-center gap-3 mb-1">
@@ -182,6 +185,9 @@ export default async function AdminPesananPage() {
                   <div className="text-left sm:text-right shrink-0">
                     <p className="text-sm font-bold text-danger">Menunggu {formatWaitAge(age)}</p>
                     <p className="text-sm font-medium text-muted">{SLA_LABEL[state]}</p>
+                    <div className="mt-2">
+                      <RetryDispatchButton orderId={seg.order_id} segmentId={seg.id} />
+                    </div>
                   </div>
                 </li>
               );

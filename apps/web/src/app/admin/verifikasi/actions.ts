@@ -5,6 +5,7 @@ import { requireAdmin } from "@/utils/auth/admin";
 import { runSegmentDispatch, runExhaustedEscalation } from "@/utils/server/segmentDispatch";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { parseOfferTimeoutMinutes, offerExpiresAt, OFFER_TIMEOUT_SETTING_KEY } from "@/utils/server/offer";
 
 /**
  * Dispatch segmen segera sesudah pembayaran terverifikasi (best-effort):
@@ -147,6 +148,27 @@ export async function verifyPaymentAction(paymentId: string) {
       });
       if (timelineError) console.error('Timeline pembayaran gagal:', timelineError.message);
     }
+
+    // 5b. Mitra pilihan manual customer: tawaran resmi baru dimulai
+    // sekarang (pembayaran terverifikasi), bukan saat booking. Beri
+    // offered_at + batas terima agar mitra benar-benar bisa accept.
+    const { data: offerSetting } = await adminClient
+      .from('system_settings').select('setting_value')
+      .eq('setting_key', OFFER_TIMEOUT_SETTING_KEY).maybeSingle();
+    const offeredAt = new Date();
+    await adminClient.from('order_segments')
+      .update({
+        offered_at: offeredAt.toISOString(),
+        offer_expires_at: offerExpiresAt(
+          offeredAt,
+          parseOfferTimeoutMinutes(offerSetting?.setting_value),
+        ).toISOString(),
+        updated_at: offeredAt.toISOString(),
+      })
+      .eq('order_id', payment.order_id)
+      .eq('assignment_source', 'manual_customer')
+      .eq('status', 'ditawarkan')
+      .is('offered_at', null);
 
     // 6. Dispatch segmen segera (best-effort, tidak menggagalkan
     // verifikasi): kandidat ditawari sekarang; tanpa kandidat layak

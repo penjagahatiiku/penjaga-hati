@@ -96,6 +96,7 @@ export const SEGMENT_STATUS_LABEL: Record<string, string> = {
   // Turunan tampil saja (deriveSegmentDisplayStatus), tidak pernah
   // ditulis ke DB: mitra sudah menerima tetapi shift belum mulai.
   berikutnya: 'Shift Berikutnya',
+  menunggu_pembayaran: 'Menunggu Verifikasi Pembayaran',
   // Pemetaan baca istilah Bagian 5.4 / data lama, jangan ditulis lagi:
   unassigned: 'Belum Ada Mitra',
   offered: 'Ditawarkan ke Mitra',
@@ -152,6 +153,15 @@ export function deriveSegmentDisplayStatus(input: {
   if (!segment) return segment
   if (['selesai', 'batal', 'tidak_datang'].includes(segment)) return segment
   const order = normalizeOrderStatus(input.orderStatus)
+  // Pilihan manual customer belum berarti mitra menerima: sebelum
+  // pembayaran terverifikasi (order masih pending/verifying) segmen
+  // ditawarkan/diterima lama tampil menunggu verifikasi pembayaran.
+  if (
+    ['pending_payment', 'verifying_payment'].includes(order) &&
+    ['ditawarkan', 'diterima'].includes(segment)
+  ) {
+    return 'menunggu_pembayaran'
+  }
   if (order === 'completed' || order === 'service_done') return 'selesai'
   if (order === 'cancelled' || order === 'rejected') return 'batal'
   const startsMs = input.startsAt ? new Date(input.startsAt).getTime() : Number.NaN
@@ -283,6 +293,7 @@ const SEGMENT_STATUS_TONE: Record<string, StatusTone> = {
   tidak_datang: 'danger',
   batal: 'danger',
   berikutnya: 'neutral',
+  menunggu_pembayaran: 'warning',
 }
 
 export function segmentStatusTone(status: string | null | undefined): StatusTone {

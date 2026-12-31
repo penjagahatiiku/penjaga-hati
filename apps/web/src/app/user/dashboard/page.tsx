@@ -173,7 +173,7 @@ export default async function UserDashboard({
       ["berlangsung", "berangkat", "tiba", "serah_terima", "diterima"].includes(status),
     );
     const next = shown.find(({ status }) =>
-      ["menunggu_mitra", "ditawarkan", "berikutnya"].includes(status),
+      ["menunggu_mitra", "ditawarkan", "berikutnya", "menunggu_pembayaran"].includes(status),
     );
     const picked = running ?? next;
     if (!picked) return null;

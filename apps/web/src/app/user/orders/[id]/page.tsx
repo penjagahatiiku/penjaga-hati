@@ -32,6 +32,11 @@ import { describeMitraLocation } from "@/utils/geo/locationTransparency";
 import { signOrderPhotoRows } from "@/utils/server/orderPhotos";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
+import { getMitraReviewSummary } from "@/utils/server/mitraRating";
+
+// Data pesanan tidak boleh tersaji dari cache sesudah sesi berakhir.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 function first<T>(value: T | T[] | null | undefined): T | null {
   if (!value) return null;
@@ -45,6 +50,7 @@ type SegmentRow = {
   starts_at: string;
   ends_at: string;
   mitra_id: string | null;
+  assignment_source: string | null;
   customer_price_share: number | null;
 };
 
@@ -116,7 +122,7 @@ export default async function OrderDetailPage({
   const [{ data: segmentData }, { data: cancellation }, { data: photoData }] = await Promise.all([
     admin
       .from("order_segments")
-      .select("id, segment_index, status, starts_at, ends_at, mitra_id, customer_price_share")
+      .select("id, segment_index, status, starts_at, ends_at, mitra_id, assignment_source, customer_price_share")
       .eq("order_id", order.id)
       .order("segment_index", { ascending: true }),
     admin
@@ -171,6 +177,12 @@ export default async function OrderDetailPage({
     segments.find((segment) => segment.mitra_id)?.mitra_id ??
     null;
 
+  // Rating sama seperti kartu pilihan manual (RPC get_available_mitras):
+  // diturunkan live dari reviews terpublikasi, bukan cache average_rating.
+  const orderMitraRating = orderMitra?.id
+    ? await getMitraReviewSummary(admin, orderMitra.id)
+    : null;
+
   const mitraLocation =
     orderMitra && ["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(order.status)
       ? describeMitraLocation({
@@ -196,8 +208,10 @@ export default async function OrderDetailPage({
       time: `${formatTanggalJamWib(segment.starts_at)} sampai ${formatTanggalJamWib(segment.ends_at)}`,
       actor: mitraName ? `Mitra ${mitraName}` : "Belum ada mitra",
       description:
-        status === "ditawarkan"
-          ? "Tawaran terkirim, mitra belum menerima. Ini berbeda dari mitra menerima."
+        status === "menunggu_pembayaran"
+          ? "Menunggu verifikasi pembayaran. Mitra pilihan Anda belum menerima tugas ini."
+          : status === "ditawarkan"
+            ? "Tawaran terkirim, mitra belum menerima. Ini berbeda dari mitra menerima."
           : status === "menunggu_mitra"
             ? "Menunggu penugasan mitra untuk shift ini."
             : status === "berikutnya"
@@ -328,8 +342,8 @@ export default async function OrderDetailPage({
                   {orderMitraUser?.full_name ? (
                     <p className="mt-3 text-base leading-relaxed text-muted">
                       Mitra pesanan: {orderMitraUser.full_name}
-                      {orderMitra?.average_rating
-                        ? `, rating ${orderMitra.average_rating} dari ulasan tercatat`
+                      {orderMitraRating && orderMitraRating.totalReviews > 0
+                        ? `, rating ${Number(orderMitraRating.averageRating).toFixed(1)} (${orderMitraRating.totalReviews} ulasan)`
                         : ", belum ada ulasan tercatat"}
                       .
                     </p>

@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/States";
 import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
 
-export type AdminOrderPayment = { id?: string; status?: string | null; amount?: number | null; proof_of_transfer_url?: string | null; method?: string | null; created_at?: string | null };
+export type AdminOrderPayment = { id?: string; status?: string | null; amount?: number | null; proof_of_transfer_url?: string | null; method?: string | null; created_at?: string | null; verified_at?: string | null };
 export type AdminOrderRow = {
   id: string;
   order_number?: string | null;
@@ -63,7 +63,7 @@ export default function AdminOrdersTable({
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Tick semenit agar umur/SLA menunggu tidak basi saat halaman terbuka.
   useEffect(() => {
-    const timer = setInterval(() => setNowMs(Date.now()), 60_000);
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -85,10 +85,13 @@ export default function AdminOrdersTable({
     }).format(val);
   };
 
-  // SLA: waktu tunggu mitra sejak pesanan dibuat (menit).
+  // SLA segmen tanpa mitra dihitung sejak pembayaran terverifikasi
+  // (bukan sejak pesanan dibuat); tick 30 detik agar tidak basi.
   const slaInfo = (order: AdminOrderRow) => {
-    if (!order.created_at) return null;
-    const ageMin = (nowMs - new Date(order.created_at).getTime()) / 60000;
+    const payment = Array.isArray(order.payments) ? order.payments[0] : order.payments;
+    const since = payment?.verified_at;
+    if (!since) return null;
+    const ageMin = (nowMs - new Date(since).getTime()) / 60000;
     if (ageMin < 0) return null;
     const remain = Math.round(slaMinutes - ageMin);
     return { ageMin: Math.round(ageMin), remain, overdue: remain < 0 };
@@ -102,7 +105,7 @@ export default function AdminOrdersTable({
         <Clock size={12} /> Lewat SLA {Math.abs(s.remain)} mnt
       </span>
     ) : (
-      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[13px] font-medium ${s.remain <= Math.max(5, Math.floor(slaMinutes / 3)) ? "bg-line text-orange-800 border border-orange-200" : "bg-success-soft text-success border border-line"}`} title={`Batas penerimaan mitra: ${slaMinutes} menit sejak pesanan dibuat`}>
+      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[13px] font-medium ${s.remain <= Math.max(5, Math.floor(slaMinutes / 3)) ? "bg-line text-orange-800 border border-orange-200" : "bg-success-soft text-success border border-line"}`} title={`Batas penugasan mitra: ${slaMinutes} menit sejak pembayaran terverifikasi`}>
         <Clock size={12} /> Sisa SLA {s.remain} mnt
       </span>
     );

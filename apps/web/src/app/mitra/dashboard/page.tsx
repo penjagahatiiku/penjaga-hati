@@ -127,7 +127,7 @@ export default async function MitraDashboardPage() {
       startsAt: seg.starts_at,
       now,
     });
-  const offers = segments.filter((seg) => shownStatus(seg) === "ditawarkan");
+  const offers = segments.filter((seg) => shownStatus(seg) === "ditawarkan" && orders.get(seg.order_id)?.status === "waiting_mitra");
   const running = segments.filter((seg) =>
     ["berangkat", "tiba", "berlangsung", "serah_terima", "diterima"].includes(shownStatus(seg)),
   );

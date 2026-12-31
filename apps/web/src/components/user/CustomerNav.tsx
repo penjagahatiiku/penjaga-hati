@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 
 /**
@@ -11,7 +11,6 @@ import { createClient } from "@/utils/supabase/client";
  */
 export default function CustomerNav() {
   const pathname = usePathname();
-  const router = useRouter();
 
   const items = [
     { href: "/user/dashboard", label: "Beranda", active: pathname === "/user/dashboard" },
@@ -26,8 +25,9 @@ export default function CustomerNav() {
   async function handleLogout() {
     const supabase = createClient();
     await supabase.auth.signOut();
-    router.push("/");
-    router.refresh();
+    // Navigasi keras: buang RSC/cache halaman terproteksi agar
+    // detail pesanan tidak tetap tampil sesudah sesi berakhir.
+    window.location.replace("/auth/login");
   }
 
   const itemClass = (active: boolean) =>

@@ -36,6 +36,18 @@ describe('derivasi label segmen tampil', () => {
     expect(segmentTimelineState('selesai')).toBe('selesai')
     expect(segmentTimelineState('batal')).toBe('gagal')
   })
+  it('mitra manual sebelum pembayaran terverifikasi belum menerima', () => {
+    for (const orderStatus of ['pending_payment', 'verifying_payment']) {
+      const shown = deriveSegmentDisplayStatus({
+        segmentStatus: 'diterima', orderStatus, startsAt: '2027-01-07T02:00:00Z', now,
+      })
+      expect(shown).toBe('menunggu_pembayaran')
+      expect(segmentStatusLabel(shown)).toBe('Menunggu Verifikasi Pembayaran')
+    }
+    expect(deriveSegmentDisplayStatus({
+      segmentStatus: 'ditawarkan', orderStatus: 'waiting_mitra', startsAt: '2027-01-07T02:00:00Z', now,
+    })).toBe('ditawarkan')
+  })
   it('segmen yang sudah mulai tetap apa adanya', () => {
     expect(deriveSegmentDisplayStatus({
       segmentStatus: 'berlangsung', orderStatus: 'in_progress', startsAt: '2026-12-31T02:00:00Z', now,
