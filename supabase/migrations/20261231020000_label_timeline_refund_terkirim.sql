@@ -1,6 +1,29 @@
 -- Label timeline refund: RPC lama menulis event 'cancelled' sehingga
 -- timeline menampilkan "Pesanan dibatalkan" dua kali. Event baru
 -- 'refund_processed'; baris lama dibetulkan. Idempotent.
+--
+-- Constraint check_event_type (terakhir ditulis PR-18) belum mengenal
+-- 'refund_processed' sehingga backfill di bawah gagal 23514. Tulis ulang
+-- constraint dengan SELURUH event lama PR-18 ditambah event yang sudah
+-- ditulis kode tetapi belum terdaftar: 'refund_processed',
+-- 'consent_recorded', 'dispatch_retry', 'whatsapp_booking_notification'
+-- (insert ketiganya selama ini ditolak diam-diam oleh constraint).
+ALTER TABLE public.order_timeline
+  DROP CONSTRAINT IF EXISTS check_event_type,
+  DROP CONSTRAINT IF EXISTS order_timeline_event_type_check;
+ALTER TABLE public.order_timeline
+  ADD CONSTRAINT check_event_type CHECK (
+    event_type IN (
+      'created', 'payment_pending', 'payment_verified', 'payment_rejected',
+      'mitra_assigned', 'mitra_accepted', 'mitra_rejected', 'mitra_offer_expired',
+      'in_transit', 'arrived', 'in_progress', 'completed', 'cancelled', 'reviewed',
+      'rescheduled', 'admin_status_change', 'owner_status_change',
+      'dispatch_exhausted', 'dispatch_escalated', 'dispatch_retry',
+      'handover_checkin', 'handover_escalated',
+      'refund_processed', 'consent_recorded', 'whatsapp_booking_notification'
+    )
+  );
+
 CREATE OR REPLACE FUNCTION public.process_refund_transaction(
   p_order_id uuid, p_actor_id uuid, p_proof_path text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
