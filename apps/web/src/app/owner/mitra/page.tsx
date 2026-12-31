@@ -2,12 +2,16 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/utils/auth/admin";
 import MitraActionButtons from "./MitraActionButtons";
+import { isMitraVerified } from "@/utils/server/mitraDocuments";
+import { getMitraReviewSummaries } from "@/utils/server/mitraRating";
 import { Star, ShieldAlert, ShieldCheck, CheckCircle2, UserCircle2, Clock } from "lucide-react";
 
 export const revalidate = 0;
 
 type OwnerMitraRow = {
-  id: string; is_verified: boolean | null; bio: string | null; experience: string | null;
+  id: string; is_verified: boolean | null; verified_effective?: boolean; total_reviews?: number;
+  bank_name?: string | null; bank_account_number?: string | null; bank_account_name?: string | null;
+  bio: string | null; experience: string | null;
   specialization: string | null; rating: number | null; total_orders_completed: number | null;
   users: { id: string; full_name: string | null; email: string | null; phone: string | null; is_active: boolean | null } | { id: string; full_name: string | null; email: string | null; phone: string | null; is_active: boolean | null }[] | null;
 };
@@ -31,15 +35,35 @@ export default async function OwnerMitraPage({
   // Fetch all mitras
   const { data: mitras, error } = await adminClient
     .from("mitras")
-    .select("id, is_verified, bio, experience, specialization, rating, total_orders_completed, users (id, full_name, email, phone, is_active)")
+    .select("id, is_verified, bio, experience, specialization, rating, total_orders_completed, bank_name, bank_account_number, bank_account_name, users (id, full_name, email, phone, is_active)")
     .order("created_at", { ascending: false });
 
   if (error) {
     console.error("Gagal mengambil data mitra:", error);
   }
 
-  // Filter and search mitras in memory
-  const allMitras = (mitras || []) as unknown as OwnerMitraRow[];
+  // Label terverifikasi + rating diturunkan dari dokumen dan reviews
+  // terpublikasi, sama seperti daftar mitra admin (temuan 31 Des 2026).
+  const mitraRows = (mitras || []) as unknown as OwnerMitraRow[];
+  const mitraIds = mitraRows.map((m) => m.id);
+  const [{ data: mitraDocs }, reviewSummaries] = await Promise.all([
+    mitraIds.length
+      ? adminClient.from("mitra_documents")
+          .select("mitra_id, document_type, verification_status, expires_at")
+          .in("mitra_id", mitraIds)
+      : Promise.resolve({ data: [] }),
+    getMitraReviewSummaries(adminClient, mitraIds),
+  ]);
+  const allMitras = mitraRows.map((m) => ({
+    ...m,
+    verified_effective: isMitraVerified(
+      m.is_verified,
+      (mitraDocs ?? []).filter((doc) => doc.mitra_id === m.id),
+      m,
+    ),
+    rating: reviewSummaries.get(m.id)?.averageRating ?? null,
+    total_reviews: reviewSummaries.get(m.id)?.totalReviews ?? 0,
+  }));
   const filteredMitras = allMitras.filter((m) => {
     const user = Array.isArray(m.users) ? m.users[0] : m.users;
     if (!user) return false;
@@ -51,9 +75,9 @@ export default async function OwnerMitraPage({
 
     // Filter match
     if (filter === "pending") {
-      return queryMatch && !m.is_verified;
+      return queryMatch && !m.verified_effective;
     } else if (filter === "verified") {
-      return queryMatch && m.is_verified && user.is_active;
+      return queryMatch && m.verified_effective && user.is_active;
     } else if (filter === "suspended") {
       return queryMatch && !user.is_active;
     }
@@ -163,12 +187,12 @@ export default async function OwnerMitraPage({
                           <div className="flex items-center gap-1.5">
                             {/* Verification Badge */}
                             <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                              m.is_verified 
+                              m.verified_effective
                                 ? 'bg-success/10 text-success' 
                                 : 'bg-warning/10 text-warning animate-pulse'
                             }`}>
-                              {m.is_verified ? <ShieldCheck size={10} /> : <Clock size={10} />}
-                              {m.is_verified ? 'Terverifikasi' : 'Menunggu'}
+                              {m.verified_effective ? <ShieldCheck size={10} /> : <Clock size={10} />}
+                              {m.verified_effective ? 'Terverifikasi' : 'Menunggu'}
                             </span>
 
                             {/* Active Status Badge */}
@@ -185,7 +209,7 @@ export default async function OwnerMitraPage({
                           {/* Rating and Orders */}
                           <div className="flex items-center gap-2 text-sm text-muted font-medium">
                             <span className="flex items-center gap-0.5 text-warning font-bold">
-                              <Star size={12} fill="currentColor" /> {m.rating || "0.0"}
+                              <Star size={12} fill="currentColor" /> {m.rating ?? "Belum ada"} ({m.total_reviews ?? 0} ulasan)
                             </span>
                             <span>•</span>
                             <span>{m.total_orders_completed || 0} Selesai</span>
@@ -209,7 +233,7 @@ export default async function OwnerMitraPage({
                           <MitraActionButtons
                             mitraId={m.id}
                             userId={user.id}
-                            isVerified={m.is_verified ?? false}
+                            isVerified={m.verified_effective ?? false}
                             isActive={user.is_active ?? false}
                             ownerId={ownerId}
                           />

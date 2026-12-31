@@ -49,6 +49,9 @@ const APPROVED = ["verified", "completed"];
 const isPending = (p: PaymentRow) => PENDING.includes(p.status);
 const isApproved = (p: PaymentRow) => APPROVED.includes(p.status);
 const shortId = (id?: string | null) => `#${(id || "").slice(0, 8).toUpperCase()}`;
+// Nomor pesanan penuh sama seperti yang dilihat customer (PGH-...);
+// kode pendek dari UUID hanya cadangan bila order_number kosong.
+const orderLabel = (p: PaymentRow) => p.orders?.order_number ?? shortId(p.orders?.id || p.order_id);
 const nameOf = (value: { full_name?: string | null; name?: string | null } | { full_name?: string | null; name?: string | null }[] | null | undefined) => (Array.isArray(value) ? (value[0]?.full_name ?? value[0]?.name) : (value?.full_name ?? value?.name));
 
 function StatusBadge({ status }: { status: string }) {
@@ -97,7 +100,8 @@ function ProofImage({ payment }: { payment: PaymentRow }) {
         src={path}
         width={1200}
         height={900}
-        alt={`Bukti transfer ${shortId(payment.order_id)}`}
+        alt={`Bukti transfer ${orderLabel(payment)}`}
+        unoptimized
         onError={() => setFailedId(payment.id)}
         className="max-h-[420px] w-full object-contain p-2"
       />
@@ -113,6 +117,12 @@ export default function AdminVerifikasiPage() {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const loadedOnce = useRef(false);
+  // Tick agar label "menunggu N menit" tidak basi saat halaman terbuka.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -171,6 +181,21 @@ export default function AdminVerifikasiPage() {
 
   const effectiveId = visible.some((p) => p.id === selectedId) ? selectedId : visible[0]?.id ?? null;
   const selected = payments.find((p) => p.id === effectiveId) ?? null;
+
+  // Sesudah verifikasi/tolak sukses: ubah state lokal SEKETIKA agar
+  // panel tidak sesaat tetap "Menunggu Verifikasi", lalu muat ulang
+  // dari server untuk angka final.
+  const handleProcessed = (paymentId: string, nextStatus: string) => {
+    setPayments((prev) =>
+      prev.map((p) =>
+        p.id === paymentId
+          ? { ...p, status: nextStatus, verified_at: nextStatus === "verified" ? new Date().toISOString() : p.verified_at }
+          : p,
+      ),
+    );
+    setNow(new Date());
+    void load();
+  };
 
   const handleSelect = (id: string) => {
     setSelectedId(id);
@@ -268,7 +293,7 @@ export default function AdminVerifikasiPage() {
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-sm font-bold text-ink">{shortId(p.orders?.id || p.order_id)}</span>
+                            <span className="font-mono text-sm font-bold text-ink">{orderLabel(p)}</span>
                             <StatusBadge status={p.status} />
                           </div>
                           <p className="mt-1 truncate text-[13px] font-medium text-ink">{nameOf(p.orders?.users) || "Tanpa Nama"}</p>
@@ -276,7 +301,7 @@ export default function AdminVerifikasiPage() {
                             {formatRupiah(p.amount)} · {METODE_LABEL[(p.method ?? "").toLowerCase()] ?? "Transfer Bank"} · {formatTanggalJamWib(p.created_at)}
                           </p>
                           {isPending(p) ? (
-                            <p className="mt-0.5 text-[13px] font-semibold text-warning">{formatUmurMenunggu(p.created_at)}</p>
+                            <p className="mt-0.5 text-[13px] font-semibold text-warning">{formatUmurMenunggu(p.created_at, now)}</p>
                           ) : null}
                           {p.duplicate_flag && <span className="mt-1 inline-flex items-center gap-1 rounded border border-line bg-danger-soft px-1.5 py-0.5 text-[13px] font-bold text-danger"><AlertTriangle size={10} /> Bukti/nominal sama</span>}
                         </div>
@@ -300,10 +325,10 @@ export default function AdminVerifikasiPage() {
               <div className="flex flex-col gap-3 border-b border-line pb-5 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <h2 className="text-xl font-bold text-ink">
-                    Pesanan <span className="font-mono">{shortId(selected.orders?.id || selected.order_id)}</span>
+                    Pesanan <span className="font-mono">{orderLabel(selected)}</span>
                   </h2>
                   <p className="mt-1 text-sm text-muted">
-                    Diunggah {formatTanggalJamWib(selected.created_at)} · {formatUmurMenunggu(selected.created_at)}
+                    Diunggah {formatTanggalJamWib(selected.created_at)} · {formatUmurMenunggu(selected.created_at, now)}
                   </p>
                 </div>
                 <div className="text-left sm:text-right">
@@ -329,7 +354,7 @@ export default function AdminVerifikasiPage() {
                     {selected.bank_name_from && <div className="flex justify-between gap-3"><dt className="text-muted">Bank Pengirim</dt><dd className="text-right font-medium text-ink">{selected.bank_name_from}</dd></div>}
                     {selected.bank_account_name_from && <div className="flex justify-between gap-3"><dt className="text-muted">Nama Pengirim</dt><dd className="text-right font-medium text-ink">{selected.bank_account_name_from}</dd></div>}
                     {selected.reference_number && <div className="flex justify-between gap-3"><dt className="text-muted">Referensi</dt><dd className="text-right font-medium text-ink">{selected.reference_number}</dd></div>}
-                    {selected.verified_at && <div className="flex justify-between gap-3"><dt className="text-muted">Diverifikasi</dt><dd className="text-right font-medium text-ink">{new Date(selected.verified_at).toLocaleDateString("id-ID")}</dd></div>}
+                    {selected.verified_at && <div className="flex justify-between gap-3"><dt className="text-muted">Diverifikasi</dt><dd className="text-right font-medium text-ink">{formatTanggalJamWib(selected.verified_at)}</dd></div>}
                   </dl>
                 </div>
               </div>
@@ -349,8 +374,8 @@ export default function AdminVerifikasiPage() {
 
               {isPending(selected) ? (
                 <div className="mt-auto flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
-                  <RejectPaymentButton paymentId={selected.id} onSuccess={() => void load()} />
-                  <VerifyPaymentButton paymentId={selected.id} orderId={selected.order_id} onSuccess={() => void load()} />
+                  <RejectPaymentButton paymentId={selected.id} onSuccess={() => handleProcessed(selected.id, "rejected")} />
+                  <VerifyPaymentButton paymentId={selected.id} orderId={selected.order_id} onSuccess={() => handleProcessed(selected.id, "verified")} />
                 </div>
               ) : (
                 <div className="mt-auto flex items-center gap-2 rounded-lg border border-line bg-page p-3 text-sm text-muted">

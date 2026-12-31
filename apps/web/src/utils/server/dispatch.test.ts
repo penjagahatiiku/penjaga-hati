@@ -122,6 +122,58 @@ describe('jendela coba ulang dan exhausted', () => {
     expect(decide('2026-12-26T09:45:00Z', 0)).toEqual({ action: 'exhaust' })
     expect(decide('2026-12-26T09:50:00Z', 1)).toEqual({ action: 'offer' })
   })
+  it('percobaan segera sesudah verifikasi: segmen mulai berhari-hari lagi tetap ditawarkan bila ada kandidat', () => {
+    // Verifikasi 31 Des, segmen mulai 3 Jan (>1 jam, jauh di masa depan):
+    // percobaan pertama tidak boleh ditunda jendela retry.
+    expect(
+      decideDispatch({
+        now: new Date('2026-12-31T08:00:00Z'),
+        startsAt: new Date('2027-01-03T01:00:00Z'),
+        nextRetryAt: null,
+        exhaustedAt: null,
+        candidateCount: 1,
+        settings,
+        immediateAttempt: true,
+      }),
+    ).toEqual({ action: 'offer' })
+  })
+  it('percobaan segera tanpa kandidat layak: exhausted ke antrean admin, bukan menunggu diam-diam', () => {
+    expect(
+      decideDispatch({
+        now: new Date('2026-12-31T08:00:00Z'),
+        startsAt: new Date('2027-01-04T01:00:00Z'),
+        nextRetryAt: null,
+        exhaustedAt: null,
+        candidateCount: 0,
+        settings,
+        immediateAttempt: true,
+      }),
+    ).toEqual({ action: 'exhaust' })
+  })
+  it('percobaan segera mengabaikan jadwal coba ulang yang belum jatuh tempo', () => {
+    const base = {
+      now: new Date('2026-12-26T08:02:00Z'),
+      startsAt,
+      nextRetryAt: new Date('2026-12-26T08:05:00Z'),
+      exhaustedAt: null,
+      settings,
+      immediateAttempt: true,
+    }
+    expect(decideDispatch({ ...base, candidateCount: 1 })).toEqual({ action: 'offer' })
+    expect(decideDispatch({ ...base, candidateCount: 0 })).toEqual({ action: 'exhaust' })
+  })
+  it('tanpa percobaan segera, segmen masa depan jauh tanpa kandidat tetap retry berkala (jalur cron)', () => {
+    expect(
+      decideDispatch({
+        now: new Date('2026-12-31T08:00:00Z'),
+        startsAt: new Date('2027-01-03T01:00:00Z'),
+        nextRetryAt: null,
+        exhaustedAt: null,
+        candidateCount: 0,
+        settings,
+      }),
+    ).toEqual({ action: 'retry_later', nextRetryAt: '2026-12-31T08:05:00.000Z' })
+  })
   it('segmen sudah exhausted tidak dicoba lagi oleh mesin', () => {
     expect(
       decideDispatch({

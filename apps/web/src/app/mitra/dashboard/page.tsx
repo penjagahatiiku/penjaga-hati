@@ -8,6 +8,7 @@ import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadg
 import { AvailabilityCard, OfferActions, OfferCountdown } from "@/components/mitra/MitraWidgets";
 import { formatHariIniWib, formatRupiah, formatTanggalJamWib } from "@/lib/format";
 import { distanceKmBetween, formatDistanceKm } from "@/utils/geo/distance";
+import { deriveSegmentDisplayStatus } from "@penjaga-hati/utils";
 
 /**
  * Beranda mitra (PR-30, Bagian 6.3). Urutan isi persis rencana:
@@ -119,9 +120,18 @@ export default async function MitraDashboardPage() {
     : { data: [] as OrderRow[] };
   const orders = new Map(((orderData ?? []) as OrderRow[]).map((order) => [order.id, order]));
 
-  const offers = segments.filter((seg) => seg.status === "ditawarkan");
-  const running = segments.filter((seg) => ["berangkat", "tiba", "berlangsung", "serah_terima"].includes(seg.status));
-  const upcoming = segments.filter((seg) => seg.status === "diterima");
+  const shownStatus = (seg: SegmentRow) =>
+    deriveSegmentDisplayStatus({
+      segmentStatus: seg.status,
+      orderStatus: orders.get(seg.order_id)?.status,
+      startsAt: seg.starts_at,
+      now,
+    });
+  const offers = segments.filter((seg) => shownStatus(seg) === "ditawarkan" && orders.get(seg.order_id)?.status === "waiting_mitra");
+  const running = segments.filter((seg) =>
+    ["berangkat", "tiba", "berlangsung", "serah_terima", "diterima"].includes(shownStatus(seg)),
+  );
+  const upcoming = segments.filter((seg) => shownStatus(seg) === "berikutnya");
   const focusSegment = running[0] ?? upcoming[0] ?? null;
   const pendapatanHariIni = (ledgerToday ?? []).reduce((sum, row) => sum + Number(row.amount ?? 0), 0);
   const hasBank = Boolean(mitra.bank_name?.trim() && mitra.bank_account_number?.trim() && mitra.bank_account_name?.trim());
@@ -141,7 +151,7 @@ export default async function MitraDashboardPage() {
           <h3 className="text-base font-bold text-ink">
             {hospital?.name ?? "Rumah sakit belum tercatat"} · Shift {seg.segment_index}
           </h3>
-          <SegmentStatusBadge status={seg.status} />
+          <SegmentStatusBadge status={shownStatus(seg)} />
           {order ? <OrderStatusBadge status={order.status} /> : null}
         </div>
         <dl className="mt-3 grid grid-cols-1 gap-2 text-base text-muted sm:grid-cols-2">

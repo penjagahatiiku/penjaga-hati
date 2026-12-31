@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { adminPost } from "@/utils/admin/api";
 import { 
@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/States";
 import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
 
-export type AdminOrderPayment = { id?: string; status?: string | null; amount?: number | null; proof_of_transfer_url?: string | null; method?: string | null; created_at?: string | null };
+export type AdminOrderPayment = { id?: string; status?: string | null; amount?: number | null; proof_of_transfer_url?: string | null; method?: string | null; created_at?: string | null; verified_at?: string | null };
 export type AdminOrderRow = {
   id: string;
   order_number?: string | null;
@@ -60,7 +60,12 @@ export default function AdminOrdersTable({
   const [dateFilter, setDateFilter] = useState("");
   const [page, setPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrderRow | null>(null);
-  const [nowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  // Tick semenit agar umur/SLA menunggu tidak basi saat halaman terbuka.
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Badge status satu kamus bersama (PR-21/27), label tidak mentah.
   const getStatusBadge = (status: string) => <OrderStatusBadge status={status} />;
@@ -80,10 +85,13 @@ export default function AdminOrdersTable({
     }).format(val);
   };
 
-  // SLA: waktu tunggu mitra sejak pesanan dibuat (menit).
+  // SLA segmen tanpa mitra dihitung sejak pembayaran terverifikasi
+  // (bukan sejak pesanan dibuat); tick 30 detik agar tidak basi.
   const slaInfo = (order: AdminOrderRow) => {
-    if (!order.created_at) return null;
-    const ageMin = (nowMs - new Date(order.created_at).getTime()) / 60000;
+    const payment = Array.isArray(order.payments) ? order.payments[0] : order.payments;
+    const since = payment?.verified_at;
+    if (!since) return null;
+    const ageMin = (nowMs - new Date(since).getTime()) / 60000;
     if (ageMin < 0) return null;
     const remain = Math.round(slaMinutes - ageMin);
     return { ageMin: Math.round(ageMin), remain, overdue: remain < 0 };
@@ -97,7 +105,7 @@ export default function AdminOrdersTable({
         <Clock size={12} /> Lewat SLA {Math.abs(s.remain)} mnt
       </span>
     ) : (
-      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[13px] font-medium ${s.remain <= Math.max(5, Math.floor(slaMinutes / 3)) ? "bg-line text-orange-800 border border-orange-200" : "bg-success-soft text-success border border-line"}`} title={`Batas penerimaan mitra: ${slaMinutes} menit sejak pesanan dibuat`}>
+      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[13px] font-medium ${s.remain <= Math.max(5, Math.floor(slaMinutes / 3)) ? "bg-line text-orange-800 border border-orange-200" : "bg-success-soft text-success border border-line"}`} title={`Batas penugasan mitra: ${slaMinutes} menit sejak pembayaran terverifikasi`}>
         <Clock size={12} /> Sisa SLA {s.remain} mnt
       </span>
     );
@@ -111,23 +119,32 @@ export default function AdminOrdersTable({
     return (a.dispatch?.activeLoad ?? 0) - (b.dispatch?.activeLoad ?? 0);
   });
 
-  // Stats calculation (dari state agar ikut berubah saat status diperbarui)
-  const stats = orders.reduce(
-    (acc, o) => {
-      if (["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(o.status)) acc.active += 1;
-      else if (o.status === "completed") acc.completed += 1;
-      else if (["pending_payment", "waiting_mitra"].includes(o.status)) acc.pending += 1;
-      else if (o.status === "cancelled") acc.cancelled += 1;
-      return acc;
-    },
-    { active: 0, completed: 0, pending: 0, cancelled: 0 }
-  );
-
-  const unassignedCount = orders.filter((o) => o.status === "waiting_mitra" && !o.mitra_id).length;
+  // Satu predikat per tab: filter, penghitung tab, dan kartu statistik
+  // membaca definisi yang sama dari data sebenarnya. verifying_payment
+  // termasuk menunggu (sebelumnya tidak terhitung di mana pun).
+  const TAB_PREDICATE: Record<string, (o: AdminOrderRow) => boolean> = {
+    all: () => true,
+    pending: (o) => ["pending_payment", "verifying_payment", "waiting_mitra"].includes(o.status),
+    unassigned: (o) => o.status === "waiting_mitra" && !o.mitra_id,
+    active: (o) => ["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(o.status),
+    completed: (o) => o.status === "completed",
+    cancelled: (o) => o.status === "cancelled",
+  };
+  const tabCount = (value: string) => orders.filter(TAB_PREDICATE[value]).length;
+  const stats = {
+    active: tabCount("active"),
+    completed: tabCount("completed"),
+    pending: tabCount("pending"),
+    cancelled: tabCount("cancelled"),
+  };
 
   // Filters application
   const filteredOrders = orders.filter((o) => {
-    const matchesDate = !dateFilter || (o.created_at ?? "").slice(0, 10) === dateFilter;
+    // Tanggal dibuat dalam hari WIB, bukan tanggal UTC mentah.
+    const createdWibDate = o.created_at
+      ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(o.created_at))
+      : "";
+    const matchesDate = !dateFilter || createdWibDate === dateFilter;
     if (!matchesDate) return false;
     const matchesSearch =
       (o.order_number ?? "").toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -136,20 +153,7 @@ export default function AdminOrdersTable({
       o.patient_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       o.hospitals?.name?.toLowerCase().includes(searchTerm.toLowerCase());
 
-    if (statusFilter === "pending") {
-      return matchesSearch && ["pending_payment", "waiting_mitra"].includes(o.status);
-    } else if (statusFilter === "unassigned") {
-      // Antrean admin: order menunggu mitra tanpa penugasan aktif (ADR-0001).
-      return matchesSearch && o.status === "waiting_mitra" && !o.mitra_id;
-    } else if (statusFilter === "active") {
-      return matchesSearch && ["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(o.status);
-    } else if (statusFilter === "completed") {
-      return matchesSearch && o.status === "completed";
-    } else if (statusFilter === "cancelled") {
-      return matchesSearch && o.status === "cancelled";
-    }
-
-    return matchesSearch;
+    return matchesSearch && (TAB_PREDICATE[statusFilter]?.(o) ?? true);
   });
 
   const PAGE_SIZE = 10;
@@ -207,11 +211,11 @@ export default function AdminOrdersTable({
           {[
             { label: "Semua", value: "all" },
             { label: "Menunggu", value: "pending" },
-            { label: `Tanpa Mitra (${unassignedCount})`, value: "unassigned" },
+            { label: "Tanpa Mitra", value: "unassigned" },
             { label: "Berlangsung", value: "active" },
             { label: "Selesai", value: "completed" },
             { label: "Batal", value: "cancelled" }
-          ].map((item) => (
+          ].map((item) => ({ ...item, label: `${item.label} (${tabCount(item.value)})` })).map((item) => (
             <button
               key={item.value}
               onClick={() => { setStatusFilter(item.value); setPage(1); }}
@@ -547,13 +551,7 @@ export default function AdminOrdersTable({
                         <div className="flex gap-4">
                           <span className="text-muted">Tanggal:</span>
                           <span className="text-muted">
-                            {new Date(payment.created_at ?? "").toLocaleDateString("id-ID", {
-                              day: "numeric",
-                              month: "long",
-                              year: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit"
-                            })}
+                            {formatTanggalJamWib(payment.created_at)}
                           </span>
                         </div>
                       </div>
@@ -586,7 +584,7 @@ export default function AdminOrdersTable({
             <div className="p-5 bg-page border-t border-line flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-[13px] text-muted">
-                  Dibuat pada: {new Date(selectedOrder.created_at ?? "").toLocaleString("id-ID", { day: 'numeric', month: 'long', year: 'numeric' })}
+                  Dibuat pada: {formatTanggalJamWib(selectedOrder.created_at)}
                 </span>
                 <span className="text-line">|</span>
                 <Link

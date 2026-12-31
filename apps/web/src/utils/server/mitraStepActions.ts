@@ -1,5 +1,6 @@
 import { orderPhotoPath } from './orderPhotos'
 import { decideHandover, type HandoverChecklist } from './offer'
+import { checkMitraStepTimeGate } from './mitraStepGate'
 import { createAdminClient } from '@/utils/supabase/admin'
 
 /**
@@ -30,7 +31,7 @@ export async function advanceMitraOrderStep(
     // Verify ownership
     const { data: order, error: orderError } = await adminClient
       .from('orders')
-      .select('id, mitra_id, status')
+      .select('id, mitra_id, status, start_datetime')
       .eq('id', orderId)
       .single()
 
@@ -54,6 +55,49 @@ export async function advanceMitraOrderStep(
     }
     if (!NEXT[order.status]?.includes(newStatus)) {
       return { success: false, error: `Transisi status tidak sah: ${order.status} ke ${newStatus}.` }
+    }
+
+    // Gerbang waktu (temuan 31 Des 2026): alur mitra tidak boleh
+    // dijalankan jauh sebelum jadwal shift. Jadwal diambil dari segmen
+    // mitra ini yang belum selesai; pesanan lama tanpa segmen memakai
+    // orders.start_datetime. Override admin/owner tidak lewat sini.
+    const { data: mySegments } = await adminClient
+      .from('order_segments')
+      .select('id, segment_index, status, starts_at, started_at')
+      .eq('order_id', orderId)
+      .eq('mitra_id', mitraId)
+      .order('segment_index', { ascending: true })
+    const currentSegment = (mySegments ?? []).find(
+      (seg) => !['selesai', 'batal', 'tidak_datang'].includes(seg.status),
+    ) ?? (mySegments ?? [])[(mySegments ?? []).length - 1]
+    let careStartedAt: Date | null = currentSegment?.started_at
+      ? new Date(currentSegment.started_at)
+      : null
+    if (newStatus === 'service_done' && !careStartedAt) {
+      // Catatan mulai lama: foto bukti langkah 'started'.
+      const { data: startedPhoto } = await adminClient
+        .from('order_photos')
+        .select('created_at')
+        .eq('order_id', orderId)
+        .eq('mitra_id', mitraId)
+        .eq('step', 'started')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (startedPhoto?.created_at) careStartedAt = new Date(startedPhoto.created_at)
+    }
+    const timeGate = checkMitraStepTimeGate({
+      newStatus,
+      now: new Date(),
+      shiftStartsAt: currentSegment?.starts_at
+        ? new Date(currentSegment.starts_at)
+        : order.start_datetime
+          ? new Date(order.start_datetime)
+          : null,
+      careStartedAt,
+    })
+    if (!timeGate.allowed) {
+      return { success: false, error: timeGate.error }
     }
 
     // Foto bukti wajib untuk langkah lapangan dan harus dari bucket order_photos.
@@ -169,6 +213,25 @@ export async function advanceMitraOrderStep(
       if (updateError) throw updateError
       if (!updatedRows || updatedRows.length === 0) {
         return { success: false, error: 'Status pesanan berubah. Muat ulang lalu coba lagi.' }
+      }
+    }
+
+    // Catat waktu tiba/mulai di segmen (bukti mulai pendampingan untuk
+    // gerbang Selesaikan). Best-effort: kegagalan tidak membatalkan
+    // transisi order yang sudah sah, foto 'started' jadi catatan cadangan.
+    if (currentSegment && (newStatus === 'arrived' || newStatus === 'in_progress')) {
+      const stamp = new Date().toISOString()
+      const { error: segmentStampError } = await adminClient
+        .from('order_segments')
+        .update(
+          newStatus === 'arrived'
+            ? { arrived_at: stamp, updated_at: stamp }
+            : { started_at: stamp, updated_at: stamp },
+        )
+        .eq('id', currentSegment.id)
+        .eq('mitra_id', mitraId)
+      if (segmentStampError) {
+        console.error('Catat waktu segmen error:', segmentStampError)
       }
     }
 

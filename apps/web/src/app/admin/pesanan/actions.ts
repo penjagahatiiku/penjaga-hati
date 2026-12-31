@@ -6,6 +6,9 @@ import { revalidatePath } from "next/cache";
 import { computeCancellationRefund } from "@/utils/server/refund";
 import { hasSegmentConflict } from "@/utils/server/segmentConflict";
 import { parseOfferTimeoutMinutes, offerExpiresAt, OFFER_TIMEOUT_SETTING_KEY } from "@/utils/server/offer";
+import { requireAdmin } from "@/utils/auth/admin";
+import { runSegmentDispatch, runExhaustedEscalation } from "@/utils/server/segmentDispatch";
+import { EXHAUSTED_REASON_LABEL } from "@/utils/server/escalation";
 
 // checkAndAutoCompleteOrders dipindah ke `@/utils/server/auto-complete`
 // (server-only internal; dulu ter-export dari file 'use server' ini).
@@ -393,7 +396,7 @@ export async function fetchAdminOrderDetailAction(orderId: string) {
     // Status perjalanan per segmen dari timeline segmen (PR-19).
     const [{ data: segments }, { data: timeline }, { data: cancellation }] = await Promise.all([
       adminClient.from('order_segments')
-        .select('id, segment_index, status, mitra_id, starts_at, ends_at, assignment_source, mitra_earning, mitras:mitra_id (users!mitras_user_id_fkey (full_name))')
+        .select('id, segment_index, status, mitra_id, starts_at, ends_at, assignment_source, mitra_earning, dispatch_attempts, dispatch_exhausted_at, dispatch_last_reason, mitras:mitra_id (users!mitras_user_id_fkey (full_name))')
         .eq('order_id', orderId).order('segment_index', { ascending: true }),
       adminClient.from('order_timeline')
         .select('event_type, created_at, details')
@@ -698,5 +701,97 @@ export async function markRefundProcessedAction(orderId: string, proofPath: stri
     return { success: true, data };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : "Gagal memproses refund." };
+  }
+}
+
+/**
+ * Coba dispatch lagi untuk segmen exhausted (mis. sesudah koordinat RS
+ * diisi). Admin/owner/keuangan. State exhausted/retry/alasan lama
+ * direset dulu agar alasan basi tidak tampil, lalu dispatch immediate
+ * order terkait; hasil segar per segmen dikembalikan ke UI.
+ */
+export async function retryDispatchAction(orderId: string, segmentId?: string) {
+  try {
+    const auth = await requireAdmin('keuangan');
+    if ('error' in auth) return { success: false, error: auth.error };
+    const adminClient = createAdminClient();
+
+    const { data: order } = await adminClient
+      .from('orders').select('id, status').eq('id', orderId).maybeSingle();
+    if (!order) return { success: false, error: 'Pesanan tidak ditemukan.' };
+    if (['cancelled', 'completed', 'rejected'].includes(order.status)) {
+      return { success: false, error: 'Pesanan sudah selesai/dibatalkan.' };
+    }
+    const { count: verifiedPayments } = await adminClient
+      .from('payments').select('id', { count: 'exact', head: true })
+      .eq('order_id', orderId).eq('status', 'verified');
+    if (!verifiedPayments) {
+      return { success: false, error: 'Pembayaran belum terverifikasi, dispatch belum dapat dicoba.' };
+    }
+
+    let resetQuery = adminClient.from('order_segments')
+      .update({
+        dispatch_exhausted_at: null,
+        dispatch_next_retry_at: null,
+        dispatch_last_reason: null,
+        dispatch_notified_at: null,
+        dispatch_escalation_level: 0,
+        dispatch_last_escalated_at: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('order_id', orderId)
+      .eq('status', 'menunggu_mitra')
+      .is('mitra_id', null)
+      .not('dispatch_exhausted_at', 'is', null);
+    if (segmentId) resetQuery = resetQuery.eq('id', segmentId);
+    const { data: resetRows, error: resetError } = await resetQuery.select('id, segment_index');
+    if (resetError) throw resetError;
+    if (!resetRows?.length) {
+      return { success: false, error: 'Tidak ada segmen exhausted yang dapat dicoba lagi.' };
+    }
+
+    await adminClient.from('order_timeline').insert({
+      order_id: orderId,
+      event_type: 'dispatch_retry',
+      status_before: order.status,
+      status_after: order.status,
+      details: {
+        segment_ids: resetRows.map((s) => s.id),
+        note: 'Admin mencoba dispatch lagi sesudah segmen exhausted.',
+      },
+      triggered_by: 'admin',
+      created_by: auth.userId,
+    });
+
+    await runSegmentDispatch(adminClient, { orderId, immediate: true });
+    await runExhaustedEscalation(adminClient);
+
+    const { data: fresh } = await adminClient.from('order_segments')
+      .select('id, segment_index, status, mitra_id, dispatch_attempts, dispatch_exhausted_at, dispatch_last_reason')
+      .eq('order_id', orderId)
+      .order('segment_index', { ascending: true });
+    const segments = (fresh ?? []).map((seg) => ({
+      ...seg,
+      reasonLabel: seg.dispatch_exhausted_at
+        ? (EXHAUSTED_REASON_LABEL[seg.dispatch_last_reason ?? ''] ??
+          'Pencarian otomatis tidak menemukan kandidat')
+        : null,
+    }));
+    const offered = segments.filter((s) => s.status === 'ditawarkan').length;
+    const exhausted = segments.filter((s) => s.dispatch_exhausted_at).length;
+
+    revalidatePath('/admin/pesanan');
+    revalidatePath(`/admin/pesanan/${orderId}`);
+    revalidatePath('/admin/dashboard');
+    return {
+      success: true,
+      data: { segments, offered, exhausted },
+      message: offered > 0
+        ? `Dispatch dicoba lagi: ${offered} segmen ditawarkan ke mitra.`
+        : `Dispatch dicoba lagi, belum ada kandidat layak. ${exhausted} segmen kembali ke antrean admin dengan alasan terbaru.`,
+    };
+  } catch (err) {
+    console.error('Retry Dispatch Error:', err);
+    return { success: false, error: 'Dispatch gagal dicoba lagi. Muat ulang lalu coba lagi.' };
   }
 }

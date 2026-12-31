@@ -2,8 +2,29 @@
 
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "@/utils/auth/admin";
+import { runSegmentDispatch, runExhaustedEscalation } from "@/utils/server/segmentDispatch";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { parseOfferTimeoutMinutes, offerExpiresAt, OFFER_TIMEOUT_SETTING_KEY } from "@/utils/server/offer";
+
+/**
+ * Dispatch segmen segera sesudah pembayaran terverifikasi (best-effort):
+ * segmen menunggu mitra order ini dicoba sekarang juga walau mulai
+ * berhari-hari lagi; tanpa kandidat layak segmen exhausted masuk antrean
+ * admin lalu eskalasi memberi tahu admin. Kegagalan dispatch tidak pernah
+ * menggagalkan verifikasi pembayaran yang sudah tercatat.
+ */
+async function triggerDispatchBestEffort(
+  adminClient: ReturnType<typeof createAdminClient>,
+  orderId: string,
+) {
+  try {
+    await runSegmentDispatch(adminClient, { orderId, immediate: true });
+    await runExhaustedEscalation(adminClient);
+  } catch (dispatchErr) {
+    console.error('Dispatch sesudah verifikasi pembayaran gagal:', dispatchErr);
+  }
+}
 
 const errMsg = (e: unknown) => {
   if (e instanceof Error) {
@@ -54,6 +75,12 @@ export async function verifyPaymentAction(paymentId: string) {
         .eq('id', payment.order_id)
         .maybeSingle();
       if (payment.status !== 'verified' || ord?.status === 'waiting_mitra' || ord?.status === 'cancelled') {
+        // Order terverifikasi yang masih menunggu mitra (mis. dispatch
+        // sebelumnya gagal / cron tidak jalan): klik ulang tetap memicu
+        // percobaan dispatch segmen yang belum exhausted.
+        if (payment.status === 'verified' && ord?.status === 'waiting_mitra') {
+          await triggerDispatchBestEffort(adminClient, payment.order_id);
+        }
         return { success: false, error: 'Pembayaran sudah diverifikasi sebelumnya.' }
       }
     }
@@ -100,16 +127,53 @@ export async function verifyPaymentAction(paymentId: string) {
     });
     if (auditError) console.error('Audit pembayaran gagal:', auditError.message);
 
-    // 5. Timeline pembayaran (best-effort; trigger DB sudah mencatat transisi)
-    const { error: timelineError } = await adminClient.from('order_timeline').insert({
-      order_id: payment.order_id,
-      event_type: 'payment_verified',
-      status_before: 'pending_payment',
-      status_after: 'waiting_mitra',
-      triggered_by: 'admin',
-      created_by: user.id,
-    });
-    if (timelineError) console.error('Timeline pembayaran gagal:', timelineError.message);
+    // 5. Timeline pembayaran (best-effort). Trigger DB sudah mencatat
+    // payment_verified saat order maju ke waiting_mitra (langkah 2);
+    // insert manual tanpa cek membuat peristiwa ganda. Tulis hanya
+    // bila belum ada baris payment_verified untuk pesanan ini.
+    const { data: existingTimeline } = await adminClient
+      .from('order_timeline')
+      .select('id')
+      .eq('order_id', payment.order_id)
+      .eq('event_type', 'payment_verified')
+      .limit(1);
+    if (!existingTimeline?.length) {
+      const { error: timelineError } = await adminClient.from('order_timeline').insert({
+        order_id: payment.order_id,
+        event_type: 'payment_verified',
+        status_before: 'pending_payment',
+        status_after: 'waiting_mitra',
+        triggered_by: 'admin',
+        created_by: user.id,
+      });
+      if (timelineError) console.error('Timeline pembayaran gagal:', timelineError.message);
+    }
+
+    // 5b. Mitra pilihan manual customer: tawaran resmi baru dimulai
+    // sekarang (pembayaran terverifikasi), bukan saat booking. Beri
+    // offered_at + batas terima agar mitra benar-benar bisa accept.
+    const { data: offerSetting } = await adminClient
+      .from('system_settings').select('setting_value')
+      .eq('setting_key', OFFER_TIMEOUT_SETTING_KEY).maybeSingle();
+    const offeredAt = new Date();
+    await adminClient.from('order_segments')
+      .update({
+        offered_at: offeredAt.toISOString(),
+        offer_expires_at: offerExpiresAt(
+          offeredAt,
+          parseOfferTimeoutMinutes(offerSetting?.setting_value),
+        ).toISOString(),
+        updated_at: offeredAt.toISOString(),
+      })
+      .eq('order_id', payment.order_id)
+      .eq('assignment_source', 'manual_customer')
+      .eq('status', 'ditawarkan')
+      .is('offered_at', null);
+
+    // 6. Dispatch segmen segera (best-effort, tidak menggagalkan
+    // verifikasi): kandidat ditawari sekarang; tanpa kandidat layak
+    // segmen masuk antrean admin/exhausted + eskalasi, bukan menunggu cron.
+    await triggerDispatchBestEffort(adminClient, payment.order_id);
 
     // 🔐 Send WhatsApp Notifications (Client & Mitra)
     try {

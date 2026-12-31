@@ -1,6 +1,6 @@
 import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
 import { packageDurationLabel, packageShiftLabel } from "@/lib/packages";
-import type { BookingHospital, BookingPackage } from "./booking-props";
+import type { BookingHospital, BookingMitra, BookingPackage } from "./booking-props";
 
 interface BookingSummaryProps {
   formData: {
@@ -9,9 +9,12 @@ interface BookingSummaryProps {
     packageId: string;
     startDate: string;
     startTime: string;
+    mitraSelectionMode: "otomatis" | "manual";
+    mitraId: string;
   };
   hospitals: BookingHospital[];
   packages: BookingPackage[];
+  mitras: BookingMitra[];
   getPackagePrice: () => number;
 }
 
@@ -20,10 +23,12 @@ export default function BookingSummary({
   formData,
   hospitals,
   packages,
+  mitras,
   getPackagePrice,
 }: BookingSummaryProps) {
   const hospital = hospitals.find((h) => h.id === formData.hospitalId);
   const pkg = packages.find((p) => p.id === formData.packageId);
+  const mitra = mitras.find((m) => m.id === formData.mitraId);
   const startIso =
     formData.startDate && formData.startTime
       ? new Date(`${formData.startDate}T${formData.startTime}:00+07:00`).toISOString()
@@ -34,6 +39,12 @@ export default function BookingSummary({
     ["Rumah sakit", hospital?.name || "Belum dipilih"],
     ["Mulai", startIso ? formatTanggalJamWib(startIso) : "Belum dipilih"],
     ["Paket", pkg ? `Paket ${packageDurationLabel(pkg)}` : "Belum dipilih"],
+    [
+      "Mitra",
+      formData.mitraSelectionMode === "manual"
+        ? mitra?.full_name || "Belum dipilih"
+        : "Otomatis per shift",
+    ],
   ];
 
   return (
@@ -56,7 +67,9 @@ export default function BookingSummary({
           </span>
         </div>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          Mitra ditugaskan sesudah pembayaran terverifikasi.
+          {formData.mitraSelectionMode === "manual"
+            ? "Mitra pilihan untuk shift pertama bila pembayaran terverifikasi; bila berhalangan, admin menghubungi Anda."
+            : "Mitra ditugaskan sesudah pembayaran terverifikasi."}
         </p>
       </div>
     </aside>

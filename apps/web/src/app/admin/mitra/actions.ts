@@ -4,7 +4,8 @@ import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { requireAdmin } from '@/utils/auth/admin'
 import { revalidatePath } from 'next/cache'
-import { missingMitraRequirements } from '@/utils/server/mitraDocuments'
+import { isMitraVerified, missingMitraRequirements } from '@/utils/server/mitraDocuments'
+import { getMitraReviewSummaries, getMitraReviewSummary } from '@/utils/server/mitraRating'
 import { revokeSuspendedSession } from '@/utils/auth/revoke-session'
 
 export async function registerMitraAction(formData: FormData) {
@@ -131,6 +132,9 @@ export async function getMitrasAction() {
         average_rating,
         is_verified,
         is_available,
+        bank_name,
+        bank_account_number,
+        bank_account_name,
         users!mitras_user_id_fkey (id, full_name, phone, created_at)
       `)
       .order('id', { ascending: false })
@@ -139,7 +143,32 @@ export async function getMitrasAction() {
       console.error("Error fetching mitras:", error)
       return []
     }
-    return data || []
+    const rows = data || []
+    // Label terverifikasi dan rating diturunkan dari dokumen + reviews
+    // terpublikasi, bukan flag/kolom cache mentah (temuan 31 Des 2026).
+    const mitraIds = rows.map((row) => row.id)
+    const [{ data: docs }, reviewSummaries] = await Promise.all([
+      mitraIds.length
+        ? adminClient
+            .from('mitra_documents')
+            .select('mitra_id, document_type, verification_status, expires_at')
+            .in('mitra_id', mitraIds)
+        : Promise.resolve({ data: [] }),
+      getMitraReviewSummaries(adminClient, mitraIds),
+    ])
+    return rows.map((row) => {
+      const summary = reviewSummaries.get(row.id)
+      return {
+        ...row,
+        average_rating: summary?.averageRating ?? null,
+        total_reviews: summary?.totalReviews ?? 0,
+        verified_effective: isMitraVerified(
+          row.is_verified,
+          (docs ?? []).filter((doc) => doc.mitra_id === row.id),
+          row,
+        ),
+      }
+    })
   } catch (err) {
     console.error("Server Action getMitras Error:", err)
     return []
@@ -177,7 +206,25 @@ export async function getMitraDetailAction(mitraId: string) {
 
     if (ordersError) throw ordersError
 
-    return { success: true, data: { mitra, orders } }
+    // Derivasi tampilan: verified hanya bila dokumen wajib approved,
+    // rating/jumlah ulasan dari reviews terpublikasi (bukan cache).
+    const [{ data: docs }, reviewSummary] = await Promise.all([
+      adminClient
+        .from('mitra_documents')
+        .select('document_type, verification_status, expires_at')
+        .eq('mitra_id', mitraId),
+      getMitraReviewSummary(adminClient, mitraId),
+    ])
+    const missingRequirements = missingMitraRequirements(docs ?? [], mitra)
+    const mitraWithDerived = {
+      ...mitra,
+      average_rating: reviewSummary.averageRating,
+      total_reviews: reviewSummary.totalReviews,
+      verified_effective: mitra.is_verified === true && missingRequirements.length === 0,
+      missing_requirements: missingRequirements,
+    }
+
+    return { success: true, data: { mitra: mitraWithDerived, orders } }
   } catch (err) {
     console.error("Server Action getMitraDetail Error:", err)
     return { success: false, error: 'Gagal mengambil data detail mitra.' }
