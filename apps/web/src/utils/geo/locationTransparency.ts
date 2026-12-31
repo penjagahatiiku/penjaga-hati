@@ -127,6 +127,7 @@ const TIMELINE_EVENT_LABEL: Record<string, string> = {
   in_progress: 'Pendampingan berlangsung',
   completed: 'Selesai',
   cancelled: 'Dibatalkan',
+  refund_processed: 'Refund terkirim',
 }
 
 /**

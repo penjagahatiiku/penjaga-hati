@@ -5,7 +5,7 @@ import { requireAdmin } from "@/utils/auth/admin";
 import AdminOrdersTable, { type AdminOrderRow } from "./AdminOrdersTable";
 import QueueAutoRefresh from "./QueueAutoRefresh";
 import RetryDispatchButton from "./RetryDispatchButton";
-import { queueAgeMinutes, slaState, formatWaitAge, SLA_LABEL, EXHAUSTED_REASON_LABEL, parseEscalationSettings } from "@/utils/server/escalation";
+import { queueAgeMinutes, slaState, formatWaitAge, SLA_LABEL, EXHAUSTED_REASON_LABEL } from "@/utils/server/escalation";
 
 export const revalidate = 0; // Fetch real-time data on every request
 
@@ -98,11 +98,6 @@ export default async function AdminPesananPage() {
     .is("mitra_id", null)
     .not("dispatch_exhausted_at", "is", null)
     .order("dispatch_exhausted_at", { ascending: true });
-  const { data: escalationSettingRows } = await adminClient
-    .from("system_settings")
-    .select("setting_key, setting_value")
-    .in("setting_key", ["dispatch_exhausted_sla_minutes", "dispatch_escalation_interval_minutes"]);
-  const escalationSettings = parseEscalationSettings(escalationSettingRows);
   const queueNow = new Date();
   type ExhaustedRow = {
     id: string; order_id: string; segment_index: number; starts_at: string;
@@ -120,11 +115,17 @@ export default async function AdminPesananPage() {
   const { data: queuePayments } = queueOrderIds.length
     ? await adminClient
         .from("payments")
-        .select("order_id, status")
+        .select("order_id, status, verified_at")
         .in("order_id", queueOrderIds)
         .in("status", ["verified", "completed"])
-    : { data: [] as { order_id: string; status: string }[] };
+    : { data: [] as { order_id: string; status: string; verified_at: string | null }[] };
   const verifiedOrderIds = new Set((queuePayments ?? []).map((p) => p.order_id));
+  // SLA antrean sejak pembayaran terverifikasi (sama dengan tabel pesanan),
+  // bukan sejak exhausted — retry dispatch tidak me-reset jam menunggu.
+  const verifiedAtByOrder = new Map<string, string>();
+  for (const p of queuePayments ?? []) {
+    if (p.verified_at && !verifiedAtByOrder.has(p.order_id)) verifiedAtByOrder.set(p.order_id, p.verified_at);
+  }
   const queue = exhaustedRows.filter((seg) => verifiedOrderIds.has(seg.order_id));
 
   return (
@@ -159,13 +160,13 @@ export default async function AdminPesananPage() {
           </div>
           <p className="text-sm text-danger mb-4">
             Pencarian mitra otomatis sudah habis untuk segmen berikut. Tugaskan mitra manual dari daftar pesanan di bawah.
-            SLA penugasan {escalationSettings.exhaustedSlaMinutes} menit sejak masuk antrean.
+            SLA penugasan {slaMinutes} menit sejak pembayaran terverifikasi.
           </p>
           <ul className="flex flex-col gap-3">
             {queue.map((seg) => {
-              const exhaustedAt = new Date(seg.dispatch_exhausted_at);
-              const age = queueAgeMinutes(exhaustedAt, queueNow);
-              const state = slaState({ exhaustedAt, startsAt: new Date(seg.starts_at), now: queueNow, slaMinutes: escalationSettings.exhaustedSlaMinutes });
+              const slaStartAt = new Date(verifiedAtByOrder.get(seg.order_id) ?? seg.dispatch_exhausted_at);
+              const age = queueAgeMinutes(slaStartAt, queueNow);
+              const state = slaState({ slaStartAt, startsAt: new Date(seg.starts_at), now: queueNow, slaMinutes });
               return (
                 <li key={seg.id} className="rounded-lg bg-white border border-line px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                   <div className="flex-1 min-w-0">

@@ -127,7 +127,7 @@ export default async function OrderDetailPage({
       .order("segment_index", { ascending: true }),
     admin
       .from("order_cancellations")
-      .select("reason, refund_status, refund_amount, cancelled_at, refund_processed_at")
+      .select("reason, refund_status, refund_amount, cancelled_at, refund_processed_at, refund_proof_path")
       .eq("order_id", order.id)
       .maybeSingle(),
     admin
@@ -489,6 +489,9 @@ export default async function OrderDetailPage({
                         ) : null}
                         {cancellation.reason ? (
                           <p className="mt-1 text-sm text-muted">Alasan: {cancellation.reason}</p>
+                        ) : null}
+                        {cancellation.refund_proof_path ? (
+                          <p className="mt-1 text-sm text-muted break-all">Referensi bukti refund: {cancellation.refund_proof_path}</p>
                         ) : null}
                       </div>
                     ) : order.status === "cancelled" ? (

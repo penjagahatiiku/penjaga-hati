@@ -327,8 +327,14 @@ export async function runExhaustedEscalation(adminClient: AdminClient) {
   const { data: settingRows } = await adminClient
     .from('system_settings')
     .select('setting_key, setting_value')
-    .in('setting_key', [...ESCALATION_SETTING_KEYS])
+    .in('setting_key', [...ESCALATION_SETTING_KEYS, 'order_acceptance_timeout_minutes'])
   const settings = parseEscalationSettings(settingRows)
+  // Satu definisi SLA penugasan: order_acceptance_timeout_minutes sejak
+  // pembayaran terverifikasi (sama tabel + antrean admin).
+  const slaMinutes = Math.max(
+    1,
+    Number(settingRows?.find((r) => r.setting_key === 'order_acceptance_timeout_minutes')?.setting_value ?? 30) || 30,
+  )
 
   const { data: segments, error: segErr } = await adminClient
     .from('order_segments')
@@ -392,13 +398,26 @@ export async function runExhaustedEscalation(adminClient: AdminClient) {
         ? await adminClient.from('hospitals').select('name').eq('id', order.hospital_id).maybeSingle()
         : { data: null }
 
-      const exhaustedAt = new Date(segment.dispatch_exhausted_at as string)
-      const ageMinutes = queueAgeMinutes(exhaustedAt, now)
+      // SLA sejak pembayaran terverifikasi, sama dengan antrean admin;
+      // fallback exhausted bila verified_at kosong (data lama).
+      const { data: verifiedPayment } = await adminClient
+        .from('payments')
+        .select('verified_at')
+        .eq('order_id', segment.order_id)
+        .in('status', ['verified', 'completed'])
+        .not('verified_at', 'is', null)
+        .order('verified_at', { ascending: true })
+        .limit(1)
+        .maybeSingle()
+      const slaStartAt = new Date(
+        verifiedPayment?.verified_at ?? (segment.dispatch_exhausted_at as string),
+      )
+      const ageMinutes = queueAgeMinutes(slaStartAt, now)
       const state = slaState({
-        exhaustedAt,
+        slaStartAt,
         startsAt: new Date(segment.starts_at),
         now,
-        slaMinutes: settings.exhaustedSlaMinutes,
+        slaMinutes,
       })
       const reasonLabel =
         EXHAUSTED_REASON_LABEL[segment.dispatch_last_reason ?? ''] ??

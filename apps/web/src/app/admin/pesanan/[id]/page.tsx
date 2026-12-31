@@ -386,12 +386,14 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                     dispatch_escalated: "Pengingat segmen tanpa mitra terkirim",
                     handover_escalated: "Pengingat serah terima terkirim",
                     cancelled: "Pesanan dibatalkan",
+                    refund_processed: "Refund terkirim",
                     completed: "Pesanan selesai",
                     reviewed: "Ulasan diberikan",
                   };
                   return {
                     id: `${ev.event_type}-${ev.created_at}`,
-                    title: label[ev.event_type] ?? ev.event_type.replace(/_/g, " "),
+                    // Baris lama RPC refund menulis event cancelled + proof_path.
+                    title: ev.event_type === "cancelled" && typeof d.proof_path === "string" ? "Refund terkirim" : label[ev.event_type] ?? ev.event_type.replace(/_/g, " "),
                     time: formatTanggalJamWib(ev.created_at),
                     actor: pelaku ?? undefined,
                     description: sumber ?? undefined,
@@ -412,6 +414,9 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                 {order.cancellation.refund_status === "processed" ? "sudah terkirim" : order.cancellation.refund_status === "pending" ? "menunggu proses" : (order.cancellation.refund_status ?? "belum tercatat").replace(/_/g, " ")}
                 {order.cancellation.reason ? ` · alasan pembatalan: ${order.cancellation.reason}` : ""}
               </p>
+              {order.cancellation.refund_proof_path ? (
+                <p className="mt-1 text-base text-muted">Referensi bukti refund: <span className="font-semibold text-ink break-all">{order.cancellation.refund_proof_path}</span></p>
+              ) : null}
               {order.cancellation.refund_status === "pending" && Number(order.cancellation.refund_amount ?? 0) > 0 ? (
                 <div className="mt-4 flex flex-col gap-3">
                   <TextField
