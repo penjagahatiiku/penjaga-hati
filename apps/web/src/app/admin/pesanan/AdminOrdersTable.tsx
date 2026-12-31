@@ -209,30 +209,30 @@ export default function AdminOrdersTable({
       </div>
 
       {/* Toolbar / Search & Filter */}
-      <div className="bg-white rounded p-4 border border-line flex flex-wrap items-center gap-4">
+      <div className="bg-white rounded p-4 border border-line flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
         {/* Search */}
-        <div className="flex min-w-0 flex-1 basis-64 items-center gap-2 bg-white border border-line rounded px-3 py-2 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition-all">
+        <div className="flex min-w-0 w-full items-center gap-2 sm:w-auto sm:flex-1 sm:basis-64 bg-white border border-line rounded px-3 py-2 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition-all">
           <Search size={16} className="text-muted shrink-0" />
           <input
             type="text"
-            placeholder="Cari nomor pesanan, nama customer, pasien, atau rumah sakit"
+            placeholder="Cari pesanan, pasien, atau RS"
             value={searchTerm}
             onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
-            aria-label="Cari pesanan" className="min-w-0 flex-1 bg-transparent outline-none text-sm text-ink placeholder:text-muted"
+            aria-label="Cari nomor pesanan, nama customer, pasien, atau rumah sakit" className="min-w-0 flex-1 bg-transparent outline-none text-sm text-ink placeholder:text-muted"
           />
         </div>
 
-        <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+        <label className="flex w-full flex-col gap-1 text-sm font-semibold text-ink sm:w-auto sm:flex-row sm:items-center sm:gap-2">
           Tanggal dibuat
           <input
             type="date"
             value={dateFilter}
             onChange={(e) => { setDateFilter(e.target.value); setPage(1); }}
-            className="min-h-[44px] rounded-control border border-line bg-surface px-3 text-base text-ink"
+            className="min-h-[44px] w-full rounded-control border border-line bg-surface px-3 text-base text-ink sm:w-auto"
           />
         </label>
         {/* Filter status */}
-        <div className="flex w-full flex-wrap items-center gap-1 rounded border border-line bg-line p-1 xl:w-auto" role="group" aria-label="Filter status pesanan">
+        <div className="grid w-full grid-cols-3 gap-1 rounded border border-line bg-line p-1 xl:flex xl:w-auto xl:items-center" role="group" aria-label="Filter status pesanan">
           {[
             { label: "Semua", value: "all" },
             { label: "Menunggu", value: "pending" },
@@ -245,7 +245,7 @@ export default function AdminOrdersTable({
               key={item.value}
               onClick={() => { setStatusFilter(item.value); setPage(1); }}
               aria-pressed={statusFilter === item.value}
-              className={`min-h-[44px] whitespace-nowrap px-3 py-1.5 rounded-sm text-sm font-medium transition-all cursor-pointer ${
+              className={`min-h-[44px] w-full whitespace-nowrap px-1 py-1.5 rounded-sm text-[13px] sm:px-3 sm:text-sm font-medium transition-all cursor-pointer xl:w-auto ${
                 statusFilter === item.value
                   ? "bg-white text-ink  border border-line"
                   : "text-muted hover:text-ink border border-transparent"
@@ -264,8 +264,8 @@ export default function AdminOrdersTable({
           <EmptyState title="Tidak ada pesanan yang cocok" description="Ubah pencarian, status, atau tanggal." />
         ) : pageOrders.map((order) => (
           <article key={order.id} className="rounded-card border border-line bg-surface p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-bold text-ink">{order.order_number ?? `#${order.id.slice(0, 8).toUpperCase()}`}</h3>
+            <h3 className="whitespace-nowrap text-base font-bold text-ink">{order.order_number ?? `#${order.id.slice(0, 8).toUpperCase()}`}</h3>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               {getStatusBadge(order.status)}
               {slaBadge(order)}
               {getPaymentBadge(order.payments)}
@@ -276,8 +276,8 @@ export default function AdminOrdersTable({
             <p className="mt-1 text-base text-muted">
               Mitra: {order.mitras?.users?.full_name ?? "belum ditugaskan"} · {formatTanggalJamWib(order.created_at)} · {formatRupiah(order.total_amount)}
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Link href={`/admin/pesanan/${order.id}`} className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">
+            <div className="mt-3 grid grid-cols-1 gap-2">
+              <Link href={`/admin/pesanan/${order.id}`} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">
                 Lihat Detail Pesanan
               </Link>
               <AdminOrderActionButtons
@@ -444,7 +444,7 @@ export default function AdminOrdersTable({
                 <span className="text-[13px] font-medium uppercase text-muted tracking-wider">
                   Detail Pesanan
                 </span>
-                <h3 className="text-xl font-bold text-ink flex items-center gap-2">
+                <h3 className="text-lg sm:text-xl font-bold text-ink flex flex-wrap items-center gap-2">
                   Pesanan {selectedOrder.order_number ?? `#${selectedOrder.id.slice(0, 8).toUpperCase()}`}
                   {getStatusBadge(selectedOrder.status)}
                 </h3>
@@ -600,7 +600,7 @@ export default function AdminOrdersTable({
             </div>
 
             {/* Modal Footer */}
-            <div className="p-5 bg-page border-t border-line flex items-center justify-between">
+            <div className="p-5 bg-page border-t border-line flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-[13px] text-muted">
                   Dibuat pada: {formatTanggalJamWib(selectedOrder.created_at)}
@@ -615,7 +615,7 @@ export default function AdminOrdersTable({
               </div>
               <button
                 onClick={() => setSelectedOrder(null)}
-                className="px-4 py-2 rounded bg-white border border-line hover:bg-page text-ink font-medium text-sm cursor-pointer"
+                className="min-h-[44px] w-full sm:w-auto px-4 py-2 rounded bg-white border border-line hover:bg-page text-ink font-medium text-sm cursor-pointer"
               >
                 Tutup
               </button>

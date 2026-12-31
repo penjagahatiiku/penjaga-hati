@@ -110,7 +110,7 @@ export default function AdminOrderActionButtons({
 
   
   return (
-    <div className={`flex flex-col gap-2 text-sm ${stacked ? "items-stretch" : "items-end"}`}>
+    <div className={`flex w-full flex-col gap-2 text-sm ${stacked ? "items-stretch" : "items-stretch sm:w-auto sm:items-end"}`}>
       {loading && (
         <div className="flex items-center gap-1.5 text-muted font-medium py-1">
           <Loader2 size={14} className="animate-spin text-brand" />
@@ -119,7 +119,7 @@ export default function AdminOrderActionButtons({
       )}
 
       {!loading && !isFinished && (
-        <div className={`flex gap-2 ${stacked ? "flex-col items-stretch" : "flex-wrap items-center justify-end"}`}>
+        <div className={`flex gap-2 ${stacked ? "flex-col items-stretch" : "flex-col items-stretch sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"}`}>
           {/* Assign Mitra Button & Dialog */}
           {(
             <>
@@ -128,7 +128,7 @@ export default function AdminOrderActionButtons({
                 disabled={!paymentVerified}
                 title={paymentVerified ? undefined : "Pembayaran belum terverifikasi"}
                 onClick={() => setShowAssignDialog(true)}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-muted"
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-muted"
               >
                 <UserPlus size={14} />
                 <span>{currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}</span>
@@ -230,7 +230,7 @@ export default function AdminOrderActionButtons({
           {status === "service_done" && (
             <button
               onClick={() => setPendingStatus("completed")}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
             >
               <CheckCircle size={12} />
               <span>Tandai Selesai</span>
@@ -240,7 +240,7 @@ export default function AdminOrderActionButtons({
           {/* Cancel Order Button */}
           <button
             onClick={() => setPendingStatus("cancelled")}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-control border border-line bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft"
+            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-control border border-line bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft"
           >
             <XCircle size={12} />
             <span>Batalkan Pesanan</span>
