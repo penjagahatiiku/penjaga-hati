@@ -198,7 +198,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
   return (
     <div className="flex flex-col gap-6">
       {/* Top Navigation */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/admin/pesanan" className="flex items-center gap-2 text-muted hover:text-ink transition-colors font-medium">
           <ArrowLeft size={18} />
           <span>Daftar Pesanan</span>
@@ -211,13 +211,13 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
         <div className="xl:col-span-8 flex flex-col gap-6 sm:gap-8">
           {/* Main Info Card */}
           <div className="bg-white rounded-card border border-line  overflow-hidden">
-            <div className="p-8 border-b border-line bg-page">
-              <div className="flex justify-between items-start">
+            <div className="p-5 sm:p-8 border-b border-line bg-page">
+              <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
                 <div className="flex flex-col gap-2">
                   <span className="text-[13px] font-bold uppercase tracking-wide text-muted">Nomor Pesanan</span>
-                  <h1 className="text-2xl font-bold text-ink">{order.order_number ?? `#${order.id.slice(0, 8).toUpperCase()}`}</h1>
+                  <h1 className="whitespace-nowrap text-xl sm:text-2xl font-bold text-ink">{order.order_number ?? `#${order.id.slice(0, 8).toUpperCase()}`}</h1>
                 </div>
-                <div className="text-right">
+                <div className="sm:text-right">
                    <span className="text-[13px] font-black uppercase tracking-widest text-muted">Tanggal Pesan</span>
                    <p className="font-bold text-ink">{formatTanggalWib(order.created_at)}</p>
                 </div>
@@ -284,18 +284,18 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
           </div>
 
           {/* User Info Card */}
-          <div className="bg-white rounded-card border border-line  p-8 flex items-center gap-8">
-            <div className="w-16 h-16 rounded-card bg-page flex items-center justify-center text-ink border border-line">
+          <div className="bg-white rounded-card border border-line p-5 sm:p-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8">
+            <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-card bg-page flex items-center justify-center text-ink border border-line">
                <User size={32} />
             </div>
-            <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="w-full min-w-0 flex-1 grid grid-cols-1 sm:grid-cols-3 gap-4">
                <div className="flex flex-col gap-1">
                  <span className="text-[13px] font-bold text-muted uppercase">Customer Pemesan</span>
                  <p className="font-bold text-ink">{order.users?.full_name}</p>
                </div>
                <div className="flex flex-col gap-1">
                  <span className="text-[13px] font-bold text-muted uppercase">Email</span>
-                 <p className="font-medium text-muted text-sm">{order.users?.email}</p>
+                 <p className="font-medium text-muted text-sm break-all">{order.users?.email}</p>
                </div>
                <div className="flex flex-col gap-1">
                  <span className="text-[13px] font-bold text-muted uppercase">WhatsApp</span>
@@ -304,7 +304,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
             </div>
           </div>
           {/* Segmen dan sumber penugasan */}
-          <section aria-label="Segmen pesanan" className="rounded-card border border-line bg-surface p-6">
+          <section aria-label="Segmen pesanan" className="rounded-card border border-line bg-surface p-5 sm:p-6">
             <h2 className="text-lg font-bold text-ink">Segmen dan Sumber Penugasan</h2>
             {(order.segments ?? []).length === 0 ? (
               <p className="mt-2 text-base text-muted">Belum ada segmen tercatat untuk pesanan ini.</p>
@@ -341,7 +341,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
           </section>
 
           {/* Linimasa pelaku */}
-          <section aria-label="Linimasa pesanan" className="rounded-card border border-line bg-surface p-6">
+          <section aria-label="Linimasa pesanan" className="rounded-card border border-line bg-surface p-5 sm:p-6">
             <h2 className="text-lg font-bold text-ink">Linimasa Pesanan</h2>
             <p className="mt-1 text-base text-muted">Siapa melakukan apa, urut waktu. Pelaku tampil bila tercatat di peristiwa.</p>
             <div className="mt-4">
@@ -432,7 +432,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
 
           {/* Refund */}
           {order.cancellation ? (
-            <section aria-label="Refund pesanan" className="rounded-card border border-line bg-surface p-6">
+            <section aria-label="Refund pesanan" className="rounded-card border border-line bg-surface p-5 sm:p-6">
               <h2 className="text-lg font-bold text-ink">Refund Customer</h2>
               <p className="mt-2 text-base text-muted">
                 Jumlah refund {formatRupiah(order.cancellation.refund_amount)} · status{" "}
@@ -537,7 +537,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
           </div>
 
           {/* Mitra Assignment Card */}
-          <div className="flex flex-col gap-5 rounded-card border border-line bg-surface p-6">
+          <div className="flex flex-col gap-5 rounded-card border border-line bg-surface p-5 sm:p-6">
             
             
             <div className="flex items-center gap-3 relative z-10">

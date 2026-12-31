@@ -79,14 +79,14 @@ export default function AdminLaporanPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* Header */}
-      <div className="flex items-center justify-between shrink-0 mb-2">
+      <div className="flex flex-col gap-4 shrink-0 mb-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="font-bold text-ink text-2xl">Laporan</h1>
           <p className="text-muted text-sm">Omzet adalah pembayaran customer yang sudah terverifikasi pada periode ini, sebelum refund dan sebelum hak mitra.</p>
         </div>
-        <div className="flex items-center gap-3 print:hidden">
+        <div className="grid grid-cols-2 gap-2 print:hidden sm:flex sm:items-center sm:gap-3">
           <select
-            className="rounded py-2 px-3 bg-white border border-line text-ink font-medium text-sm hover:bg-page transition-colors  outline-none cursor-pointer focus:border-ink focus:ring-1 focus:ring-ink"
+            className="col-span-2 min-h-[44px] w-full rounded py-2 px-3 bg-white border border-line text-ink font-medium text-sm hover:bg-page transition-colors outline-none cursor-pointer focus:border-ink focus:ring-1 focus:ring-ink sm:col-span-1 sm:w-auto"
             value={period}
             onChange={(e) => setPeriod(e.target.value as '7days' | 'this_month' | 'last_month')}
           >
@@ -98,7 +98,7 @@ export default function AdminLaporanPage() {
             type="button"
             disabled={loading}
             onClick={handleExportCSV}
-            className="flex min-h-[44px] items-center gap-2 rounded py-2 px-4 bg-white border border-line text-ink font-medium text-sm hover:bg-page transition-colors cursor-pointer disabled:opacity-50"
+            className="flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded py-2 px-3 bg-white border border-line text-ink font-medium text-sm hover:bg-page transition-colors cursor-pointer disabled:opacity-50 sm:px-4"
           >
             <Download size={16} />
             <span>Ekspor CSV</span>
@@ -107,7 +107,7 @@ export default function AdminLaporanPage() {
             type="button"
             disabled={loading}
             onClick={handleExportPDF}
-            className="flex min-h-[44px] items-center gap-2 rounded py-2 px-4 bg-ink text-white font-medium text-sm hover:bg-blue-900 transition-colors cursor-pointer disabled:opacity-50"
+            className="flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded py-2 px-3 bg-ink text-white font-medium text-sm hover:bg-blue-900 transition-colors cursor-pointer disabled:opacity-50 sm:px-4"
           >
             <Download size={16} />
             <span>Cetak Laporan</span>
@@ -116,42 +116,42 @@ export default function AdminLaporanPage() {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white p-5 rounded border border-line  flex flex-col gap-2 hover:shadow transition-shadow">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+        <div className="bg-white p-4 sm:p-5 rounded border border-line flex min-w-0 flex-col gap-2 hover:shadow transition-shadow">
           <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Omzet Terverifikasi</span>
-          <span className="text-3xl font-bold text-ink">{loading ? 'Memuat…' : `Rp ${stats.totalRevenue.toLocaleString('id-ID')}`}</span>
+          <span className="text-2xl sm:text-3xl font-bold whitespace-nowrap text-ink">{loading ? 'Memuat…' : `Rp ${stats.totalRevenue.toLocaleString('id-ID')}`}</span>
         </div>
-        <div className="bg-white p-5 rounded border border-line  flex flex-col gap-2 hover:shadow transition-shadow">
+        <div className="bg-white p-4 sm:p-5 rounded border border-line flex min-w-0 flex-col gap-2 hover:shadow transition-shadow">
           <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Total Pesanan</span>
-          <span className="text-3xl font-bold text-ink">{stats.totalOrders}</span>
+          <span className="text-2xl sm:text-3xl font-bold whitespace-nowrap text-ink">{stats.totalOrders}</span>
         </div>
-        <div className="bg-white p-5 rounded border border-line  flex flex-col gap-2 hover:shadow transition-shadow">
+        <div className="bg-white p-4 sm:p-5 rounded border border-line flex min-w-0 flex-col gap-2 hover:shadow transition-shadow">
           <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Pesanan Selesai</span>
-          <span className="text-3xl font-bold text-success">{stats.completedOrders}</span>
+          <span className="text-2xl sm:text-3xl font-bold whitespace-nowrap text-success">{stats.completedOrders}</span>
         </div>
-        <div className="bg-white p-5 rounded border border-line  flex flex-col gap-2 hover:shadow transition-shadow">
+        <div className="bg-white p-4 sm:p-5 rounded border border-line flex min-w-0 flex-col gap-2 hover:shadow transition-shadow">
           <span className="text-muted text-[13px] font-medium uppercase tracking-wider">Dibatalkan</span>
-          <span className="text-3xl font-bold text-danger">{stats.cancelledOrders}</span>
+          <span className="text-2xl sm:text-3xl font-bold whitespace-nowrap text-danger">{stats.cancelledOrders}</span>
         </div>
       </div>
 
       <section aria-label="Rincian laporan" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-card border border-line bg-surface p-5">
+        <div className="rounded-card border border-line bg-surface p-4 sm:p-5 min-w-0">
           <span className="text-[13px] font-medium uppercase tracking-wide text-muted">Refund Terkirim</span>
-          <p className="mt-1 text-2xl font-bold text-ink">Rp {(stats.refundTotal ?? 0).toLocaleString("id-ID")}</p>
+          <p className="mt-1 text-xl sm:text-2xl font-bold text-ink whitespace-nowrap">Rp {(stats.refundTotal ?? 0).toLocaleString("id-ID")}</p>
           <p className="text-sm text-muted">Refund berstatus terkirim pada periode ini.</p>
         </div>
-        <div className="rounded-card border border-line bg-surface p-5">
+        <div className="rounded-card border border-line bg-surface p-4 sm:p-5 min-w-0">
           <span className="text-[13px] font-medium uppercase tracking-wide text-muted">Mitra Aktif Sekarang</span>
-          <p className="mt-1 text-2xl font-bold text-ink">{stats.activeMitraCount ?? 0}</p>
+          <p className="mt-1 text-xl sm:text-2xl font-bold text-ink whitespace-nowrap">{stats.activeMitraCount ?? 0}</p>
           <p className="text-sm text-muted">Mitra terverifikasi yang sedang tersedia.</p>
         </div>
-        <div className="rounded-card border border-line bg-surface p-5">
+        <div className="rounded-card border border-line bg-surface p-4 sm:p-5 min-w-0">
           <span className="text-[13px] font-medium uppercase tracking-wide text-muted">Rata-rata Verifikasi Pembayaran</span>
-          <p className="mt-1 text-2xl font-bold text-ink">{stats.avgVerifyMinutes == null ? "Belum ada data" : `${stats.avgVerifyMinutes} menit`}</p>
+          <p className="mt-1 text-xl sm:text-2xl font-bold text-ink whitespace-nowrap">{stats.avgVerifyMinutes == null ? "Belum ada data" : `${stats.avgVerifyMinutes} menit`}</p>
           <p className="text-sm text-muted">Dari bukti diunggah sampai pembayaran terverifikasi.</p>
         </div>
-        <div className="rounded-card border border-line bg-surface p-5">
+        <div className="rounded-card border border-line bg-surface p-4 sm:p-5 min-w-0">
           <span className="text-[13px] font-medium uppercase tracking-wide text-muted">Pesanan per Status</span>
           <ul className="mt-1 text-base text-ink">
             {Object.entries(stats.ordersByStatus ?? {}).length === 0 ? (
@@ -164,7 +164,7 @@ export default function AdminLaporanPage() {
       </section>
 
       {/* Grafik tren */}
-      <div className="flex-1 bg-white border border-line rounded  flex flex-col p-6 min-h-[400px]">
+      <div className="flex-1 bg-white border border-line rounded flex flex-col p-4 sm:p-6 min-h-[400px]">
         <div className="flex items-center justify-between mb-6 border-b border-line pb-4">
           <h2 className="font-bold text-xl text-ink">Tren Omzet dan Pesanan ({getPeriodLabel()})</h2>
         </div>
