@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatJamWib, formatRupiah, formatTanggalJamWib, formatTanggalWib } from './format'
+import { formatJamWib, formatRupiah, formatTanggalJamWib, formatTanggalWib, parseTimestampDb } from './format'
 
 describe('format tampil bersama (PR-27)', () => {
   it('rupiah utuh tanpa singkatan', () => {
@@ -13,6 +13,15 @@ describe('format tampil bersama (PR-27)', () => {
     expect(formatTanggalJamWib('2026-12-26T02:00:00Z')).toBe('Sabtu, 26 Desember 2026, 09.00 WIB')
     expect(formatTanggalWib('2026-12-26T02:00:00Z')).toBe('Sabtu, 26 Desember 2026')
     expect(formatJamWib('2026-12-26T02:00:00Z')).toBe('09.00 WIB')
+  })
+
+  it('timestamp DB naive dibaca UTC, bukan zona pembaca', () => {
+    // order_timeline.created_at TIMESTAMP: 08.09 UTC = 15.09 WIB.
+    expect(formatTanggalJamWib('2026-12-31T08:09:00')).toContain('15.09 WIB')
+    expect(formatJamWib('2026-12-31 08:09:00')).toBe('15.09 WIB')
+    expect(parseTimestampDb('2026-12-31T08:09:00').toISOString()).toBe('2026-12-31T08:09:00.000Z')
+    // Yang sudah ber-offset tidak digeser lagi.
+    expect(formatJamWib('2026-12-31T09:00:00+07:00')).toBe('09.00 WIB')
   })
 
   it('nilai kosong atau rusak tidak tampil mentah', () => {

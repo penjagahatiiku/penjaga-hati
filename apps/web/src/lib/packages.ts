@@ -5,7 +5,9 @@ import { formatRupiah } from "./format";
  * dari data service_packages.customer_price, tidak pernah ditulis
  * ulang di komponen. Pola shift diterjemahkan jadi kalimat manusia:
  * 12 jam dua mitra bergantian 8 lalu 4, 24 jam tiga mitra, paket
- * harian disebut apa adanya.
+ * harian disebut apa adanya. Pola kali ditulis jam-per-hari x hari
+ * ("8x7" = 8 jam x 7 hari, sama dengan pricing.parseShiftPattern
+ * dan data migrasi PR07), bukan sebaliknya.
  */
 export type PublicPackage = {
   id: string;
@@ -18,7 +20,7 @@ export type PublicPackage = {
 export function packageDurationLabel(pkg: PublicPackage): string {
   const hours = Number(pkg.duration_hours ?? 0);
   if (pkg.shift_pattern?.includes("x") && hours > 0) {
-    const [days, perDay] = pkg.shift_pattern.split("x").map((part) => Number(part.trim()));
+    const [perDay, days] = pkg.shift_pattern.split("x").map((part) => Number(part.trim()));
     if (days > 0 && perDay > 0) return `${days} hari, ${perDay} jam per hari`;
   }
   if (hours > 0) return `${hours} jam`;
@@ -29,7 +31,7 @@ export function packageShiftLabel(pkg: PublicPackage): string {
   const pattern = (pkg.shift_pattern ?? "").trim();
   if (!pattern) return "Satu mitra mendampingi selama paket berjalan.";
   if (pattern.includes("x")) {
-    const [days, perDay] = pattern.split("x").map((part) => Number(part.trim()));
+    const [perDay, days] = pattern.split("x").map((part) => Number(part.trim()));
     if (days > 0 && perDay > 0) {
       return `Pendampingan ${perDay} jam setiap hari selama ${days} hari, pada jam mulai yang sama.`;
     }
@@ -100,7 +102,7 @@ export function segmentPreview(
   const daily = pattern.includes("x");
   const hoursList = daily
     ? (() => {
-        const [days, perDay] = pattern.split("x").map((part) => Number(part.trim()));
+        const [perDay, days] = pattern.split("x").map((part) => Number(part.trim()));
         return days > 0 && perDay > 0 ? Array.from({ length: days }, () => perDay) : [];
       })()
     : pattern.split("+").map((part) => Number(part.trim())).filter((n) => n > 0);

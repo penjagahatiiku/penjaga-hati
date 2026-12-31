@@ -1,7 +1,8 @@
 /**
  * Logika murni antrean exhausted dan eskalasi admin (PR-17 Fase 4).
  * Satu notifikasi awal per segmen, lalu pengingat berkala dari settings;
- * tidak ada spam per cron. Umur tunggu dihitung sejak exhausted.
+ * tidak ada spam per cron. Umur/SLA antrean dihitung sejak pembayaran
+ * terverifikasi — definisi yang sama dengan badge SLA tabel pesanan.
  */
 
 export type EscalationSettings = {
@@ -48,21 +49,21 @@ export function parseEscalationSettings(
   }
 }
 
-/** Umur tunggu antrean dalam menit sejak exhausted, tidak pernah negatif. */
-export function queueAgeMinutes(exhaustedAt: Date, now: Date): number {
-  return Math.max(0, Math.floor((now.getTime() - exhaustedAt.getTime()) / 60_000))
+/** Umur tunggu antrean dalam menit sejak pembayaran terverifikasi. */
+export function queueAgeMinutes(slaStartAt: Date, now: Date): number {
+  return Math.max(0, Math.floor((now.getTime() - slaStartAt.getTime()) / 60_000))
 }
 
 export type SlaState = 'dalam_sla' | 'lewat_sla' | 'segmen_sudah_mulai'
 
 export function slaState(input: {
-  exhaustedAt: Date
+  slaStartAt: Date
   startsAt: Date
   now: Date
   slaMinutes: number
 }): SlaState {
   if (input.now.getTime() >= input.startsAt.getTime()) return 'segmen_sudah_mulai'
-  return queueAgeMinutes(input.exhaustedAt, input.now) > input.slaMinutes
+  return queueAgeMinutes(input.slaStartAt, input.now) > input.slaMinutes
     ? 'lewat_sla'
     : 'dalam_sla'
 }

@@ -6,7 +6,7 @@ import { Notice } from "@/components/ui/States";
 import { Timeline } from "@/components/ui/Timeline";
 import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
 import { packageDurationLabel, packageShiftLabel, segmentPreview } from "@/lib/packages";
-import type { BookingHospital, BookingPackage } from "./booking-props";
+import type { BookingHospital, BookingMitra, BookingPackage } from "./booking-props";
 
 interface PaymentConfirmationStepProps {
   formData: {
@@ -17,6 +17,8 @@ interface PaymentConfirmationStepProps {
     roomNumber: string;
     diagnosis: string;
     mitraGender: string;
+    mitraSelectionMode: "otomatis" | "manual";
+    mitraId: string;
     packageId: string;
     startDate: string;
     startTime: string;
@@ -26,6 +28,7 @@ interface PaymentConfirmationStepProps {
   };
   hospitals: BookingHospital[];
   packages: BookingPackage[];
+  mitras: BookingMitra[];
   handleFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handlePrev: () => void;
@@ -53,6 +56,7 @@ export default function PaymentConfirmationStep({
   formData,
   hospitals,
   packages,
+  mitras,
   handleFileChange,
   handleChange,
   handlePrev,
@@ -62,6 +66,7 @@ export default function PaymentConfirmationStep({
 }: PaymentConfirmationStepProps) {
   const selectedHospital = hospitals.find((h) => h.id === formData.hospitalId);
   const selectedPackage = packages.find((p) => p.id === formData.packageId);
+  const selectedMitra = mitras.find((m) => m.id === formData.mitraId);
   const total = Number(selectedPackage?.customer_price ?? 0);
   const segments = selectedPackage
     ? segmentPreview(selectedPackage, formData.startDate, formData.startTime)
@@ -104,6 +109,8 @@ export default function PaymentConfirmationStep({
   }
 
   const missing: string[] = [];
+  if (formData.mitraSelectionMode === "manual" && !formData.mitraId)
+    missing.push("pilih mitra di langkah sebelumnya, atau gunakan pilihan otomatis");
   if (!formData.paymentProof) missing.push("unggah bukti pembayaran");
   if (!formData.consentTerms) missing.push("centang persetujuan syarat dan privasi");
   if (!formData.consentHealthData) missing.push("centang persetujuan data kesehatan");
@@ -142,7 +149,15 @@ export default function PaymentConfirmationStep({
             label="Paket"
             value={selectedPackage ? `Paket ${packageDurationLabel(selectedPackage)}` : "-"}
           />
-          {formData.mitraGender ? (
+          <SummaryRow
+            label="Pilihan mitra"
+            value={
+              formData.mitraSelectionMode === "manual"
+                ? `Pilih sendiri: ${selectedMitra?.full_name || "belum dipilih"} (shift pertama)`
+                : "Otomatis per shift"
+            }
+          />
+          {formData.mitraSelectionMode === "otomatis" && formData.mitraGender ? (
             <SummaryRow label="Preferensi mitra" value={formData.mitraGender} />
           ) : null}
         </dl>
@@ -156,15 +171,16 @@ export default function PaymentConfirmationStep({
               steps={segments.map((segment) => ({
                 id: String(segment.index),
                 title: `Shift ${segment.index}`,
-                state: segment.index === 1 ? "berjalan" : "berikutnya",
+                state: "berikutnya" as const, // pratinjau: belum ada shift berjalan
                 time: `${formatTanggalJamWib(segment.startsAt.toISOString())} sampai ${formatTanggalJamWib(segment.endsAt.toISOString())}`,
               }))}
             />
           </div>
         ) : null}
         <p className="mt-4 text-base leading-relaxed text-ink">
-          Mitra ditugaskan sesudah pembayaran terverifikasi. Anda bisa melihat nama mitra dan
-          statusnya di detail pesanan.
+          {formData.mitraSelectionMode === "manual"
+            ? `Mitra pilihan Anda${selectedMitra?.full_name ? ` (${selectedMitra.full_name})` : ""} untuk shift pertama bila pembayaran terverifikasi; shift berikutnya ditugaskan otomatis atau oleh admin. Bila mitra pilihan berhalangan, admin menghubungi Anda.`
+            : "Mitra ditugaskan sesudah pembayaran terverifikasi. Anda bisa melihat nama mitra dan statusnya di detail pesanan."}
         </p>
       </section>
 

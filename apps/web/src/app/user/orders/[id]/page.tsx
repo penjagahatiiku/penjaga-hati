@@ -2,9 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
+  deriveSegmentDisplayStatus,
   isCancellableOrderStatus,
   normalizeSegmentStatus,
   orderStatusLabel,
+  segmentTimelineState,
 } from "@penjaga-hati/utils";
 import CancelOrderButton from "@/components/actions/user/CancelOrderButton";
 import ConfirmCompletionButton from "@/components/actions/user/ConfirmCompletionButton";
@@ -21,7 +23,7 @@ import {
   RefundStatusBadge,
   SegmentStatusBadge,
 } from "@/components/ui/StatusBadge";
-import { Timeline, type TimelineStep, type TimelineStepState } from "@/components/ui/Timeline";
+import { Timeline, type TimelineStep } from "@/components/ui/Timeline";
 import CustomerNav from "@/components/user/CustomerNav";
 import { waAdminHref } from "@/config/whatsapp";
 import { formatRupiah, formatTanggalJamWib, formatTanggalWib } from "@/lib/format";
@@ -30,6 +32,11 @@ import { describeMitraLocation } from "@/utils/geo/locationTransparency";
 import { signOrderPhotoRows } from "@/utils/server/orderPhotos";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
+import { getMitraReviewSummary } from "@/utils/server/mitraRating";
+
+// Data pesanan tidak boleh tersaji dari cache sesudah sesi berakhir.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 function first<T>(value: T | T[] | null | undefined): T | null {
   if (!value) return null;
@@ -43,20 +50,8 @@ type SegmentRow = {
   starts_at: string;
   ends_at: string;
   mitra_id: string | null;
+  assignment_source: string | null;
   customer_price_share: number | null;
-};
-
-const SEGMENT_STATE: Record<string, TimelineStepState> = {
-  menunggu_mitra: "berikutnya",
-  ditawarkan: "berikutnya",
-  diterima: "berjalan",
-  berangkat: "berjalan",
-  tiba: "berjalan",
-  berlangsung: "berjalan",
-  serah_terima: "berjalan",
-  selesai: "selesai",
-  tidak_datang: "gagal",
-  batal: "gagal",
 };
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -127,12 +122,12 @@ export default async function OrderDetailPage({
   const [{ data: segmentData }, { data: cancellation }, { data: photoData }] = await Promise.all([
     admin
       .from("order_segments")
-      .select("id, segment_index, status, starts_at, ends_at, mitra_id, customer_price_share")
+      .select("id, segment_index, status, starts_at, ends_at, mitra_id, assignment_source, customer_price_share")
       .eq("order_id", order.id)
       .order("segment_index", { ascending: true }),
     admin
       .from("order_cancellations")
-      .select("reason, refund_status, refund_amount, cancelled_at, refund_processed_at")
+      .select("reason, refund_status, refund_amount, cancelled_at, refund_processed_at, refund_proof_path")
       .eq("order_id", order.id)
       .maybeSingle(),
     admin
@@ -159,15 +154,21 @@ export default async function OrderDetailPage({
     }
   }
 
+  // Label segmen diturunkan: pesanan selesai menimpa status segmen
+  // tertinggal, segmen masa depan adalah berikutnya bukan berjalan.
+  const displayStatusOf = (segment: SegmentRow) =>
+    deriveSegmentDisplayStatus({
+      segmentStatus: segment.status,
+      orderStatus: order.status,
+      startsAt: segment.starts_at,
+    });
   const runningSegment = segments.find((segment) =>
-    ["diterima", "berangkat", "tiba", "berlangsung", "serah_terima"].includes(
-      normalizeSegmentStatus(segment.status),
-    ),
+    ["diterima", "berangkat", "tiba", "berlangsung", "serah_terima"].includes(displayStatusOf(segment)),
   );
   const nextSegment = segments.find(
     (segment) =>
       segment.segment_index > (runningSegment?.segment_index ?? 0) &&
-      !["selesai", "batal", "tidak_datang"].includes(normalizeSegmentStatus(segment.status)),
+      !["selesai", "batal", "tidak_datang"].includes(displayStatusOf(segment)),
   );
   const reviewMitraId =
     order.mitra_id ??
@@ -175,6 +176,12 @@ export default async function OrderDetailPage({
       ?.mitra_id ??
     segments.find((segment) => segment.mitra_id)?.mitra_id ??
     null;
+
+  // Rating sama seperti kartu pilihan manual (RPC get_available_mitras):
+  // diturunkan live dari reviews terpublikasi, bukan cache average_rating.
+  const orderMitraRating = orderMitra?.id
+    ? await getMitraReviewSummary(admin, orderMitra.id)
+    : null;
 
   const mitraLocation =
     orderMitra && ["accepted", "in_transit", "arrived", "in_progress", "service_done"].includes(order.status)
@@ -191,22 +198,26 @@ export default async function OrderDetailPage({
       : null;
 
   const timelineSteps: TimelineStep[] = segments.map((segment) => {
-    const status = normalizeSegmentStatus(segment.status);
+    const status = displayStatusOf(segment);
     const mitraName = segment.mitra_id ? mitraNames.get(segment.mitra_id) : null;
     const isNext = nextSegment?.id === segment.id && runningSegment;
     return {
       id: segment.id,
       title: `Shift ${segment.segment_index}${isNext ? " (mitra berikutnya)" : ""}`,
-      state: SEGMENT_STATE[status] ?? "berikutnya",
+      state: segmentTimelineState(status),
       time: `${formatTanggalJamWib(segment.starts_at)} sampai ${formatTanggalJamWib(segment.ends_at)}`,
       actor: mitraName ? `Mitra ${mitraName}` : "Belum ada mitra",
       description:
-        status === "ditawarkan"
-          ? "Tawaran terkirim, mitra belum menerima. Ini berbeda dari mitra menerima."
+        status === "menunggu_pembayaran"
+          ? "Menunggu verifikasi pembayaran. Mitra pilihan Anda belum menerima tugas ini."
+          : status === "ditawarkan"
+            ? "Tawaran terkirim, mitra belum menerima. Ini berbeda dari mitra menerima."
           : status === "menunggu_mitra"
             ? "Menunggu penugasan mitra untuk shift ini."
-            : undefined,
-      badge: <SegmentStatusBadge status={segment.status} />,
+            : status === "berikutnya"
+              ? "Mitra sudah menerima, shift belum mulai."
+              : undefined,
+      badge: <SegmentStatusBadge status={status} />,
     };
   });
 
@@ -331,8 +342,8 @@ export default async function OrderDetailPage({
                   {orderMitraUser?.full_name ? (
                     <p className="mt-3 text-base leading-relaxed text-muted">
                       Mitra pesanan: {orderMitraUser.full_name}
-                      {orderMitra?.average_rating
-                        ? `, rating ${orderMitra.average_rating} dari ulasan tercatat`
+                      {orderMitraRating && orderMitraRating.totalReviews > 0
+                        ? `, rating ${Number(orderMitraRating.averageRating).toFixed(1)} (${orderMitraRating.totalReviews} ulasan)`
                         : ", belum ada ulasan tercatat"}
                       .
                     </p>
@@ -478,6 +489,9 @@ export default async function OrderDetailPage({
                         ) : null}
                         {cancellation.reason ? (
                           <p className="mt-1 text-sm text-muted">Alasan: {cancellation.reason}</p>
+                        ) : null}
+                        {cancellation.refund_proof_path ? (
+                          <p className="mt-1 text-sm text-muted break-all">Referensi bukti refund: {cancellation.refund_proof_path}</p>
                         ) : null}
                       </div>
                     ) : order.status === "cancelled" ? (

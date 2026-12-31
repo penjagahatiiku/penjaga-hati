@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+// Origin Supabase mengikuti environment build. Tanpa ini preview staging
+// memuat bundle staging tetapi CSP hanya mengizinkan produksi, sehingga
+// pemeriksaan sesi di browser gagal dan halaman booking mental ke dashboard.
+const supabaseUrl = new URL(
+  process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://ycywlgkzxbfplnceqqxr.supabase.co",
+);
+const supabaseOrigin = supabaseUrl.origin;
+const supabaseSocketOrigin = `wss://${supabaseUrl.host}`;
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Kamus status bersama (PR-21) berupa sumber TS di packages/utils.
@@ -27,7 +36,7 @@ const nextConfig: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-        { key: "Content-Security-Policy", value: "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests; script-src 'self' 'unsafe-inline' https://ycywlgkzxbfplnceqqxr.supabase.co; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://ycywlgkzxbfplnceqqxr.supabase.co https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://ycywlgkzxbfplnceqqxr.supabase.co wss://ycywlgkzxbfplnceqqxr.supabase.co https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io" },
+        { key: "Content-Security-Policy", value: `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests; script-src 'self' 'unsafe-inline' ${supabaseOrigin}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: ${supabaseOrigin} https://lh3.googleusercontent.com; font-src 'self' data:; connect-src 'self' ${supabaseOrigin} ${supabaseSocketOrigin} https://*.ingest.de.sentry.io https://*.ingest.us.sentry.io` },
       ],
     }];
   },
@@ -52,7 +61,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "ycywlgkzxbfplnceqqxr.supabase.co",
+        hostname: supabaseUrl.hostname,
         pathname: "/**",
       },
       {

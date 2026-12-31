@@ -12,8 +12,49 @@ import {
   paymentStatusLabel,
   refundStatusLabel,
   segmentStatusLabel,
+  deriveSegmentDisplayStatus,
+  segmentTimelineState,
   withdrawalStatusLabel,
 } from '@penjaga-hati/utils'
+
+describe('derivasi label segmen tampil', () => {
+  const now = new Date('2026-12-31T08:00:00Z') // 15.00 WIB
+  it('pesanan selesai menimpa status segmen tertinggal', () => {
+    expect(deriveSegmentDisplayStatus({ segmentStatus: 'diterima', orderStatus: 'completed', now })).toBe('selesai')
+    expect(deriveSegmentDisplayStatus({ segmentStatus: 'berlangsung', orderStatus: 'service_done', now })).toBe('selesai')
+    expect(deriveSegmentDisplayStatus({ segmentStatus: 'diterima', orderStatus: 'cancelled', now })).toBe('batal')
+    expect(deriveSegmentDisplayStatus({ segmentStatus: 'tidak_datang', orderStatus: 'completed', now })).toBe('tidak_datang')
+  })
+  it('segmen masa depan yang sudah diterima adalah berikutnya, bukan berjalan', () => {
+    const future = deriveSegmentDisplayStatus({
+      segmentStatus: 'diterima', orderStatus: 'accepted', startsAt: '2027-01-01T02:00:00Z', now,
+    })
+    expect(future).toBe('berikutnya')
+    expect(segmentStatusLabel(future)).toBe('Shift Berikutnya')
+    expect(segmentTimelineState(future)).toBe('berikutnya')
+    expect(segmentTimelineState('berlangsung')).toBe('berjalan')
+    expect(segmentTimelineState('selesai')).toBe('selesai')
+    expect(segmentTimelineState('batal')).toBe('gagal')
+  })
+  it('mitra manual sebelum pembayaran terverifikasi belum menerima', () => {
+    for (const orderStatus of ['pending_payment', 'verifying_payment']) {
+      const shown = deriveSegmentDisplayStatus({
+        segmentStatus: 'diterima', orderStatus, startsAt: '2027-01-07T02:00:00Z', now,
+      })
+      expect(shown).toBe('menunggu_pembayaran')
+      expect(segmentStatusLabel(shown)).toBe('Menunggu Verifikasi Pembayaran')
+    }
+    expect(deriveSegmentDisplayStatus({
+      segmentStatus: 'ditawarkan', orderStatus: 'waiting_mitra', startsAt: '2027-01-07T02:00:00Z', now,
+    })).toBe('ditawarkan')
+  })
+  it('segmen yang sudah mulai tetap apa adanya', () => {
+    expect(deriveSegmentDisplayStatus({
+      segmentStatus: 'berlangsung', orderStatus: 'in_progress', startsAt: '2026-12-31T02:00:00Z', now,
+    })).toBe('berlangsung')
+    expect(deriveSegmentDisplayStatus({ segmentStatus: 'menunggu_mitra', orderStatus: 'waiting_mitra', now })).toBe('menunggu_mitra')
+  })
+})
 
 describe('kamus status order (Bagian 5.4)', () => {
   it('label kanonis sama persis dengan rencana', () => {

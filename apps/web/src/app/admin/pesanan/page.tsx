@@ -3,7 +3,9 @@ import Link from "next/link";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "@/utils/auth/admin";
 import AdminOrdersTable, { type AdminOrderRow } from "./AdminOrdersTable";
-import { queueAgeMinutes, slaState, formatWaitAge, SLA_LABEL, EXHAUSTED_REASON_LABEL, parseEscalationSettings } from "@/utils/server/escalation";
+import QueueAutoRefresh from "./QueueAutoRefresh";
+import RetryDispatchButton from "./RetryDispatchButton";
+import { queueAgeMinutes, slaState, formatWaitAge, SLA_LABEL, EXHAUSTED_REASON_LABEL } from "@/utils/server/escalation";
 
 export const revalidate = 0; // Fetch real-time data on every request
 
@@ -30,7 +32,7 @@ export default async function AdminPesananPage() {
       mitras:mitra_id (id, user_id, users!mitras_user_id_fkey(full_name, phone)),
       hospitals:hospital_id (name, address, latitude, longitude),
       service_packages:package_id (name, base_price),
-      payments (id, status, amount, method, proof_of_transfer_url, created_at)
+      payments (id, status, amount, method, proof_of_transfer_url, created_at, verified_at)
     `)
     .order("created_at", { ascending: false });
 
@@ -96,11 +98,6 @@ export default async function AdminPesananPage() {
     .is("mitra_id", null)
     .not("dispatch_exhausted_at", "is", null)
     .order("dispatch_exhausted_at", { ascending: true });
-  const { data: escalationSettingRows } = await adminClient
-    .from("system_settings")
-    .select("setting_key, setting_value")
-    .in("setting_key", ["dispatch_exhausted_sla_minutes", "dispatch_escalation_interval_minutes"]);
-  const escalationSettings = parseEscalationSettings(escalationSettingRows);
   const queueNow = new Date();
   type ExhaustedRow = {
     id: string; order_id: string; segment_index: number; starts_at: string;
@@ -109,8 +106,27 @@ export default async function AdminPesananPage() {
     orders: { order_number: string | null; patient_name: string | null; status: string;
       hospitals: { name: string | null } | null } | null;
   };
-  const queue = ((exhaustedSegments ?? []) as unknown as ExhaustedRow[])
+  const exhaustedRows = ((exhaustedSegments ?? []) as unknown as ExhaustedRow[])
     .filter((seg) => seg.orders && !["cancelled", "completed", "rejected"].includes(seg.orders.status));
+  // Antrean tanpa mitra hanya untuk pembayaran terverifikasi: segmen
+  // pesanan yang masih menunggu pembayaran/verifikasi belum boleh
+  // ditugaskan, jadi tidak tampil sebagai antrean admin.
+  const queueOrderIds = [...new Set(exhaustedRows.map((seg) => seg.order_id))];
+  const { data: queuePayments } = queueOrderIds.length
+    ? await adminClient
+        .from("payments")
+        .select("order_id, status, verified_at")
+        .in("order_id", queueOrderIds)
+        .in("status", ["verified", "completed"])
+    : { data: [] as { order_id: string; status: string; verified_at: string | null }[] };
+  const verifiedOrderIds = new Set((queuePayments ?? []).map((p) => p.order_id));
+  // SLA antrean sejak pembayaran terverifikasi (sama dengan tabel pesanan),
+  // bukan sejak exhausted — retry dispatch tidak me-reset jam menunggu.
+  const verifiedAtByOrder = new Map<string, string>();
+  for (const p of queuePayments ?? []) {
+    if (p.verified_at && !verifiedAtByOrder.has(p.order_id)) verifiedAtByOrder.set(p.order_id, p.verified_at);
+  }
+  const queue = exhaustedRows.filter((seg) => verifiedOrderIds.has(seg.order_id));
 
   return (
     <div className="flex flex-col gap-6">
@@ -135,6 +151,7 @@ export default async function AdminPesananPage() {
       </div>
 
       {/* Antrean segmen exhausted: urutan pertama, umur tunggu dan SLA tampil */}
+      <QueueAutoRefresh />
       {queue.length > 0 && (
         <section aria-label="Antrean segmen belum ada mitra" className="rounded-card border border-line bg-danger-soft p-5">
           <div className="flex items-center gap-3 mb-1">
@@ -143,13 +160,13 @@ export default async function AdminPesananPage() {
           </div>
           <p className="text-sm text-danger mb-4">
             Pencarian mitra otomatis sudah habis untuk segmen berikut. Tugaskan mitra manual dari daftar pesanan di bawah.
-            SLA penugasan {escalationSettings.exhaustedSlaMinutes} menit sejak masuk antrean.
+            SLA penugasan {slaMinutes} menit sejak pembayaran terverifikasi.
           </p>
           <ul className="flex flex-col gap-3">
             {queue.map((seg) => {
-              const exhaustedAt = new Date(seg.dispatch_exhausted_at);
-              const age = queueAgeMinutes(exhaustedAt, queueNow);
-              const state = slaState({ exhaustedAt, startsAt: new Date(seg.starts_at), now: queueNow, slaMinutes: escalationSettings.exhaustedSlaMinutes });
+              const slaStartAt = new Date(verifiedAtByOrder.get(seg.order_id) ?? seg.dispatch_exhausted_at);
+              const age = queueAgeMinutes(slaStartAt, queueNow);
+              const state = slaState({ slaStartAt, startsAt: new Date(seg.starts_at), now: queueNow, slaMinutes });
               return (
                 <li key={seg.id} className="rounded-lg bg-white border border-line px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                   <div className="flex-1 min-w-0">
@@ -169,6 +186,9 @@ export default async function AdminPesananPage() {
                   <div className="text-left sm:text-right shrink-0">
                     <p className="text-sm font-bold text-danger">Menunggu {formatWaitAge(age)}</p>
                     <p className="text-sm font-medium text-muted">{SLA_LABEL[state]}</p>
+                    <div className="mt-2">
+                      <RetryDispatchButton orderId={seg.order_id} segmentId={seg.id} />
+                    </div>
                   </div>
                 </li>
               );

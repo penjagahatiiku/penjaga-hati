@@ -131,11 +131,13 @@ export async function createOrderForUser(
       .filter(Boolean)
       .join(' | ') || null
 
+  // Jam mulai adalah jam dinding WIB: offset +07:00 wajib, tanpa itu
+  // timestamptz membaca 09.00 sebagai UTC dan tampil 16.00 WIB.
   const startDatetime =
     validatedData.startDate && validatedData.startTime
-      ? `${validatedData.startDate}T${validatedData.startTime}:00`
+      ? `${validatedData.startDate}T${validatedData.startTime}:00+07:00`
       : validatedData.startDate
-        ? `${validatedData.startDate}T00:00:00`
+        ? `${validatedData.startDate}T00:00:00+07:00`
         : null
 
   const { data: orderData, error: orderError } = await adminClient
@@ -200,7 +202,10 @@ export async function createOrderForUser(
       starts_at: new Date(startsAt).toISOString(),
       ends_at: new Date(endsAt).toISOString(),
       mitra_id: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? validatedData.mitraId : null,
-      status: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? 'diterima' : 'menunggu_mitra',
+      // Manual customer: mitra pilihan belum menerima. Segmen
+      // 'ditawarkan' tanpa offered_at; tawaran resmi + batas terima
+      // baru dimulai sesudah pembayaran terverifikasi.
+      status: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? 'ditawarkan' : 'menunggu_mitra',
       assignment_source: validatedData.mitraSelectionMode === 'manual' && seg.segmentIndex === 1 ? 'manual_customer' : null,
       customer_price_share: seg.customerPriceShare,
       mitra_earning: seg.mitraEarning,

@@ -48,6 +48,7 @@ interface TimelineRow {
   status_after: string | null;
   triggered_by: string | null;
   created_at: string;
+  details?: { proof_path?: unknown } | null;
 }
 
 interface DisputeRow {
@@ -108,9 +109,9 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
 
   const [{ data: payments }, { data: timeline }, { data: disputes }, { data: cancellation }] = await Promise.all([
     admin.from("payments").select("id, status, amount, method, verified_at, created_at, proof_of_transfer_url").eq("order_id", id).order("created_at", { ascending: false }),
-    admin.from("order_timeline").select("event_type, status_before, status_after, triggered_by, created_at").eq("order_id", id).order("created_at", { ascending: true }),
+    admin.from("order_timeline").select("event_type, status_before, status_after, triggered_by, created_at, details").eq("order_id", id).order("created_at", { ascending: true }),
     admin.from("order_disputes").select("id, reason, description, status, raised_by_role, created_at, resolution").eq("order_id", id).order("created_at", { ascending: false }),
-    admin.from("order_cancellations").select("reason, refund_status, refund_amount, cancelled_at").eq("order_id", id).maybeSingle(),
+    admin.from("order_cancellations").select("reason, refund_status, refund_amount, cancelled_at, refund_proof_path").eq("order_id", id).maybeSingle(),
   ]);
 
   return (
@@ -164,6 +165,7 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
           {cancellation && (
             <div className="mt-4 rounded-xl bg-danger-soft border border-line p-3 text-sm text-danger">
               Pembatalan: {cancellation.reason} · Refund {cancellation.refund_status === "processed" ? "sudah terkirim" : cancellation.refund_status === "pending" ? "menunggu proses" : "belum tercatat"} sebesar {rp(cancellation.refund_amount)} ({wib(cancellation.cancelled_at)})
+              {(cancellation as { refund_proof_path?: string | null }).refund_proof_path ? <div className="mt-1 break-all">Referensi bukti refund: {(cancellation as { refund_proof_path?: string | null }).refund_proof_path}</div> : null}
             </div>
           )}
           {order.rejection_reason && <p className="mt-3 text-sm text-danger">Alasan penolakan mitra: {order.rejection_reason}</p>}
@@ -185,12 +187,13 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
                 dispatch_escalated: "Pengingat segmen tanpa mitra terkirim",
                 handover_escalated: "Pengingat serah terima terkirim",
                 cancelled: "Pesanan dibatalkan",
+                refund_processed: "Refund terkirim",
                 completed: "Pesanan selesai",
                 reviewed: "Ulasan diberikan",
               };
               return {
                 id: `${t.event_type ?? "peristiwa"}-${i}`,
-                title: label[t.event_type ?? ""] ?? (t.event_type ?? "Peristiwa").replace(/_/g, " "),
+                title: t.event_type === "cancelled" && typeof (t.details as { proof_path?: unknown } | null)?.proof_path === "string" ? "Refund terkirim" : label[t.event_type ?? ""] ?? (t.event_type ?? "Peristiwa").replace(/_/g, " "),
                 time: `${wib(t.created_at)} WIB`,
                 actor: t.triggered_by === "admin" ? "admin" : t.triggered_by === "mitra" ? "mitra" : t.triggered_by === "customer" || t.triggered_by === "user" ? "customer" : t.triggered_by === "system" ? "sistem" : undefined,
                 description: t.status_before || t.status_after

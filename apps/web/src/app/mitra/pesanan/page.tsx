@@ -17,6 +17,7 @@ import { OfferCountdown } from "@/components/mitra/MitraWidgets";
 import AcceptOrderButton from "@/components/actions/mitra/AcceptOrderButton";
 import RejectOrderButton from "@/components/actions/mitra/RejectOrderButton";
 import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
+import { deriveSegmentDisplayStatus } from "@penjaga-hati/utils";
 import { distanceKmBetween, formatDistanceKm } from "@/utils/geo/distance";
 
 type Tab = "tawaran" | "berjalan" | "selesai" | "batal";
@@ -214,7 +215,7 @@ export default function MitraPesananPage() {
                     {segments.map((seg) => (
                       <li key={seg.id} className="flex flex-wrap items-center gap-2 text-base text-muted">
                         <span className="font-semibold text-ink">Shift {seg.segment_index}</span>
-                        <SegmentStatusBadge status={seg.status} />
+                        <SegmentStatusBadge status={deriveSegmentDisplayStatus({ segmentStatus: seg.status, orderStatus: order.status, startsAt: seg.starts_at })} />
                         <span>{formatTanggalJamWib(seg.starts_at)} sampai {formatTanggalJamWib(seg.ends_at)}</span>
                         <span>Hak {formatRupiah(seg.mitra_earning)}</span>
                       </li>

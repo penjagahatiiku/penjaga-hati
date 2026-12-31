@@ -36,6 +36,7 @@ const EVENT_META: Record<string, { label: string; icon: string; color: string }>
   in_progress: { label: 'Pendampingan Dimulai', icon: 'pulse-outline', color: '#168273' },
   completed: { label: 'Pendampingan Selesai', icon: 'flag-outline', color: '#168273' },
   cancelled: { label: 'Pesanan Dibatalkan', icon: 'close-circle-outline', color: '#EF4444' },
+  refund_processed: { label: 'Refund Terkirim', icon: 'cash-outline', color: '#168273' },
   reviewed: { label: 'Ulasan Dikirim', icon: 'star-outline', color: '#F59E0B' },
   // Event hasil trigger DB (session19): event_type = status baru.
   accepted: { label: 'Mitra Menerima Tugas', icon: 'checkmark-circle-outline', color: '#168273' },

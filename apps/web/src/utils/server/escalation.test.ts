@@ -29,12 +29,12 @@ describe('setting eskalasi', () => {
 })
 
 describe('umur tunggu dan SLA antrean', () => {
-  it('umur dihitung sejak exhausted, tidak negatif', () => {
+  it('umur dihitung sejak pembayaran terverifikasi, tidak negatif', () => {
     expect(queueAgeMinutes(exhaustedAt, new Date('2026-12-26T09:30:00Z'))).toBe(90)
     expect(queueAgeMinutes(exhaustedAt, new Date('2026-12-26T07:00:00Z'))).toBe(0)
   })
   it('dalam SLA, lewat SLA, dan segmen sudah mulai dibedakan', () => {
-    const at = (iso: string) => slaState({ exhaustedAt, startsAt, now: new Date(iso), slaMinutes: 60 })
+    const at = (iso: string) => slaState({ slaStartAt: exhaustedAt, startsAt, now: new Date(iso), slaMinutes: 60 })
     expect(at('2026-12-26T08:30:00Z')).toBe('dalam_sla')
     expect(at('2026-12-26T09:01:00Z')).toBe('lewat_sla')
     expect(at('2026-12-26T12:00:00Z')).toBe('segmen_sudah_mulai')

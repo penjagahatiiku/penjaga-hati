@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { ChevronDown, Menu, X } from "lucide-react";
@@ -23,7 +23,6 @@ const NAV_LINKS = [
 ];
 
 export default function Navbar() {
-  const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<string | null>(null);
@@ -102,8 +101,9 @@ export default function Navbar() {
     await supabase.auth.signOut();
     setMenuOpen(false);
     setAccountOpen(false);
-    router.push("/");
-    router.refresh();
+    // Navigasi keras: buang RSC/cache halaman terproteksi agar
+    // detail pesanan tidak tetap tampil sesudah sesi berakhir.
+    window.location.replace("/auth/login");
   }
 
   const linkClass = (href: string) =>
