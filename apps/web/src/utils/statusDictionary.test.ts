@@ -136,6 +136,8 @@ describe('kamus status uang', () => {
     expect(withdrawalStatusLabel('pending')).toBe('Penarikan Menunggu Persetujuan')
     expect(withdrawalStatusLabel('approved')).toBe('Penarikan Disetujui')
     expect(withdrawalStatusLabel('paid')).toBe('Penarikan Terkirim')
+    // Nilai yang ditulis owner saat payout terkirim (audit UI 31 Des D-Tinggi).
+    expect(withdrawalStatusLabel('completed')).toBe('Penarikan Terkirim')
     expect(withdrawalStatusLabel('rejected')).toBe('Penarikan Ditolak, Saldo Kembali')
   })
 })

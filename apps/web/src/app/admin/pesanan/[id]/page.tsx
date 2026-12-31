@@ -34,6 +34,7 @@ import { formatRupiah, formatTanggalJamWib, formatTanggalWib, parseTimestampDb }
 import { deriveSegmentDisplayStatus } from "@penjaga-hati/utils";
 import { markRefundProcessedAction } from "../actions";
 import RetryDispatchButton from "../RetryDispatchButton";
+import ConfirmDialog from "@/components/actions/admin/ConfirmDialog";
 
 type MitraOption = AssignMitraButtonProps["availableMitras"][number];
 
@@ -112,6 +113,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
   const [refundProof, setRefundProof] = useState("");
   const [refundBusy, setRefundBusy] = useState(false);
   const [refundError, setRefundError] = useState<string | null>(null);
+  const [refundConfirmOpen, setRefundConfirmOpen] = useState(false);
 
   const fetchOrderDetail = async () => {
     setLoading(true);
@@ -256,7 +258,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                     <HospitalIcon size={16} className="text-muted mt-0.5" />
                     <div>
                       <span className="text-[13px] font-bold text-muted uppercase block leading-none mb-1">Rumah Sakit</span>
-                      <p className="font-semibold text-ink text-sm">{order.hospitals?.name}</p>
+                      <p className="font-semibold text-ink text-sm">{order.hospitals?.name || "Rumah sakit belum tercatat"}</p>
                       {order.hospitals?.address && (
                         <p className="text-sm text-muted mt-1 leading-normal">{order.hospitals?.address}</p>
                       )}
@@ -297,7 +299,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                </div>
                <div className="flex flex-col gap-1">
                  <span className="text-[13px] font-bold text-muted uppercase">WhatsApp</span>
-                 <p className="font-medium text-muted text-sm">{order.users?.phone}</p>
+                 <p className="font-medium text-muted text-sm">{order.users?.phone || "belum diisi"}</p>
                </div>
             </div>
           </div>
@@ -317,7 +319,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                     <p className="mt-1 text-base text-muted">
                       {seg.starts_at ? `${formatTanggalJamWib(seg.starts_at)} sampai ${formatTanggalJamWib(seg.ends_at)}` : "Jam segmen belum tercatat"}
                       {" · Mitra: "}{seg.mitras?.users?.full_name ?? "belum ditugaskan"}
-                      {" · Sumber penugasan: "}{seg.assignment_source === "admin" || seg.assignment_source === "manual_admin" ? "admin manual" : seg.assignment_source === "auto" || seg.assignment_source === "otomatis" ? "pencarian otomatis" : seg.assignment_source ? seg.assignment_source.replace(/_/g, " ") : "belum tercatat"}
+                      {" · Sumber penugasan: "}{seg.assignment_source === "admin" || seg.assignment_source === "manual_admin" ? "admin manual" : seg.assignment_source === "auto" || seg.assignment_source === "otomatis" ? "pencarian otomatis" : seg.assignment_source ? "tercatat" : "belum tercatat"}
                       {seg.mitra_earning != null ? ` · Hak mitra ${formatRupiah(seg.mitra_earning)}` : ""}
                     </p>
                     {seg.dispatch_exhausted_at && seg.status === "menunggu_mitra" && !seg.mitra_id ? (
@@ -365,9 +367,21 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                   })
                   .map((ev) => {
                   const d = ev.details ?? {};
-                  const pelaku = typeof d.assigned_by === "string" ? "admin" : typeof d.actor_role === "string" ? String(d.actor_role) : typeof d.by === "string" ? String(d.by) : null;
+                  const PELAKU_LABEL: Record<string, string> = {
+                    admin: "admin", owner: "pemilik", mitra: "mitra",
+                    user: "pelanggan", customer: "pelanggan", system: "sistem otomatis",
+                  };
+                  const pelakuRaw = typeof d.assigned_by === "string" ? "admin"
+                    : typeof d.actor_role === "string" ? String(d.actor_role)
+                    : typeof d.by === "string" ? String(d.by)
+                    : typeof d.confirmation_by === "string" ? String(d.confirmation_by) : null;
+                  const pelaku = pelakuRaw ? PELAKU_LABEL[pelakuRaw] ?? null : null;
                   const sumber = typeof d.assignment_source === "string"
-                    ? d.assignment_source === "manual_admin" || d.assignment_source === "admin" ? "sumber penugasan admin manual" : `sumber penugasan ${String(d.assignment_source).replace(/_/g, " ")}`
+                    ? d.assignment_source === "manual_admin" || d.assignment_source === "admin"
+                      ? "Sumber penugasan: admin manual"
+                      : d.assignment_source === "auto" || d.assignment_source === "otomatis"
+                        ? "Sumber penugasan: pencarian otomatis"
+                        : null
                     : null;
                   const label: Record<string, string> = {
                     created: "Pesanan dibuat",
@@ -389,13 +403,24 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                     refund_processed: "Refund terkirim",
                     completed: "Pesanan selesai",
                     reviewed: "Ulasan diberikan",
+                    admin_status_change: "Status diubah admin",
+                    owner_status_change: "Status diubah pemilik",
+                    consent_recorded: "Persetujuan pemesan tercatat",
+                    whatsapp_booking_notification: "Notifikasi WhatsApp pemesanan dikirim",
+                    handover_checkin: "Mitra pengganti tiba untuk serah terima",
+                    mitra_offer_expired: "Tawaran mitra kedaluwarsa, mencari kandidat berikutnya",
+                    waiting_mitra: "Mencari mitra pendamping",
+                    accepted: "Mitra menerima tugas",
+                    service_done: "Layanan selesai, menunggu konfirmasi",
+                    refund_requested: "Refund diajukan",
+                    disputed: "Sengketa diajukan",
                   };
                   return {
                     id: `${ev.event_type}-${ev.created_at}`,
                     // Baris lama RPC refund menulis event cancelled + proof_path.
-                    title: ev.event_type === "cancelled" && typeof d.proof_path === "string" ? "Refund terkirim" : label[ev.event_type] ?? ev.event_type.replace(/_/g, " "),
+                    title: ev.event_type === "cancelled" && typeof d.proof_path === "string" ? "Refund terkirim" : label[ev.event_type] ?? "Peristiwa pesanan tercatat",
                     time: formatTanggalJamWib(ev.created_at),
-                    actor: pelaku ?? undefined,
+                    actor: pelaku ? `oleh ${pelaku}` : undefined,
                     description: sumber ?? undefined,
                     state: "selesai" as const,
                   };
@@ -411,7 +436,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
               <h2 className="text-lg font-bold text-ink">Refund Customer</h2>
               <p className="mt-2 text-base text-muted">
                 Jumlah refund {formatRupiah(order.cancellation.refund_amount)} · status{" "}
-                {order.cancellation.refund_status === "processed" ? "sudah terkirim" : order.cancellation.refund_status === "pending" ? "menunggu proses" : (order.cancellation.refund_status ?? "belum tercatat").replace(/_/g, " ")}
+                {order.cancellation.refund_status === "processed" ? "sudah terkirim" : order.cancellation.refund_status === "pending" ? "menunggu proses" : order.cancellation.refund_status === "refund_requested" ? "refund diajukan" : order.cancellation.refund_status === "rejected" ? "refund ditolak" : "belum tercatat"}
                 {order.cancellation.reason ? ` · alasan pembatalan: ${order.cancellation.reason}` : ""}
               </p>
               {order.cancellation.refund_proof_path ? (
@@ -430,7 +455,19 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                   {refundError ? <p role="alert" className="text-base font-semibold text-danger">{refundError}</p> : null}
                   <Button
                     disabled={!refundProof.trim() || refundBusy}
-                    onClick={async () => {
+                    onClick={() => setRefundConfirmOpen(true)}
+                  >
+                    {refundBusy ? "Menandai refund terkirim" : "Tandai Refund Terkirim"}
+                  </Button>
+                  <ConfirmDialog
+                    open={refundConfirmOpen}
+                    title="Tandai Refund Terkirim?"
+                    description={`Refund ${formatRupiah(order.cancellation.refund_amount)} ditandai sudah terkirim ke customer dengan bukti "${refundProof.trim()}". Pastikan transfer benar sudah dilakukan ke rekening tujuan customer; status ini terlihat customer.`}
+                    confirmLabel="Tandai Refund Terkirim"
+                    pending={refundBusy}
+                    onCancel={() => setRefundConfirmOpen(false)}
+                    onConfirm={async () => {
+                      setRefundConfirmOpen(false);
                       setRefundBusy(true);
                       setRefundError(null);
                       const res = await markRefundProcessedAction(order.id, refundProof.trim());
@@ -442,9 +479,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                       toast.success("Refund terkirim", "Refund ditandai terkirim dengan bukti transfer.");
                       fetchOrderDetail();
                     }}
-                  >
-                    {refundBusy ? "Menandai refund terkirim" : "Tandai Refund Terkirim"}
-                  </Button>
+                  />
                 </div>
               ) : null}
             </section>
@@ -520,7 +555,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                   </div>
                   <div className="flex flex-col">
                     <span className="font-bold text-sm">{order.mitras.users?.full_name}</span>
-                    <span className="text-sm text-muted">{order.mitras.users?.phone}</span>
+                    <span className="text-sm text-muted">WA: {order.mitras.users?.phone || "belum diisi"}</span>
                   </div>
                 </div>
                 <div className="rounded-card border border-line bg-page p-4 flex flex-col gap-1">
@@ -554,6 +589,13 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                 <AssignMitraButton
                   orderId={orderId}
                   availableMitras={availableMitras}
+                  disabled={!(payment?.status === "verified" || payment?.status === "completed") || ["completed", "cancelled", "service_done"].includes(order.status)}
+                  disabledReason={["completed", "cancelled", "service_done"].includes(order.status)
+                    ? "Pesanan sudah selesai/dibatalkan, penugasan mitra tidak tersedia."
+                    : !(payment?.status === "verified" || payment?.status === "completed")
+                      ? "Pembayaran belum terverifikasi, penugasan mitra ditahan. Verifikasi pembayaran dulu di menu Verifikasi Pembayaran."
+                      : null}
+                  currentMitraName={order.mitras?.users?.full_name ?? null}
                   onSuccess={fetchOrderDetail}
                 />
                 {order.mitras && (
@@ -581,6 +623,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                 {!['completed', 'service_done', 'cancelled'].includes(order.status) && (
                   <CancelOrderButton
                     orderId={order.id}
+                    useDialog
                     onSuccess={fetchOrderDetail}
                   />
                 )}

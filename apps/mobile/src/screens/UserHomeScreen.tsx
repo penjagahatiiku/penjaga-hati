@@ -20,7 +20,7 @@ interface UserHomeScreenProps {
   userName?: string;
   onNavigateToBooking: () => void;
   onNavigateToTracking: () => void;
-  onNavigateToWhatsApp: () => void;
+  onNavigateToWhatsApp?: () => void;
   onNavigateToDirectory: () => void;
   onNavigateToProfile?: () => void;
 }
@@ -31,9 +31,9 @@ interface UserHomeScreenProps {
 
 const SERVICES = [
   { icon: 'bed-outline', title: 'Rawat Inap', desc: 'Pendamping siaga di kamar rawat inap.', tint: tone.tintMint, ink: colors.primaryDark },
-  { icon: 'accessibility-outline', title: 'Rawat Lansia', desc: 'Nutrisi, kebersihan diri, terapi fisik.', tint: tone.tintBlue, ink: '#1D4ED8' },
-  { icon: 'heart-outline', title: 'Mental Support', desc: 'Dukungan psikososial bagi pasien.', tint: tone.tintPink, ink: '#BE185D' },
-  { icon: 'flash-outline', title: 'Respon Cepat', desc: 'Penugasan untuk kebutuhan mendesak.', tint: tone.tintAmber, ink: '#B45309' },
+  { icon: 'accessibility-outline', title: 'Pendampingan Lansia', desc: 'Menemani dan membantu kebutuhan harian lansia, nonmedis.', tint: tone.tintBlue, ink: '#1D4ED8' },
+  { icon: 'heart-outline', title: 'Teman di Sisi Pasien', desc: 'Menemani pasien agar tidak merasa sendiri di rumah sakit.', tint: tone.tintPink, ink: '#BE185D' },
+  { icon: 'time-outline', title: 'Shift Bergantian', desc: 'Paket 12 dan 24 jam dipegang mitra bergantian per shift.', tint: tone.tintAmber, ink: '#B45309' },
 ];
 
 /** Alur pemesanan sesuai proses aplikasi. */
@@ -41,13 +41,13 @@ const STEPS = [
   { icon: 'add-circle-outline', title: 'Mulai Pesan', desc: 'Buka menu Pesan untuk membuat permintaan pendampingan.' },
   { icon: 'document-text-outline', title: 'Isi Informasi Pasien', desc: 'Lengkapi nama, usia, dan kondisi pasien yang akan didampingi.' },
   { icon: 'people-outline', title: 'Cari Mitra, Jadwal & Pembayaran', desc: 'Pilih mitra pendamping, tentukan jadwal, lalu selesaikan pembayaran.' },
-  { icon: 'navigate-outline', title: 'Pantau Pesanan', desc: 'Ikuti status layanan secara real-time di menu Aktivitas.' },
+  { icon: 'navigate-outline', title: 'Pantau Pesanan', desc: 'Ikuti status layanan di menu Aktivitas.' },
 ];
 
 const ADVANTAGES = [
-  { icon: 'shield-checkmark', title: 'Mitra Terverifikasi', desc: 'Seleksi ketat, background check, dan sertifikasi.' },
-  { icon: 'navigate', title: 'Status Real-time', desc: 'Pantau progres layanan langsung dari aplikasi.' },
-  { icon: 'chatbubbles', title: 'Laporan Harian', desc: 'Pembaruan kondisi pasien secara berkala.' },
+  { icon: 'shield-checkmark', title: 'Mitra Terverifikasi', desc: 'Dokumen mitra diperiksa admin sebelum mitra bisa bertugas.' },
+  { icon: 'navigate', title: 'Status Pesanan', desc: 'Pantau progres layanan langsung dari aplikasi.' },
+  { icon: 'chatbubbles', title: 'Foto Bukti Langkah', desc: 'Foto saat mitra tiba, mulai mendampingi, dan selesai shift.' },
 ];
 
 // Petunjuk, ikon, dan langkah lokal; label status dari kamus bersama
@@ -55,7 +55,7 @@ const ADVANTAGES = [
 const STATUS_META: Record<string, { hint: string; icon: string; step: number }> = {
   pending_payment: { hint: 'Selesaikan pembayaran agar pesanan diproses', icon: 'card-outline', step: 1 },
   verifying_payment: { hint: 'Bukti pembayaran diterima, admin sedang memeriksa', icon: 'hourglass-outline', step: 1 },
-  waiting_mitra: { hint: 'Kami sedang mencarikan pendamping terbaik', icon: 'search-outline', step: 2 },
+  waiting_mitra: { hint: 'Kami sedang mencarikan mitra pendamping', icon: 'search-outline', step: 2 },
   accepted: { hint: 'Pendamping Anda telah ditugaskan', icon: 'checkmark-circle-outline', step: 3 },
   in_transit: { hint: 'Mitra sedang dalam perjalanan', icon: 'car-outline', step: 3 },
   arrived: { hint: 'Pendamping sudah sampai di rumah sakit', icon: 'location-outline', step: 4 },
@@ -251,7 +251,7 @@ export default function UserHomeScreen({
             Tenang, ada yang{'\n'}menjaga tersayang.
           </Text>
           <Text style={styles.heroDesc}>
-            Pesan pendamping pasien profesional, pantau layanannya langsung dari ponsel Anda.
+            Pesan pendamping pasien nonmedis, pantau layanannya langsung dari ponsel Anda.
           </Text>
 
           <TouchableOpacity
@@ -361,7 +361,8 @@ export default function UserHomeScreen({
         </>
       )}
 
-      {/* ── BANTUAN: satu-satunya tombol CS di beranda ──── */}
+      {/* ── BANTUAN: tombol CS, hanya bila nomor resmi terkonfigurasi ──── */}
+      {onNavigateToWhatsApp ? (
       <TouchableOpacity
         style={styles.helpCard}
         onPress={onNavigateToWhatsApp}
@@ -378,6 +379,7 @@ export default function UserHomeScreen({
         </View>
         <Ionicons name="chevron-forward" size={17} color={colors.textLight} />
       </TouchableOpacity>
+      ) : null}
 
       <Text style={styles.footNote}>Penjaga Hati Indonesia</Text>
     </ScrollView>

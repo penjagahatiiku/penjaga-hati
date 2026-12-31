@@ -28,6 +28,7 @@ export async function GET() {
           id,
           order_number,
           patient_name,
+          total_amount,
           users:user_id (full_name),
           service_packages:package_id (name)
         )

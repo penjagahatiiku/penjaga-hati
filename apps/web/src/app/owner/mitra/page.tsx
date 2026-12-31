@@ -4,7 +4,10 @@ import { requireOwner } from "@/utils/auth/admin";
 import MitraActionButtons from "./MitraActionButtons";
 import { isMitraVerified } from "@/utils/server/mitraDocuments";
 import { getMitraReviewSummaries } from "@/utils/server/mitraRating";
-import { Star, ShieldAlert, ShieldCheck, CheckCircle2, UserCircle2, Clock } from "lucide-react";
+import { Star, UserCircle2 } from "lucide-react";
+import { ErrorState } from "@/components/ui/States";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { buttonClass } from "@/components/ui/Button";
 
 export const revalidate = 0;
 
@@ -12,7 +15,7 @@ type OwnerMitraRow = {
   id: string; is_verified: boolean | null; verified_effective?: boolean; total_reviews?: number;
   bank_name?: string | null; bank_account_number?: string | null; bank_account_name?: string | null;
   bio: string | null; experience: string | null;
-  specialization: string | null; rating: number | null; total_orders_completed: number | null;
+  specializations: string[] | null; rating: number | null; total_orders_completed: number | null;
   users: { id: string; full_name: string | null; email: string | null; phone: string | null; is_active: boolean | null } | { id: string; full_name: string | null; email: string | null; phone: string | null; is_active: boolean | null }[] | null;
 };
 
@@ -32,11 +35,14 @@ export default async function OwnerMitraPage({
   const query = resolvedParams.query || "";
   const filter = resolvedParams.filter || "all";
 
-  // Fetch all mitras
+  // Fetch all mitras. Kolom skema adalah specializations (text[]) dan
+  // mitras tidak punya created_at; memilih specialization/created_at
+  // membuat PostgREST menolak seluruh query dan daftar selalu kosong
+  // (audit UI 31 Des 2026 D-K1).
   const { data: mitras, error } = await adminClient
     .from("mitras")
-    .select("id, is_verified, bio, experience, specialization, rating, total_orders_completed, bank_name, bank_account_number, bank_account_name, users (id, full_name, email, phone, is_active)")
-    .order("created_at", { ascending: false });
+    .select("id, is_verified, bio, experience, specializations, rating, total_orders_completed, bank_name, bank_account_number, bank_account_name, users (id, full_name, email, phone, is_active)")
+    .order("id", { ascending: true });
 
   if (error) {
     console.error("Gagal mengambil data mitra:", error);
@@ -107,7 +113,7 @@ export default async function OwnerMitraPage({
             className="flex-1 rounded-2xl border border-line px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20 focus:border-brand-evergreen transition-all"
           />
           {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
-          <button type="submit" className="px-5 py-3 rounded-2xl bg-brand-navy text-white font-bold text-sm hover:bg-page transition-colors cursor-pointer">
+          <button type="submit" className="px-5 py-3 rounded-2xl bg-brand-navy text-white font-bold text-sm hover:bg-brand-strong transition-colors cursor-pointer">
             Cari
           </button>
         </form>
@@ -124,7 +130,7 @@ export default async function OwnerMitraPage({
             return (
               <a
                 key={item.value}
-                href={`?filter=${item.value}${query ? `&query=${query}` : ""}`}
+                href={`?filter=${item.value}${query ? `&query=${encodeURIComponent(query)}` : ""}`}
                 className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
                   isActive
                     ? "bg-white text-ink shadow-sm"
@@ -139,6 +145,17 @@ export default async function OwnerMitraPage({
       </div>
 
       {/* Mitra List Grid/Table */}
+      {error ? (
+        <ErrorState
+          title="Daftar mitra gagal dimuat"
+          description="Data mitra tidak bisa diambil dari server, jadi daftar ini belum tentu kosong. Muat ulang halaman; bila tetap gagal, periksa koneksi database sebelum mengambil keputusan verifikasi."
+          action={
+            <a href="/owner/mitra" className={buttonClass("secondary")}>
+              Muat Ulang
+            </a>
+          }
+        />
+      ) : (
       <div className="bg-white rounded-3xl border border-line shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
@@ -175,7 +192,7 @@ export default async function OwnerMitraPage({
                       {/* Specialization & Experience */}
                       <td className="px-6 py-4">
                         <div className="flex flex-col">
-                          <span className="font-semibold text-muted text-sm">{m.specialization || 'Umum'}</span>
+                          <span className="font-semibold text-muted text-sm">{m.specializations?.length ? m.specializations.join(', ') : 'Umum'}</span>
                           <span className="text-sm text-muted mt-1">{m.experience || 0} tahun pengalaman</span>
                         </div>
                       </td>
@@ -184,26 +201,15 @@ export default async function OwnerMitraPage({
                       <td className="px-6 py-4">
                         <div className="flex flex-col gap-1.5">
                           {/* Badges */}
-                          <div className="flex items-center gap-1.5">
-                            {/* Verification Badge */}
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                              m.verified_effective
-                                ? 'bg-success/10 text-success' 
-                                : 'bg-warning/10 text-warning animate-pulse'
-                            }`}>
-                              {m.verified_effective ? <ShieldCheck size={10} /> : <Clock size={10} />}
-                              {m.verified_effective ? 'Terverifikasi' : 'Menunggu'}
-                            </span>
-
-                            {/* Active Status Badge */}
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                              user.is_active 
-                                ? 'bg-brand-navy/10 text-ink' 
-                                : 'bg-rose-500/10 text-rose-600'
-                            }`}>
-                              {user.is_active ? <CheckCircle2 size={10} /> : <ShieldAlert size={10} />}
-                              {user.is_active ? 'Aktif' : 'Suspended'}
-                            </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusBadge
+                              label={m.verified_effective ? "Terverifikasi" : "Menunggu Verifikasi"}
+                              tone={m.verified_effective ? "success" : "warning"}
+                            />
+                            <StatusBadge
+                              label={user.is_active ? "Aktif" : "Ditangguhkan"}
+                              tone={user.is_active ? "brand" : "danger"}
+                            />
                           </div>
 
                           {/* Rating and Orders */}
@@ -231,6 +237,7 @@ export default async function OwnerMitraPage({
                             Lihat Detail Mitra
                           </a>
                           <MitraActionButtons
+                            mitraName={user.full_name || "mitra ini"}
                             mitraId={m.id}
                             userId={user.id}
                             isVerified={m.verified_effective ?? false}
@@ -253,6 +260,7 @@ export default async function OwnerMitraPage({
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 }

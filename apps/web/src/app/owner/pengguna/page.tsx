@@ -2,7 +2,10 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/utils/auth/admin";
 import UserActionButtons from "./UserActionButtons";
-import { User, CheckCircle2, ShieldAlert, Mail, Phone, Calendar } from "lucide-react";
+import { User, Mail, Phone, Calendar } from "lucide-react";
+import { ErrorState } from "@/components/ui/States";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { buttonClass } from "@/components/ui/Button";
 
 export const revalidate = 0;
 
@@ -101,7 +104,7 @@ export default async function OwnerPenggunaPage({
             className="flex-1 rounded-2xl border border-line px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20 focus:border-brand-evergreen transition-all"
           />
           {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
-          <button type="submit" className="px-5 py-3 rounded-2xl bg-brand-navy text-white font-bold text-sm hover:bg-page transition-colors cursor-pointer">
+          <button type="submit" className="px-5 py-3 rounded-2xl bg-brand-navy text-white font-bold text-sm hover:bg-brand-strong transition-colors cursor-pointer">
             Cari
           </button>
         </form>
@@ -117,7 +120,7 @@ export default async function OwnerPenggunaPage({
             return (
               <a
                 key={item.value}
-                href={`?filter=${item.value}${query ? `&query=${query}` : ""}`}
+                href={`?filter=${item.value}${query ? `&query=${encodeURIComponent(query)}` : ""}`}
                 className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
                   isActive
                     ? "bg-white text-ink shadow-sm"
@@ -132,12 +135,23 @@ export default async function OwnerPenggunaPage({
       </div>
 
       {/* Users Table */}
+      {usersError ? (
+        <ErrorState
+          title="Daftar pelanggan gagal dimuat"
+          description="Data pelanggan tidak bisa diambil dari server, jadi daftar ini belum tentu kosong. Muat ulang halaman sebelum menangguhkan atau mengaktifkan akun mana pun."
+          action={
+            <a href="/owner/pengguna" className={buttonClass("secondary")}>
+              Muat Ulang
+            </a>
+          }
+        />
+      ) : (
       <div className="bg-white rounded-3xl border border-line shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
               <tr className="border-b border-line bg-page/50 text-[13px] font-black uppercase tracking-wider text-muted">
-                <th className="px-6 py-4">Nama Customer</th>
+                <th className="px-6 py-4">Nama Pelanggan</th>
                 <th className="px-6 py-4">Kontak</th>
                 <th className="px-6 py-4">Tanggal Terdaftar</th>
                 <th className="px-6 py-4">Riwayat Pesanan</th>
@@ -201,20 +215,17 @@ export default async function OwnerPenggunaPage({
 
                       {/* Account status */}
                       <td className="px-6 py-4">
-                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                          u.is_active 
-                            ? 'bg-success/10 text-success' 
-                            : 'bg-rose-500/10 text-rose-600 animate-pulse'
-                        }`}>
-                          {u.is_active ? <CheckCircle2 size={10} /> : <ShieldAlert size={10} />}
-                          {u.is_active ? 'Aktif' : 'Ditangguhkan'}
-                        </span>
+                        <StatusBadge
+                          label={u.is_active ? "Aktif" : "Ditangguhkan"}
+                          tone={u.is_active ? "success" : "danger"}
+                        />
                       </td>
 
                       {/* Actions */}
                       <td className="px-6 py-4 text-right">
                         <div className="flex justify-end">
                           <UserActionButtons
+                            userName={u.full_name || "pengguna ini"}
                             userId={u.id}
                             isActive={u.is_active}
                             ownerId={ownerId}
@@ -235,6 +246,7 @@ export default async function OwnerPenggunaPage({
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 }

@@ -76,9 +76,10 @@ export async function advanceMitraStepViaServer(
   orderId: string,
   status: string,
   photoUrl?: string,
+  notes?: string,
 ) {
   return mobileAuthFetch(`/api/mobile/mitra/orders/${orderId}/step`, {
     method: 'POST',
-    body: JSON.stringify({ status, photoUrl }),
+    body: JSON.stringify({ status, photoUrl, notes }),
   });
 }

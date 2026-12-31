@@ -12,7 +12,7 @@ import { normalizeOrderStatus, orderStatusLabel } from '@penjaga-hati/utils';
 interface TrackingScreenProps {
   activeOrder: any;
   userId: string;
-  onContactWhatsApp: () => void;
+  onContactWhatsApp?: () => void;
   onOpenChat?: () => void;
   onRefresh?: () => void;
 }
@@ -344,9 +344,11 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
           <Ionicons name="call" size={18} color="#FFF" />
           <Text style={styles.btnHalfText}>Telepon</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.btnIcon} onPress={onContactWhatsApp} accessibilityLabel="Hubungi lewat WhatsApp">
-          <Ionicons name="logo-whatsapp" size={20} color="#059669" />
-        </TouchableOpacity>
+        {onContactWhatsApp ? (
+          <TouchableOpacity style={styles.btnIcon} onPress={onContactWhatsApp} accessibilityLabel="Hubungi lewat WhatsApp">
+            <Ionicons name="logo-whatsapp" size={20} color="#059669" />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {/* Alur layanan animasi 4 fase (foto laporan mitra tampil di dalam tiap fase) */}

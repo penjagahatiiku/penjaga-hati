@@ -49,9 +49,15 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 /**
  * Booking langkah 3 (PR-29, Bagian 6.2): ringkasan pasien, RS,
  * jadwal, segmen, rincian harga baris per baris, metode pembayaran,
- * unggah bukti, persetujuan, tombol utama
- * "Buat Pesanan dan Bayar Rp..." dengan nominal sebenarnya.
+ * unggah bukti, persetujuan. Urutan uang jujur (audit UI 31 Des T1):
+ * customer transfer dulu, lalu tombol "Kirim Bukti, Buat Pesanan"
+ * membuat pesanan; nomor rekening dan berita transfer bisa disalin
+ * agar admin dapat mencocokkan pengirim di antara nominal yang sama.
  */
+
+const BANK_ACCOUNT_NUMBER = "8830192844";
+const BANK_ACCOUNT_DISPLAY = "BCA 8830 1928 44";
+const BANK_ACCOUNT_NAME = "PT Penjaga Hati Indonesia";
 export default function PaymentConfirmationStep({
   formData,
   hospitals,
@@ -78,6 +84,17 @@ export default function PaymentConfirmationStep({
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [fileError, setFileError] = useState("");
+  const [copied, setCopied] = useState<"rekening" | "berita" | "gagal" | null>(null);
+  const transferNote = `Penjaga Hati - ${formData.patientName.trim() || "nama pasien"}`;
+
+  async function copyText(kind: "rekening" | "berita", text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(kind);
+    } catch {
+      setCopied("gagal");
+    }
+  }
   const isImage = formData.paymentProof?.type.startsWith("image/");
 
   useEffect(() => {
@@ -218,13 +235,47 @@ export default function PaymentConfirmationStep({
         </h2>
         <p className="mt-3 text-base leading-relaxed text-muted">
           Transfer sebesar <strong className="text-ink">{formatRupiah(total)}</strong> ke rekening
-          resmi Penjaga Hati:
+          resmi Penjaga Hati. Pesanan baru dibuat sesudah Anda mengunggah bukti dan menekan tombol
+          di bawah, lalu admin mencocokkan bukti dan berita transfer Anda.
         </p>
-        <p className="mt-3 rounded-control bg-brand-soft px-4 py-3 text-lg font-bold text-ink">
-          BCA 8830 1928 44
-          <span className="block text-base font-semibold text-brand-strong">
-            atas nama PT Penjaga Hati Indonesia
-          </span>
+        <div className="mt-3 rounded-control bg-brand-soft px-4 py-3">
+          <p className="text-lg font-bold text-ink">
+            {BANK_ACCOUNT_DISPLAY}
+            <span className="block text-base font-semibold text-brand-strong">
+              atas nama {BANK_ACCOUNT_NAME}
+            </span>
+          </p>
+          <Button
+            variant="secondary"
+            className="mt-3"
+            onClick={() => copyText("rekening", BANK_ACCOUNT_NUMBER)}
+          >
+            {copied === "rekening" ? "Nomor Rekening Tersalin" : "Salin Nomor Rekening"}
+          </Button>
+        </div>
+        <ol className="mt-4 list-decimal space-y-2 pl-5 text-base leading-relaxed text-ink">
+          <li>
+            Sebelum mengirim, pastikan nama penerima yang tampil di aplikasi bank Anda adalah{" "}
+            <strong>{BANK_ACCOUNT_NAME}</strong>. Jangan transfer bila namanya berbeda.
+          </li>
+          <li>
+            Isi berita atau keterangan transfer dengan{" "}
+            <strong>&ldquo;{transferNote}&rdquo;</strong> agar pembayaran Anda mudah dikenali
+            admin, karena nominal banyak pesanan sama.
+            <span className="mt-2 block">
+              <Button variant="secondary" onClick={() => copyText("berita", transferNote)}>
+                {copied === "berita" ? "Berita Transfer Tersalin" : "Salin Berita Transfer"}
+              </Button>
+            </span>
+          </li>
+          <li>Unggah bukti transfer di bawah ini, lalu kirim untuk membuat pesanan.</li>
+        </ol>
+        <p aria-live="polite" className="mt-2 text-sm font-medium text-muted">
+          {copied === "gagal"
+            ? "Penyalinan otomatis gagal di perangkat ini. Salin nomor rekening dan berita transfer secara manual dari teks di atas."
+            : copied
+              ? "Tersalin. Tempel pada aplikasi bank Anda."
+              : ""}
         </p>
 
         <div className="mt-5">
@@ -236,7 +287,7 @@ export default function PaymentConfirmationStep({
             dibuat.
           </p>
           <label
-            className={`flex min-h-[120px] cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-5 text-center ${
+            className={`flex min-h-[120px] cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed px-4 py-5 text-center focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-focus ${
               formData.paymentProof ? "border-brand bg-brand-soft" : "border-line bg-page hover:bg-brand-soft"
             }`}
           >
@@ -336,7 +387,9 @@ export default function PaymentConfirmationStep({
             Ubah Jadwal atau Paket
           </Button>
           <Button onClick={handleSubmit} disabled={!canSubmit} className="w-full sm:w-auto">
-            {isSubmitting ? "Membuat pesanan..." : `Buat Pesanan dan Bayar ${formatRupiah(total)}`}
+            {isSubmitting
+              ? "Membuat pesanan..."
+              : `Kirim Bukti, Buat Pesanan ${formatRupiah(total)}`}
           </Button>
         </div>
         {missing.length > 0 ? (

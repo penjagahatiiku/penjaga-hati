@@ -73,15 +73,20 @@ export function sortPackages<T extends PublicPackage>(packages: T[]): T[] {
 }
 
 /**
- * Harga mulai untuk kalimat hero, dari paket 8 jam bila ada, selain
- * itu paket termurah. Null bila data belum termuat, hero tidak
- * mengarang angka.
+ * Harga mulai untuk kalimat hero: paket termurah yang benar-benar
+ * dijual, bukan paket 8 jam (audit UI 31 Des: "mulai Rp119.000"
+ * bertabrakan paket 4 jam Rp65.000 di halaman yang sama). Null bila
+ * data belum termuat atau tidak ada harga sah, hero tidak mengarang
+ * angka.
  */
 export function startingPackage(packages: PublicPackage[]): PublicPackage | null {
-  if (packages.length === 0) return null;
-  const eightHour = packages.find((pkg) => Number(pkg.duration_hours) === 8 && !pkg.shift_pattern?.includes("x"));
-  if (eightHour) return eightHour;
-  return [...packages].sort((a, b) => Number(a.customer_price ?? 0) - Number(b.customer_price ?? 0))[0];
+  const priced = packages.filter((pkg) => Number(pkg.customer_price) > 0);
+  if (priced.length === 0) return null;
+  return [...priced].sort((a, b) => {
+    const byPrice = Number(a.customer_price) - Number(b.customer_price);
+    if (byPrice !== 0) return byPrice;
+    return Number(a.duration_hours ?? 0) - Number(b.duration_hours ?? 0);
+  })[0];
 }
 
 /**

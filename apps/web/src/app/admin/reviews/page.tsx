@@ -6,6 +6,7 @@ import { createClient } from "@/utils/supabase/client";
 import { toast } from "@/utils/toast";
 import { respondToReviewAction } from "@/app/user/orders/reviews";
 import { setReviewStatusAction } from "./actions";
+import ConfirmDialog from "@/components/actions/admin/ConfirmDialog";
 
 
 type ReviewRow = { id: string; rating?: number | null; comment?: string | null; status?: string | null; admin_response?: string | null; admin_response_at?: string | null; created_at?: string | null; users?: { full_name?: string | null }[] | null; mitras?: { users?: { full_name?: string | null }[] | null }[] | null };
@@ -22,6 +23,7 @@ export default function AdminReviewsPage() {
   const [ratingFilter, setRatingFilter] = useState<string>("all");
   const [hideReason, setHideReason] = useState<Record<string, string>>({});
   const [unansweredOnly, setUnansweredOnly] = useState(false);
+  const [pendingToggle, setPendingToggle] = useState<ReviewRow | null>(null);
 
   const fetchReviews = async () => {
     setLoading(true);
@@ -68,6 +70,7 @@ export default function AdminReviewsPage() {
   const avgRating = reviews.length ? (reviews.reduce((s: number, r) => s + Number(r.rating || 0), 0) / reviews.length).toFixed(1) : "-";
 
   const toggleStatus = (review: ReviewRow) => {
+    setPendingToggle(null);
     const next = (review.status || "published") === "hidden" ? "published" : "hidden";
     startTransition(async () => {
       const res = await setReviewStatusAction(review.id, next, hideReason[review.id]);
@@ -215,7 +218,7 @@ export default function AdminReviewsPage() {
                         </label>
                       ) : null}
                       <button
-                        onClick={() => toggleStatus(review)}
+                        onClick={() => setPendingToggle(review)}
                         disabled={isPending || ((review.status || "published") !== "hidden" && (hideReason[review.id] ?? "").trim().length < 5)}
                         className="inline-flex min-h-[44px] items-center gap-1 rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft disabled:opacity-50"
                       >
@@ -236,6 +239,19 @@ export default function AdminReviewsPage() {
           <p className="text-muted text-sm mt-1">Ulasan customer muncul di sini setelah layanan selesai.</p>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingToggle !== null}
+        title={(pendingToggle?.status || "published") === "hidden" ? "Tampilkan Ulasan Lagi?" : "Sembunyikan Ulasan Ini?"}
+        description={(pendingToggle?.status || "published") === "hidden"
+          ? "Ulasan kembali tampil publik dan ikut rata-rata rating mitra."
+          : `Ulasan disembunyikan dari publik dengan alasan "${(hideReason[pendingToggle?.id ?? ""] ?? "").trim()}". Ulasan tidak ikut rata-rata selama disembunyikan.`}
+        confirmLabel={(pendingToggle?.status || "published") === "hidden" ? "Tampilkan Ulasan" : "Sembunyikan Ulasan"}
+        danger={(pendingToggle?.status || "published") !== "hidden"}
+        pending={isPending}
+        onCancel={() => setPendingToggle(null)}
+        onConfirm={() => { if (pendingToggle) toggleStatus(pendingToggle); }}
+      />
 
       {/* Response Modal Dialog */}
       {respondingReview && (

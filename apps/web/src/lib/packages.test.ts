@@ -44,15 +44,17 @@ describe('tampil paket publik (PR-28, Bagian 6.1)', () => {
     expect(packageBookingHref(pkg({ id: 'abc 123' }))).toBe('/booking?paket=abc%20123')
   })
 
-  it('urut durasi dan harga mulai dari paket 8 jam', () => {
+  it('urut durasi dan harga mulai dari paket termurah', () => {
     const list = [
       pkg({ id: '24', duration_hours: 24, customer_price: 340000 }),
       pkg({ id: '8', duration_hours: 8, customer_price: 119000 }),
       pkg({ id: '4', duration_hours: 4, customer_price: 65000 }),
     ]
     expect(sortPackages(list).map((p) => p.id)).toEqual(['4', '8', '24'])
-    expect(startingPackage(list)?.id).toBe('8')
+    // "Mulai" harus paket termurah (4 jam), bukan paket 8 jam.
+    expect(startingPackage(list)?.id).toBe('4')
     expect(startingPackage([])).toBeNull()
+    expect(startingPackage([pkg({ customer_price: 0 })])).toBeNull()
   })
 })
 

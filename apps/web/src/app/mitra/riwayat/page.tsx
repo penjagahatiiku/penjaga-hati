@@ -12,6 +12,7 @@ import { TextField } from "@/components/ui/Field";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
 import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
+import { HakSegmenRincian, rincianHakSegmen } from "@/components/mitra/HakSegmenRincian";
 import { deriveSegmentDisplayStatus } from "@penjaga-hati/utils";
 
 type Segment = {
@@ -20,6 +21,7 @@ type Segment = {
   starts_at: string;
   ends_at: string;
   mitra_earning: number | null;
+  customer_price_share: number | null;
 };
 
 type HistoryOrder = {
@@ -79,9 +81,14 @@ export default function MitraRiwayatPage() {
 
   const allSegments = orders.flatMap((order) => order.segments ?? []);
   const totalJam = allSegments.reduce((sum, seg) => sum + jamSegmen(seg), 0);
-  const totalHak = allSegments.length
-    ? allSegments.reduce((sum, seg) => sum + Number(seg.mitra_earning ?? 0), 0)
-    : orders.reduce((sum, order) => sum + Number(order.mitra_earnings ?? 0), 0);
+  const totalHakTercatat = allSegments.length
+    ? allSegments.every((seg) => rincianHakSegmen(seg.customer_price_share, seg.mitra_earning))
+    : orders.every((order) => order.mitra_earnings != null);
+  const totalHak = !totalHakTercatat
+    ? null
+    : allSegments.length
+      ? allSegments.reduce((sum, seg) => sum + Number(seg.mitra_earning), 0)
+      : orders.reduce((sum, order) => sum + Number(order.mitra_earnings), 0);
   const visible = orders.filter((order) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
@@ -111,7 +118,10 @@ export default function MitraRiwayatPage() {
           </div>
           <div>
             <dt className="text-sm font-semibold text-muted">Total hak segmen selesai</dt>
-            <dd className="mt-1 text-2xl font-bold text-brand-strong">{formatRupiah(totalHak)}</dd>
+            <dd className="mt-1 text-2xl font-bold text-brand-strong">
+              {totalHak != null ? formatRupiah(totalHak) : "Belum tercatat lengkap"}
+            </dd>
+            <dd className="text-sm text-muted">Hak Anda 85% dari harga tiap segmen, platform 15%.</dd>
           </div>
           <div>
             <dt className="text-sm font-semibold text-muted">Ulasan keluarga</dt>
@@ -149,9 +159,12 @@ export default function MitraRiwayatPage() {
           {visible.map((order) => {
             const review = (order.reviews ?? []).find((row) => row.reviewer_role !== "mitra");
             const segments = order.segments ?? [];
-            const hak = segments.length
-              ? segments.reduce((sum, seg) => sum + Number(seg.mitra_earning ?? 0), 0)
-              : Number(order.mitra_earnings ?? 0);
+            const hak =
+              segments.length && segments.every((seg) => rincianHakSegmen(seg.customer_price_share, seg.mitra_earning))
+                ? segments.reduce((sum, seg) => sum + Number(seg.mitra_earning), 0)
+                : !segments.length && order.mitra_earnings != null
+                  ? Number(order.mitra_earnings)
+                  : null;
             return (
               <article key={order.id} className="rounded-card border border-line bg-surface p-5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -165,7 +178,10 @@ export default function MitraRiwayatPage() {
                   {formatTanggalJamWib(order.created_at)}
                 </p>
                 <p className="mt-1 text-base text-muted">
-                  Hak Anda: <span className="font-bold text-brand-strong">{formatRupiah(hak)}</span>
+                  Hak Anda:{" "}
+                  <span className="font-bold text-brand-strong">
+                    {hak != null ? formatRupiah(hak) : "belum tercatat"}
+                  </span>
                   {segments.length ? ` · ${segments.reduce((sum, seg) => sum + jamSegmen(seg), 0).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jam shift` : ""}
                 </p>
                 {segments.length ? (
@@ -175,6 +191,10 @@ export default function MitraRiwayatPage() {
                         <span className="font-semibold text-ink">Shift {seg.segment_index}</span>
                         <SegmentStatusBadge status={deriveSegmentDisplayStatus({ segmentStatus: seg.status, orderStatus: order.status, startsAt: seg.starts_at })} />
                         <span>{formatTanggalJamWib(seg.starts_at)} sampai {formatTanggalJamWib(seg.ends_at)}</span>
+                        <span>
+                          Hak{" "}
+                          <HakSegmenRincian customerPriceShare={seg.customer_price_share} mitraEarning={seg.mitra_earning} />
+                        </span>
                       </li>
                     ))}
                   </ul>

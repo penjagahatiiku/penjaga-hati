@@ -82,13 +82,17 @@ export default function ProfileTab({
           <Button variant="secondary" onClick={handleAvatarClick} disabled={isUploading} className="mt-3">
             {isUploading ? "Mengunggah foto..." : "Ganti Foto Profil"}
           </Button>
+          {/* Kontrol keyboard adalah tombol Ganti Foto Profil di atas;
+              input berkas tersembunyi tidak ikut urutan Tab agar fokus
+              tidak hilang pada elemen tak terlihat (audit UI 31 Des T7). */}
           <input
             type="file"
             ref={fileInputRef}
             onChange={handleAvatarChange}
             className="sr-only"
             accept="image/png,image/jpeg,image/gif"
-            aria-label="Pilih berkas foto profil"
+            tabIndex={-1}
+            aria-hidden="true"
           />
         </div>
       </div>

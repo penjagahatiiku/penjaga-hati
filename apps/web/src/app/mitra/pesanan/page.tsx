@@ -14,6 +14,7 @@ import { TextField } from "@/components/ui/Field";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
 import { OfferCountdown } from "@/components/mitra/MitraWidgets";
+import { HakSegmenRincian, rincianHakSegmen } from "@/components/mitra/HakSegmenRincian";
 import AcceptOrderButton from "@/components/actions/mitra/AcceptOrderButton";
 import RejectOrderButton from "@/components/actions/mitra/RejectOrderButton";
 import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
@@ -29,6 +30,7 @@ type Segment = {
   starts_at: string;
   ends_at: string;
   mitra_earning: number | null;
+  customer_price_share: number | null;
   offer_expires_at: string | null;
 };
 
@@ -141,7 +143,19 @@ export default function MitraPesananPage() {
               key={item.id}
               role="tab"
               aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
               onClick={() => setTab(item.id)}
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                e.preventDefault();
+                const idx = TABS.findIndex((t) => t.id === tab);
+                const next =
+                  TABS[(idx + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+                setTab(next.id);
+                document
+                  .querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                  [TABS.findIndex((t) => t.id === next.id)]?.focus();
+              }}
               className={`min-h-[44px] shrink-0 border-b-4 px-4 text-base ${
                 selected ? "border-brand font-bold text-brand-strong" : "border-transparent font-medium text-muted hover:text-ink"
               }`}
@@ -168,7 +182,10 @@ export default function MitraPesananPage() {
             const hospital = order.hospitals?.[0] ?? null;
             const pkg = order.service_packages?.[0] ?? null;
             const segments = order.segments ?? [];
-            const hakSegmen = segments.reduce((sum, seg) => sum + Number(seg.mitra_earning ?? 0), 0);
+            const hakTercatat = segments.length > 0 && segments.every((seg) => rincianHakSegmen(seg.customer_price_share, seg.mitra_earning));
+            const hakSegmen = hakTercatat
+              ? segments.reduce((sum, seg) => sum + Number(seg.mitra_earning), 0)
+              : null;
             const jarak = formatDistanceKm(
               distanceKmBetween(
                 { latitude: mitraLocation?.latitude, longitude: mitraLocation?.longitude },
@@ -202,7 +219,9 @@ export default function MitraPesananPage() {
                   <div>
                     <dt className="text-sm font-semibold text-ink">Hak Anda, segmen Anda</dt>
                     <dd className="font-bold text-brand-strong">
-                      {segments.length ? formatRupiah(hakSegmen) : "Hak segmen belum tercatat untuk pesanan ini"}
+                      {hakSegmen != null
+                        ? `${formatRupiah(hakSegmen)} (85% dari harga segmen Anda; rincian per shift di bawah)`
+                        : "Hak segmen belum tercatat untuk pesanan ini"}
                     </dd>
                   </div>
                   <div>
@@ -217,7 +236,10 @@ export default function MitraPesananPage() {
                         <span className="font-semibold text-ink">Shift {seg.segment_index}</span>
                         <SegmentStatusBadge status={deriveSegmentDisplayStatus({ segmentStatus: seg.status, orderStatus: order.status, startsAt: seg.starts_at })} />
                         <span>{formatTanggalJamWib(seg.starts_at)} sampai {formatTanggalJamWib(seg.ends_at)}</span>
-                        <span>Hak {formatRupiah(seg.mitra_earning)}</span>
+                        <span>
+                          Hak{" "}
+                          <HakSegmenRincian customerPriceShare={seg.customer_price_share} mitraEarning={seg.mitra_earning} />
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -226,7 +248,17 @@ export default function MitraPesananPage() {
                   <div className="mt-4">
                     <p className="text-base"><OfferCountdown expiresAt={offerSegment?.offer_expires_at} /></p>
                     <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-                      <AcceptOrderButton orderId={order.id} mitraId={mitraId} onSuccess={() => fetchOrders()} />
+                      <AcceptOrderButton
+                        orderId={order.id}
+                        mitraId={mitraId}
+                        onSuccess={() => fetchOrders()}
+                        disabled={
+                          !offerSegment ||
+                          !rincianHakSegmen(offerSegment.customer_price_share, offerSegment.mitra_earning) ||
+                          (offerSegment.offer_expires_at != null &&
+                            new Date(offerSegment.offer_expires_at).getTime() <= Date.now())
+                        }
+                      />
                       <RejectOrderButton orderId={order.id} mitraId={mitraId} onSuccess={() => fetchOrders()} />
                       <ButtonLink href={`/mitra/pesanan/${order.id}`} variant="secondary">Lihat Detail Tugas</ButtonLink>
                     </div>

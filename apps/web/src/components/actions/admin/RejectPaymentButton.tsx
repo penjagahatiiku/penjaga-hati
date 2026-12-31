@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, X, AlertTriangle } from "lucide-react";
 import { adminPost } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
@@ -25,6 +25,13 @@ export default function RejectPaymentButton({
     if (isPending) return;
     setIsOpen(false);
   };
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeModal(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- closeModal stabil per render
+  }, [isOpen, isPending]);
 
   const handleSubmit = async () => {
     const trimmedReason = reason.trim();

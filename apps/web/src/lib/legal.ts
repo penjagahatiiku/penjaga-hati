@@ -148,6 +148,7 @@ export const LEGAL_PAGES: Record<string, LegalPageContent> = {
         heading: 'Prinsip pengembalian dana',
         paragraphs: [
           'Pengembalian dana dihitung per shift. Shift yang sudah selesai dibayar penuh, shift yang sedang berjalan dihitung proporsional terhadap jam terpakai, dan shift yang belum jalan dikembalikan penuh.',
+          'Tombol Batalkan Pesanan pada detail pesanan hanya tampil sebelum mitra berangkat. Bila pendampingan sudah berjalan dan Anda perlu membatalkan, hubungi admin dari detail pesanan yang sama; admin yang memproses pembatalan dan pengembalian dananya.',
           'Status pengembalian dana tampil pada detail pesanan Anda, dari sedang diproses sampai terkirim.',
         ],
       },
@@ -166,7 +167,7 @@ export const LEGAL_PAGES: Record<string, LegalPageContent> = {
       {
         heading: 'Batal di tengah rangkaian shift',
         paragraphs: [
-          'Shift yang sudah selesai dibayar penuh. Shift yang sedang berjalan dihitung proporsional per jam terpakai dengan minimum 1 jam. Shift yang belum jalan dikembalikan penuh.',
+          'Pembatalan di tengah rangkaian shift diproses admin, bukan tombol mandiri: hubungi admin dari detail pesanan Anda dan sampaikan alasan pembatalan. Shift yang sudah selesai dibayar penuh. Shift yang sedang berjalan dihitung proporsional terhadap sisa waktunya. Shift yang belum jalan dikembalikan penuh.',
         ],
       },
       {
@@ -204,7 +205,7 @@ export const LEGAL_PAGES: Record<string, LegalPageContent> = {
       {
         heading: 'Berapa harganya?',
         paragraphs: [
-          'Paket 8 jam mulai Rp119.000. Paket lain: 4 jam Rp65.000, 12 jam Rp175.000, 24 jam Rp340.000, dan 7 hari kali 8 jam Rp749.000. Harga final yang Anda bayar tampil pada ringkasan pesanan sebelum pembayaran.',
+          'Paket mulai Rp65.000 untuk 4 jam. Paket lain: 8 jam Rp119.000, 12 jam Rp175.000, 24 jam Rp340.000, dan 7 hari kali 8 jam Rp749.000. Harga final yang Anda bayar tampil pada ringkasan pesanan sebelum pembayaran.',
         ],
       },
       {
@@ -235,7 +236,7 @@ export const LEGAL_PAGES: Record<string, LegalPageContent> = {
       {
         heading: 'Bagaimana cara membatalkan dan meminta refund?',
         paragraphs: [
-          'Pembatalan dilakukan dari detail pesanan. Besaran pengembalian dana mengikuti halaman Kebijakan Refund dan statusnya tampil pada detail pesanan.',
+          'Sebelum mitra berangkat, pembatalan dilakukan dengan tombol Batalkan Pesanan pada detail pesanan. Bila pendampingan sudah berjalan, hubungi admin dari detail pesanan yang sama untuk membatalkan di tengah shift. Besaran pengembalian dana mengikuti halaman Kebijakan Refund dan statusnya tampil pada detail pesanan.',
         ],
       },
       {

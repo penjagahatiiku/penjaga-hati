@@ -14,6 +14,10 @@ export type OrderDistribution = {
   completed: number
   /** Dibatalkan atau ditolak. */
   cancelled: number
+  /** Dalam sengketa: ember sendiri, bukan menunggu (audit 31 Des D-Tinggi). */
+  disputed: number
+  /** Status tak dikenal/null: tetap terhitung, tidak menyamar jadi menunggu. */
+  other: number
 }
 
 const PENDING_STATUSES = ['pending_payment', 'verifying_payment', 'waiting_mitra']
@@ -36,6 +40,8 @@ export function distributeOrderStatuses(
     active: 0,
     completed: 0,
     cancelled: 0,
+    disputed: 0,
+    other: 0,
   }
   for (const order of orders) {
     const status = order.status ?? ''
@@ -43,9 +49,10 @@ export function distributeOrderStatuses(
     else if (ACTIVE_STATUSES.includes(status)) dist.active += 1
     else if (status === 'completed') dist.completed += 1
     else if (CANCELLED_STATUSES.includes(status)) dist.cancelled += 1
-    // Status tak dikenal dihitung sebagai menunggu agar total tetap
-    // terjelaskan, bukan hilang diam-diam dari distribusi.
-    else dist.pending += 1
+    else if (status === 'disputed') dist.disputed += 1
+    // Status tak dikenal masuk ember "lainnya" agar total tetap
+    // terjelaskan tanpa menyamar sebagai menunggu.
+    else dist.other += 1
   }
   return dist
 }

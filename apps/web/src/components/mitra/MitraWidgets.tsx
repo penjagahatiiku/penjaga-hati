@@ -177,12 +177,20 @@ import RejectOrderButton from "@/components/actions/mitra/RejectOrderButton";
 import { ButtonLink } from "@/components/ui/Button";
 
 /** Tombol terima dan tolak tawaran di beranda, memuat ulang data sesudah berhasil. */
-export function OfferActions({ orderId, mitraId }: { orderId: string; mitraId: string }) {
+export function OfferActions({
+  orderId,
+  mitraId,
+  acceptDisabled = false,
+}: {
+  orderId: string;
+  mitraId: string;
+  acceptDisabled?: boolean;
+}) {
   const router = useRouter();
   const refresh = () => router.refresh();
   return (
     <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-      <AcceptOrderButton orderId={orderId} mitraId={mitraId} onSuccess={refresh} />
+      <AcceptOrderButton orderId={orderId} mitraId={mitraId} onSuccess={refresh} disabled={acceptDisabled} />
       <RejectOrderButton orderId={orderId} mitraId={mitraId} onSuccess={refresh} />
       <ButtonLink href={`/mitra/pesanan/${orderId}`} variant="secondary">Lihat Detail Tugas</ButtonLink>
     </div>

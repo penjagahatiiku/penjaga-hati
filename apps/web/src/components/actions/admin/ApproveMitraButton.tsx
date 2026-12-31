@@ -4,23 +4,26 @@ import { useState } from "react";
 import { CheckCircle, Loader2 } from "lucide-react";
 import { approveMitraAction } from "@/app/admin/mitra/actions";
 import { toast } from "@/utils/toast";
+import ConfirmDialog from "./ConfirmDialog";
 
 export interface ApproveMitraButtonProps {
   mitraId: string;
   onSuccess: () => void | Promise<void>;
   disabled?: boolean;
+  mitraName?: string;
 }
 
 export default function ApproveMitraButton({
   mitraId,
   onSuccess,
   disabled = false,
+  mitraName,
 }: ApproveMitraButtonProps) {
   const [isPending, setIsPending] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const handleVerify = async () => {
-    const isConfirmed = await toast.confirm("Konfirmasi Persetujuan", "Apakah Anda yakin ingin menyetujui mitra ini?");
-    if (!isConfirmed) return;
+    setConfirmOpen(false);
     setIsPending(true);
     try {
       const result = await approveMitraAction(mitraId, "Disetujui oleh admin");
@@ -38,10 +41,12 @@ export default function ApproveMitraButton({
   };
 
   return (
+    <>
     <button
-      onClick={handleVerify}
+      type="button"
+      onClick={() => { if (!disabled) setConfirmOpen(true); }}
       disabled={isPending || disabled}
-      className="px-4 py-2 bg-brand text-white rounded-control  text-sm font-semibold hover:bg-success transition-colors disabled:opacity-50 flex items-center gap-2"
+      className="inline-flex min-h-[48px] items-center px-4 py-2 bg-brand text-white rounded-control  text-sm font-semibold hover:bg-success transition-colors disabled:opacity-50 flex items-center gap-2"
     >
       {isPending ? (
         <Loader2 size={16} className="animate-spin" />
@@ -50,6 +55,16 @@ export default function ApproveMitraButton({
       )}
       <span>Setujui Mitra</span>
     </button>
+    <ConfirmDialog
+      open={confirmOpen}
+      title="Setujui Mitra Ini?"
+      description={`${mitraName ? `${mitraName} ` : "Mitra ini "}akan berlabel terverifikasi dan dapat menerima penugasan. Pastikan dokumen di atas sudah diperiksa satu per satu.`}
+      confirmLabel="Setujui Mitra"
+      pending={isPending}
+      onCancel={() => setConfirmOpen(false)}
+      onConfirm={() => void handleVerify()}
+    />
+    </>
   );
 }
 

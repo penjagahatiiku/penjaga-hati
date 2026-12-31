@@ -5,6 +5,7 @@ import { requireAdmin } from "@/utils/auth/admin";
 import AdminOrdersTable, { type AdminOrderRow } from "./AdminOrdersTable";
 import QueueAutoRefresh from "./QueueAutoRefresh";
 import RetryDispatchButton from "./RetryDispatchButton";
+import AdminOrderActionButtons from "./AdminOrderActionButtons";
 import { queueAgeMinutes, slaState, formatWaitAge, SLA_LABEL, EXHAUSTED_REASON_LABEL } from "@/utils/server/escalation";
 
 export const revalidate = 0; // Fetch real-time data on every request
@@ -93,7 +94,7 @@ export default async function AdminPesananPage() {
   const { data: exhaustedSegments } = await adminClient
     .from("order_segments")
     .select(`id, order_id, segment_index, starts_at, dispatch_attempts, dispatch_exhausted_at, dispatch_last_reason, dispatch_escalation_level,
-      orders:order_id (order_number, patient_name, status, hospitals:hospital_id (name))`)
+      orders:order_id (order_number, patient_name, status, mitra_id, hospitals:hospital_id (name, latitude, longitude))`)
     .eq("status", "menunggu_mitra")
     .is("mitra_id", null)
     .not("dispatch_exhausted_at", "is", null)
@@ -104,7 +105,8 @@ export default async function AdminPesananPage() {
     dispatch_attempts: number | null; dispatch_exhausted_at: string;
     dispatch_last_reason: string | null; dispatch_escalation_level: number | null;
     orders: { order_number: string | null; patient_name: string | null; status: string;
-      hospitals: { name: string | null } | null } | null;
+      mitra_id: string | null;
+      hospitals: { name: string | null; latitude: number | null; longitude: number | null } | null } | null;
   };
   const exhaustedRows = ((exhaustedSegments ?? []) as unknown as ExhaustedRow[])
     .filter((seg) => seg.orders && !["cancelled", "completed", "rejected"].includes(seg.orders.status));
@@ -159,7 +161,7 @@ export default async function AdminPesananPage() {
             <span className="rounded-full bg-danger text-white text-sm font-black px-2.5 py-0.5">{queue.length}</span>
           </div>
           <p className="text-sm text-danger mb-4">
-            Pencarian mitra otomatis sudah habis untuk segmen berikut. Tugaskan mitra manual dari daftar pesanan di bawah.
+            Pencarian mitra otomatis sudah habis untuk segmen berikut. Tugaskan mitra manual langsung dari baris segmen ini, atau coba dispatch lagi.
             SLA penugasan {slaMinutes} menit sejak pembayaran terverifikasi.
           </p>
           <ul className="flex flex-col gap-3">
@@ -186,7 +188,15 @@ export default async function AdminPesananPage() {
                   <div className="text-left sm:text-right shrink-0">
                     <p className="text-sm font-bold text-danger">Menunggu {formatWaitAge(age)}</p>
                     <p className="text-sm font-medium text-muted">{SLA_LABEL[state]}</p>
-                    <div className="mt-2">
+                    <div className="mt-2 flex flex-col items-start gap-2 sm:items-end">
+                      <AdminOrderActionButtons
+                        orderId={seg.order_id}
+                        status={seg.orders?.status ?? "waiting_mitra"}
+                        currentMitraId={seg.orders?.mitra_id ?? null}
+                        availableMitras={mitrasWithDispatch}
+                        paymentVerified
+                        hospital={seg.orders?.hospitals ?? null}
+                      />
                       <RetryDispatchButton orderId={seg.order_id} segmentId={seg.id} />
                     </div>
                   </div>

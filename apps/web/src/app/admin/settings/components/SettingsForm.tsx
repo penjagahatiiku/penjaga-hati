@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { getSystemSettingsAction, updateSystemSettingAction } from '../actions'
 import { toast } from 'sonner'
 import { Save, Loader2 } from 'lucide-react'
+import ConfirmDialog from '@/components/actions/admin/ConfirmDialog'
 
 interface Setting {
   key: string
@@ -60,6 +61,8 @@ export default function SettingsForm() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [edited, setEdited] = useState<Set<string>>(new Set())
+  const [original, setOriginal] = useState<Record<string, string>>({})
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   // Load settings
   useEffect(() => {
@@ -68,6 +71,7 @@ export default function SettingsForm() {
       const result = await getSystemSettingsAction()
       if (result.success) {
         setSettings(result.data)
+        setOriginal(result.data)
       } else {
         toast.error(`Gagal memuat pengaturan: ${result.error || 'Kesalahan database'}`)
       }
@@ -84,6 +88,7 @@ export default function SettingsForm() {
 
   // Save all changes
   const handleSaveAll = async () => {
+    setConfirmOpen(false)
     if (edited.size === 0) {
       toast.info('Tidak ada perubahan untuk disimpan')
       return
@@ -105,6 +110,7 @@ export default function SettingsForm() {
 
     if (failed === 0) {
       toast.success(`${success} pengaturan berhasil disimpan`)
+      setOriginal(settings)
       setEdited(new Set())
     } else {
       toast.error(`${failed} pengaturan gagal disimpan`)
@@ -172,7 +178,7 @@ export default function SettingsForm() {
       {/* Save Button */}
       <div className="mt-8 pt-6 border-t border-line flex gap-3">
         <button
-          onClick={handleSaveAll}
+          onClick={() => setConfirmOpen(true)}
           disabled={saving || edited.size === 0}
           className="flex items-center gap-2 px-6 py-2 bg-ink text-white rounded font-medium text-sm hover:bg-blue-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed  cursor-pointer"
         >
@@ -197,6 +203,7 @@ export default function SettingsForm() {
                 const result = await getSystemSettingsAction()
                 if (result.success) {
                   setSettings(result.data)
+                  setOriginal(result.data)
                   setEdited(new Set())
                   toast.info('Perubahan dibatalkan')
                 }
@@ -210,6 +217,28 @@ export default function SettingsForm() {
           </button>
         )}
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Simpan Perubahan Pengaturan?"
+        description="Perubahan berikut berlaku untuk pesanan dan proses berikutnya. Periksa nilai lama ke nilai baru sebelum menyimpan."
+        confirmLabel="Simpan Pengaturan"
+        pending={saving}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => void handleSaveAll()}
+      >
+        <ul className="flex flex-col gap-2 text-base text-ink">
+          {[...edited].map((key) => {
+            const cfg = SETTINGS_CONFIG.find((c) => c.key === key)
+            return (
+              <li key={key} className="rounded-control border border-line bg-page p-3">
+                <span className="font-bold">{cfg?.label ?? key}:</span>{" "}
+                {original[key] ?? 'belum tercatat'}{cfg?.unit ? ` ${cfg.unit}` : ''} → {settings[key] ?? ''}{cfg?.unit ? ` ${cfg.unit}` : ''}
+              </li>
+            )
+          })}
+        </ul>
+      </ConfirmDialog>
 
       {/* Info Box */}
       <div className="mt-8 p-4 bg-brand-soft border border-line rounded">

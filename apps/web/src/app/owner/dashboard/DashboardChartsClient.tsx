@@ -81,7 +81,7 @@ export default function DashboardChartsClient({
             </div>
             <h3 className="font-black text-brand-navy text-lg">Tren Omzet</h3>
           </div>
-          <p className="text-muted text-sm mt-1">Grafik visual omzet terverifikasi (Daily, Weekly, Monthly).</p>
+          <p className="text-muted text-sm mt-1">Grafik omzet terverifikasi per hari, minggu, dan bulan (WIB).</p>
         </div>
 
         {/* Tab Buttons */}
@@ -247,17 +247,17 @@ export default function DashboardChartsClient({
         {/* Hover Tooltip HTML representation for absolute accuracy */}
         {hoveredPoint && (
           <div
-            className="absolute bg-page text-white p-3 rounded-2xl shadow-xl pointer-events-none z-10 flex flex-col border border-white/10 backdrop-blur-md text-[13px] transition-all duration-150"
+            className="absolute bg-ink text-white p-3 rounded-2xl shadow-xl pointer-events-none z-10 flex flex-col border border-white/10 text-[13px] transition-all duration-150"
             style={{
               left: `${(hoveredPoint.x / width) * 100}%`,
               top: `${(hoveredPoint.y / height) * 100 - 25}%`,
               transform: "translate(-50%, -100%)",
             }}
           >
-            <span className="text-muted font-bold uppercase text-[9px] tracking-wider mb-0.5">{hoveredPoint.label}</span>
-            <span className="font-black text-sm text-success">{formatCurrency(hoveredPoint.amount)}</span>
+            <span className="text-white/75 font-bold uppercase text-[13px] tracking-wider mb-0.5">{hoveredPoint.label}</span>
+            <span className="font-black text-sm text-white">{formatCurrency(hoveredPoint.amount)}</span>
             {/* Tooltip arrow */}
-            <div className="absolute left-1/2 bottom-0 w-2.5 h-2.5 bg-page border-r border-b border-white/10 transform -translate-x-1/2 translate-y-1/2 rotate-45" />
+            <div className="absolute left-1/2 bottom-0 w-2.5 h-2.5 bg-ink border-r border-b border-white/10 transform -translate-x-1/2 translate-y-1/2 rotate-45" />
           </div>
         )}
       </div>

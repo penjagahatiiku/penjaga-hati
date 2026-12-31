@@ -2,6 +2,8 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/utils/auth/admin";
 import ReviewsClient from "./ReviewsClient";
+import { ErrorState } from "@/components/ui/States";
+import { buttonClass } from "@/components/ui/Button";
 
 export const revalidate = 0; // Don't cache reviews page to show live updates
 
@@ -10,6 +12,7 @@ export default async function OwnerReviewsPage() {
   if ("error" in auth) redirect(auth.error === "Unauthorized" ? "/user/dashboard" : "/auth/login");
 
   const adminClient = createAdminClient();
+  let loadError = false;
   let reviews: { id: string; rating: number; comment: string; status: string | null; created_at: string; users: { full_name: string | null } | null; mitras: { users: { full_name: string | null } | null } | null }[] = [];
 
   try {
@@ -35,6 +38,7 @@ export default async function OwnerReviewsPage() {
     }));
   } catch (err) {
     console.error("Error fetching reviews for owner:", err);
+    loadError = true;
     reviews = [];
   }
 
@@ -47,7 +51,19 @@ export default async function OwnerReviewsPage() {
         </p>
       </div>
 
-      <ReviewsClient initialReviews={reviews} />
+      {loadError ? (
+        <ErrorState
+          title="Ulasan gagal dimuat"
+          description="Data kritik dan saran tidak bisa diambil dari server, jadi daftar ini belum tentu kosong dan rata-rata rating belum bisa dibaca. Muat ulang halaman."
+          action={
+            <a href="/owner/kritik-saran" className={buttonClass("secondary")}>
+              Muat Ulang
+            </a>
+          }
+        />
+      ) : (
+        <ReviewsClient initialReviews={reviews} />
+      )}
     </div>
   );
 }

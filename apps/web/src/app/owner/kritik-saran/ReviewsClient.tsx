@@ -7,6 +7,7 @@ interface Review {
   id: string;
   rating: number;
   comment: string;
+  status?: string | null;
   created_at: string;
   users: {
     full_name: string | null;
@@ -26,22 +27,25 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [ratingFilter, setRatingFilter] = useState<string>("all");
 
-  // Calculate metrics
-  const totalReviews = initialReviews.length;
-  const avgRating = totalReviews > 0 
-    ? (initialReviews.reduce((sum, r) => sum + r.rating, 0) / totalReviews).toFixed(1)
-    : "0.0";
+  // Metrik hanya dari ulasan yang ditampilkan; ulasan disembunyikan
+  // tidak ikut rata-rata/distribusi (audit 31 Des D-Tinggi).
+  const publishedReviews = initialReviews.filter((r) => (r.status ?? "published") !== "hidden");
+  const hiddenCount = initialReviews.length - publishedReviews.length;
+  const totalReviews = publishedReviews.length;
+  const avgRating = totalReviews > 0
+    ? (publishedReviews.reduce((sum, r) => sum + r.rating, 0) / totalReviews).toFixed(1).replace(".", ",")
+    : null;
 
   // Calculate rating distribution
   const distribution = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-  initialReviews.forEach(r => {
+  publishedReviews.forEach(r => {
     const star = Math.min(5, Math.max(1, Math.round(r.rating))) as 5|4|3|2|1;
     distribution[star]++;
   });
 
   const positiveRate = totalReviews > 0
     ? Math.round(((distribution[5] + distribution[4]) / totalReviews) * 100)
-    : 0;
+    : null;
 
   // Filter reviews
   const filteredReviews = initialReviews.filter(review => {
@@ -65,16 +69,20 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
         <div className="bg-brand text-white rounded-3xl p-6 shadow-lg relative overflow-hidden flex flex-col justify-between h-44">
           <div className="absolute top-0 right-0 -mr-6 -mt-6 w-32 h-32 bg-white/5 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center justify-between">
-            <span className="text-sm font-bold uppercase tracking-wider text-muted">Kepuasan Customer</span>
+            <span className="text-sm font-bold uppercase tracking-wider text-white/85">Kepuasan Pelanggan</span>
             <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
               <Star size={18} fill="#FBBF24" className="text-warning" />
             </div>
           </div>
           <div className="flex items-baseline gap-2 mt-4">
-            <span className="text-5xl font-black tracking-tight">{avgRating}</span>
-            <span className="text-muted text-sm font-medium">/ 5.0</span>
+            <span className="text-5xl font-black tracking-tight">{avgRating ?? "—"}</span>
+            <span className="text-white/85 text-sm font-medium">/ 5,0</span>
           </div>
-          <p className="text-[13px] text-muted font-medium">Nilai rata-rata dari {totalReviews} ulasan terdaftar.</p>
+          <p className="text-[13px] text-white/85 font-medium">
+            {totalReviews > 0
+              ? `Nilai rata-rata dari ${totalReviews} ulasan yang ditampilkan${hiddenCount > 0 ? ` (${hiddenCount} disembunyikan tidak dihitung)` : ""}.`
+              : "Belum ada ulasan yang ditampilkan."}
+          </p>
         </div>
 
         {/* Distribution Card */}
@@ -100,15 +108,15 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
         <div className="bg-brand text-white rounded-3xl p-6 shadow-lg relative overflow-hidden flex flex-col justify-between h-44">
           <div className="absolute top-0 right-0 -mr-6 -mt-6 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
           <div className="flex items-center justify-between">
-            <span className="text-sm font-bold uppercase tracking-wider text-success">Umpan Balik Positif</span>
+            <span className="text-sm font-bold uppercase tracking-wider text-white/85">Umpan Balik Positif</span>
             <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
-              <Sparkles size={18} className="text-success" />
+              <Sparkles size={18} className="text-white" />
             </div>
           </div>
           <div className="flex items-baseline gap-2 mt-4">
-            <span className="text-5xl font-black tracking-tight">{positiveRate}%</span>
+            <span className="text-5xl font-black tracking-tight">{positiveRate === null ? "—" : `${positiveRate}%`}</span>
           </div>
-          <p className="text-[13px] text-success/80 font-medium">Ulasan bintang 4 atau 5.</p>
+          <p className="text-[13px] text-white/85 font-medium">{positiveRate === null ? "Belum ada ulasan yang ditampilkan." : "Ulasan bintang 4 atau 5."}</p>
         </div>
       </div>
 
@@ -183,7 +191,12 @@ export default function ReviewsClient({ initialReviews }: ReviewsClientProps) {
                         />
                       ))}
                     </div>
-                    <span className="text-[13px] text-muted font-bold">{dateStr}</span>
+                    <span className="flex items-center gap-2">
+                      {(review.status ?? "published") === "hidden" && (
+                        <span className="rounded-full bg-danger-soft px-2 py-0.5 text-[13px] font-bold text-danger">Disembunyikan</span>
+                      )}
+                      <span className="text-[13px] text-muted font-bold">{dateStr}</span>
+                    </span>
                   </div>
 
                   {/* Comment */}

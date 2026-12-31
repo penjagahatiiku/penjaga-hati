@@ -36,6 +36,7 @@ type PaymentRow = {
     id: string;
     order_number: string | null;
     patient_name: string | null;
+    total_amount: number | null;
     users: { full_name: string } | { full_name: string }[] | null;
     service_packages: { name: string } | { name: string }[] | null;
   } | null;
@@ -67,7 +68,7 @@ const METODE_LABEL: Record<string, string> = {
   cash: "Tunai",
 };
 
-function ProofImage({ payment }: { payment: PaymentRow }) {
+function ProofImage({ payment, onFailedChange }: { payment: PaymentRow; onFailedChange: (failed: boolean) => void }) {
   // key pada elemen membuat state 'failed' ter-reset saat pembayaran berganti,
   // tanpa perlu setState di dalam effect.
   const [failedId, setFailedId] = useState<string | null>(null);
@@ -87,7 +88,7 @@ function ProofImage({ payment }: { payment: PaymentRow }) {
       <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-control border border-line bg-warning-soft text-center text-sm text-warning">
         <ImageIcon size={26} />
         <span>Bukti tidak dapat dimuat.</span>
-        <span className="text-sm">Status pembayaran tetap dapat diverifikasi.</span>
+        <span className="text-sm font-semibold">Verifikasi dinonaktifkan sampai bukti dapat dibuka dan diperiksa.</span>
         <a href={path} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline">Coba buka ulang</a>
       </div>
     );
@@ -102,7 +103,8 @@ function ProofImage({ payment }: { payment: PaymentRow }) {
         height={900}
         alt={`Bukti transfer ${orderLabel(payment)}`}
         unoptimized
-        onError={() => setFailedId(payment.id)}
+        onError={() => { setFailedId(payment.id); onFailedChange(true); }}
+        onLoad={() => onFailedChange(false)}
         className="max-h-[420px] w-full object-contain p-2"
       />
     </div>
@@ -116,6 +118,10 @@ export default function AdminVerifikasiPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Gerbang verifikasi: bukti gagal dimuat / nominal tidak cocok /
+  // belum dicentang pemeriksaan manual menonaktifkan tombol verifikasi.
+  const [proofFailedId, setProofFailedId] = useState<string | null>(null);
+  const [checkedPaymentId, setCheckedPaymentId] = useState<string | null>(null);
   const loadedOnce = useRef(false);
   // Tick agar label "menunggu N menit" tidak basi saat halaman terbuka.
   const [now, setNow] = useState(() => new Date());
@@ -181,6 +187,23 @@ export default function AdminVerifikasiPage() {
 
   const effectiveId = visible.some((p) => p.id === selectedId) ? selectedId : visible[0]?.id ?? null;
   const selected = payments.find((p) => p.id === effectiveId) ?? null;
+  const tagihan = selected?.orders?.total_amount ?? null;
+  const selisih = selected && tagihan != null ? Number(selected.amount) - Number(tagihan) : null;
+  const proofFailed = !!selected && proofFailedId === selected.id;
+  const nominalChecked = !!selected && checkedPaymentId === selected.id;
+  const verifyBlockReason = !selected
+    ? null
+    : !selected.proof_of_transfer_url
+      ? "Bukti transfer belum diunggah, verifikasi belum dapat dilakukan. Minta customer mengunggah bukti atau tolak dengan alasan."
+      : proofFailed
+        ? "Bukti transfer gagal dimuat, verifikasi dinonaktifkan. Coba buka ulang bukti; jangan verifikasi tanpa melihat bukti."
+        : tagihan == null
+          ? "Nominal tagihan pesanan belum tercatat, verifikasi dinonaktifkan sampai tagihan dapat dibandingkan."
+          : selisih !== 0
+            ? `Nominal pembayaran ${formatRupiah(selected.amount)} tidak sama dengan tagihan ${formatRupiah(tagihan)} (selisih ${formatRupiah(Math.abs(selisih ?? 0))}). Jangan verifikasi; tolak dengan alasan atau cek mutasi bank.`
+            : !nominalChecked
+              ? "Centang pemeriksaan bukti dan nominal di atas untuk mengaktifkan verifikasi."
+              : null;
 
   // Sesudah verifikasi/tolak sukses: ubah state lokal SEKETIKA agar
   // panel tidak sesaat tetap "Menunggu Verifikasi", lalu muat ulang
@@ -332,8 +355,12 @@ export default function AdminVerifikasiPage() {
                   </p>
                 </div>
                 <div className="text-left sm:text-right">
-                  <span className="block text-[13px] font-bold uppercase tracking-wider text-muted">Nominal</span>
+                  <span className="block text-[13px] font-bold uppercase tracking-wider text-muted">Nominal Dibayar</span>
                   <span className="text-2xl font-bold text-ink">{formatRupiah(selected.amount)}</span>
+                  <span className="block text-sm text-muted">
+                    Tagihan pesanan: {tagihan == null ? "belum tercatat" : formatRupiah(tagihan)}
+                    {selisih != null ? (selisih === 0 ? " · nominal sama" : ` · selisih ${formatRupiah(Math.abs(selisih))}`) : ""}
+                  </span>
                 </div>
               </div>
 
@@ -344,6 +371,8 @@ export default function AdminVerifikasiPage() {
                     <div className="flex justify-between gap-3"><dt className="text-muted">Nama Pemesan</dt><dd className="text-right font-medium text-ink">{nameOf(selected.orders?.users) || "-"}</dd></div>
                     <div className="flex justify-between gap-3"><dt className="text-muted">Nama Pasien</dt><dd className="text-right font-medium text-ink">{selected.orders?.patient_name || "-"}</dd></div>
                     <div className="flex justify-between gap-3"><dt className="text-muted">Paket</dt><dd className="text-right font-medium text-ink">{nameOf(selected.orders?.service_packages) || "-"}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-muted">Tagihan Pesanan</dt><dd className="text-right font-bold text-ink">{tagihan == null ? "belum tercatat" : formatRupiah(tagihan)}</dd></div>
+                    <div className="flex justify-between gap-3"><dt className="text-muted">Selisih Dibayar</dt><dd className={`text-right font-bold ${selisih === 0 ? "text-success" : "text-danger"}`}>{selisih == null ? "belum dapat dihitung" : selisih === 0 ? "Rp0, sama" : selisih < 0 ? `-${formatRupiah(Math.abs(selisih))}` : formatRupiah(selisih)}</dd></div>
                   </dl>
                 </div>
                 <div className="flex flex-col gap-3">
@@ -362,9 +391,17 @@ export default function AdminVerifikasiPage() {
               <div className="flex flex-col gap-3 py-5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-[13px] font-bold uppercase tracking-wider text-muted">Bukti Pembayaran</h3>
-                  <a href={`/api/payments/${selected.id}/proof`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-brand hover:underline">Lihat Bukti</a>
+                  {selected.proof_of_transfer_url ? (
+                    <a href={`/api/payments/${selected.id}/proof`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-brand hover:underline">Lihat Bukti</a>
+                  ) : (
+                    <span className="text-sm font-semibold text-danger">Bukti belum diunggah</span>
+                  )}
                 </div>
-                <ProofImage payment={selected} />
+                <ProofImage
+                  key={selected.id}
+                  payment={selected}
+                  onFailedChange={(failed) => setProofFailedId(failed ? selected.id : null)}
+                />
                 {selected.duplicate_flag && (
                   <p className="flex items-center gap-2 rounded-lg border border-line bg-danger-soft p-3 text-sm font-semibold text-danger" role="alert">
                     <AlertTriangle size={16} /> Kemungkinan bukti duplikat: referensi/bukti atau nominal+pengirim yang sama dipakai pembayaran lain. Cek mutasi bank sebelum menyetujui.
@@ -373,9 +410,31 @@ export default function AdminVerifikasiPage() {
               </div>
 
               {isPending(selected) ? (
-                <div className="mt-auto flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
-                  <RejectPaymentButton paymentId={selected.id} onSuccess={() => handleProcessed(selected.id, "rejected")} />
-                  <VerifyPaymentButton paymentId={selected.id} orderId={selected.order_id} onSuccess={() => handleProcessed(selected.id, "verified")} />
+                <div className="mt-auto flex flex-col gap-3 border-t border-line pt-5">
+                  <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-control border border-line bg-page p-3 text-base text-ink">
+                    <input
+                      type="checkbox"
+                      checked={nominalChecked}
+                      disabled={!selected.proof_of_transfer_url || proofFailed || selisih !== 0}
+                      onChange={(e) => setCheckedPaymentId(e.target.checked ? selected.id : null)}
+                      className="mt-1 h-5 w-5 shrink-0 accent-brand disabled:opacity-50"
+                    />
+                    <span>
+                      Saya sudah membuka bukti transfer dan membandingkan nominalnya dengan tagihan {tagihan == null ? "pesanan" : formatRupiah(tagihan)}
+                      {selected.duplicate_flag ? ", termasuk memeriksa mutasi bank karena bukti/nominal terflag duplikat" : ""}.
+                    </span>
+                  </label>
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <RejectPaymentButton paymentId={selected.id} onSuccess={() => handleProcessed(selected.id, "rejected")} />
+                    <VerifyPaymentButton
+                      paymentId={selected.id}
+                      orderId={selected.order_id}
+                      disabled={!!verifyBlockReason}
+                      disabledReason={verifyBlockReason}
+                      confirmDescription={`Tagihan ${tagihan == null ? "belum tercatat" : formatRupiah(tagihan)}, nominal dibayar ${formatRupiah(selected.amount)}${selisih === 0 ? ", nominal sama" : ""}. ${selected.duplicate_flag ? "PERINGATAN DUPLIKAT: referensi/bukti atau nominal+pengirim sama dengan pembayaran lain, pastikan mutasi bank sudah dicek. " : ""}Verifikasi memicu pencarian mitra per segmen dan notifikasi customer.`}
+                      onSuccess={() => handleProcessed(selected.id, "verified")}
+                    />
+                  </div>
                 </div>
               ) : (
                 <div className="mt-auto flex items-center gap-2 rounded-lg border border-line bg-page p-3 text-sm text-muted">

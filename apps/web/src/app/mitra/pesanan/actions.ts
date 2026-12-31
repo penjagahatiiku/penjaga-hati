@@ -125,7 +125,7 @@ export async function getMitraOrdersAction(
     const { data: mySegments } = orderIds.length
       ? await adminClient
           .from('order_segments')
-          .select('id, order_id, segment_index, status, starts_at, ends_at, mitra_earning, offer_expires_at')
+          .select('id, order_id, segment_index, status, starts_at, ends_at, mitra_earning, customer_price_share, offer_expires_at')
           .eq('mitra_id', mitraId)
           .in('order_id', orderIds)
           .order('segment_index', { ascending: true })
@@ -248,7 +248,7 @@ export async function getMitraOrderDetailAction(orderId: string, mitraId: string
     // orders.mitra_id legacy) boleh membuka detail pesanan ini (PR-18).
     const { data: segments } = await adminClient
       .from('order_segments')
-      .select('id, segment_index, status, mitra_id, starts_at, ends_at, mitra_earning, offer_expires_at, assignment_source, handover_check_in_at')
+      .select('id, segment_index, status, mitra_id, starts_at, ends_at, mitra_earning, customer_price_share, offer_expires_at, assignment_source, handover_check_in_at')
       .eq('order_id', orderId)
       .order('segment_index', { ascending: true })
     const isSegmentMitra = (segments ?? []).some((seg) => seg.mitra_id === mitraId)

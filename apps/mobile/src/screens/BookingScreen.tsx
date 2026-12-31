@@ -22,6 +22,7 @@ import Button from '../components/Button';
 import { supabase } from '../utils/supabase';
 import { createOrderViaServer } from '../utils/mobileApi';
 import { bookingConsentMissing, bookingConsentPayload } from '../utils/bookingConsent';
+import { OFFICIAL_PAYMENT_ACCOUNT } from '../config/official';
 
 interface BookingScreenProps {
   userId: string;
@@ -37,7 +38,7 @@ interface Package {
   durationHours: number;
   price: number;
   description: string;
-  tier: string;
+  shiftPattern: string | null;
 }
 
 interface Mitra {
@@ -56,14 +57,24 @@ interface Hospital {
   name: string;
 }
 
-// Paket tangga harga tanpa label tingkatan: pengelompokan lama hanya
-// urutan tampil, nama paket dan durasi yang berbicara.
-const TIER_META: Record<string, { label: string; color: string }> = {
-  bronze: { label: 'Paket Pendampingan', color: '#0E6B5C' },
-  silver: { label: 'Paket Pendampingan', color: '#0E6B5C' },
-  gold: { label: 'Paket Pendampingan', color: '#0E6B5C' },
-};
-const TIERS_ORDER = ['bronze', 'silver', 'gold'];
+// Penjelasan pola shift paket (snapshot shift_pattern dari server):
+// berapa mitra dan bagaimana durasi dibagi per shift.
+function shiftPatternLabel(pattern: string | null, durationHours: number): string {
+  switch (pattern) {
+    case '4':
+      return 'Satu shift 4 jam, satu mitra.';
+    case '8':
+      return 'Satu shift 8 jam, satu mitra.';
+    case '8+4':
+      return 'Dua shift bergantian: 8 jam lalu 4 jam, dua mitra.';
+    case '8+8+8':
+      return 'Tiga shift 8 jam bergantian, tiga mitra.';
+    case '8x7':
+      return 'Shift 8 jam per hari selama 7 hari.';
+    default:
+      return durationHours > 0 ? `Total pendampingan ${durationHours} jam per pesanan.` : '';
+  }
+}
 
 /**
  * Field teks mandiri (didefinisikan di module scope, bukan inline) agar tidak
@@ -173,15 +184,17 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
         ]);
 
         if (pkgRes.data && pkgRes.data.length > 0) {
-          const mapped: Package[] = pkgRes.data.map((p: any) => ({
-            id: p.id,
-            name: p.name || `Paket ${p.duration_hours} Jam`,
-            duration: `${p.duration_hours} Jam`,
-            durationHours: Number(p.duration_hours) || 0,
-            price: Number(p.customer_price ?? 0),
-            description: p.description || `Layanan pendampingan ${p.duration_hours} jam.`,
-            tier: (p.tier || 'bronze').toLowerCase(),
-          }));
+          const mapped: Package[] = pkgRes.data
+            .filter((p: any) => Number(p.customer_price) > 0)
+            .map((p: any) => ({
+              id: p.id,
+              name: p.name || `Paket ${p.duration_hours} Jam`,
+              duration: `${p.duration_hours} Jam`,
+              durationHours: Number(p.duration_hours) || 0,
+              price: Number(p.customer_price),
+              description: p.description || `Layanan pendampingan ${p.duration_hours} jam.`,
+              shiftPattern: typeof p.shift_pattern === 'string' ? p.shift_pattern : null,
+            }));
           setPackages(mapped);
         }
 
@@ -230,14 +243,10 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
     return mitras.filter((m) => m.gender === mitraGender || !m.gender);
   }, [mitraGender, mitras]);
 
-  const groupedPackages = useMemo(() => {
-    return packages.reduce((acc: Record<string, Package[]>, pkg) => {
-      const tier = pkg.tier || 'bronze';
-      if (!acc[tier]) acc[tier] = [];
-      acc[tier].push(pkg);
-      return acc;
-    }, {});
-  }, [packages]);
+  const sortedPackages = useMemo(
+    () => [...packages].sort((a, b) => a.durationHours - b.durationHours),
+    [packages],
+  );
 
   const handleNextStep = () => {
     if (step === 1) {
@@ -528,22 +537,21 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
             )}
 
             <Text style={styles.sectionLabel}>Pilih Paket Layanan *</Text>
-            {TIERS_ORDER.filter((t) => groupedPackages[t]?.length).map((tier) => (
-              <View key={tier} style={{ marginBottom: 8 }}>
-                <Text style={[styles.tierLabel, { color: TIER_META[tier]?.color }]}>
-                  {TIER_META[tier]?.label}
-                </Text>
-                {groupedPackages[tier].map((pkg) => (
-                  <TouchableOpacity key={pkg.id} style={[styles.packageCard, selectedPackage?.id === pkg.id && styles.cardActive]} onPress={() => setSelectedPackage(pkg)}>
-                    <View style={styles.packageHeader}>
-                      <Text style={styles.packageName} numberOfLines={1}>{pkg.name} ({pkg.duration})</Text>
-                      <Text style={styles.packagePrice}>{formatRupiah(pkg.price)}</Text>
-                    </View>
-                    <Text style={styles.packageDesc}>{pkg.description}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            ))}
+            {sortedPackages.length === 0 ? (
+              <Text style={styles.packageDesc}>
+                Paket layanan belum bisa dimuat. Periksa sinyal lalu buka kembali halaman ini.
+              </Text>
+            ) : (
+              sortedPackages.map((pkg) => (
+                <TouchableOpacity key={pkg.id} style={[styles.packageCard, selectedPackage?.id === pkg.id && styles.cardActive]} onPress={() => setSelectedPackage(pkg)}>
+                  <View style={styles.packageHeader}>
+                    <Text style={styles.packageName} numberOfLines={1}>{pkg.name} ({pkg.duration})</Text>
+                    <Text style={styles.packagePrice}>{formatRupiah(pkg.price)}</Text>
+                  </View>
+                  <Text style={styles.packageDesc}>{shiftPatternLabel(pkg.shiftPattern, pkg.durationHours)}</Text>
+                </TouchableOpacity>
+              ))
+            )}
 
             <Text style={styles.sectionLabel}>Jadwal Mulai *</Text>
             <View style={styles.row}>
@@ -618,18 +626,27 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
             </View>
 
             <Text style={styles.sectionLabel}>Transfer Rekening</Text>
-            <View style={styles.bankCard}>
-              <View style={styles.bankRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.bankName}>Bank Central Asia (BCA)</Text>
-                  <Text style={styles.bankAccount}>8720-199-201</Text>
-                  <Text style={styles.bankHolder}>a.n. PT Penjaga Hati Peduli Nusantara</Text>
-                </View>
-                <TouchableOpacity onPress={() => Alert.alert('Tersalin', 'Nomor rekening BCA berhasil disalin.')}>
-                  <Ionicons name="copy-outline" size={20} color={colors.primary} />
-                </TouchableOpacity>
+            {OFFICIAL_PAYMENT_ACCOUNT ? (
+              <View style={styles.bankCard}>
+                <Text style={styles.bankName}>{OFFICIAL_PAYMENT_ACCOUNT.bankName}</Text>
+                <Text style={styles.bankAccount} selectable>
+                  {OFFICIAL_PAYMENT_ACCOUNT.accountNumberDisplay}
+                </Text>
+                <Text style={styles.bankHolder}>a.n. {OFFICIAL_PAYMENT_ACCOUNT.accountHolder}</Text>
+                <Text style={styles.bankHint}>
+                  Tekan lama nomor rekening untuk menyalin. Periksa nama penerima di aplikasi bank Anda
+                  harus sama persis, lalu tulis nama pasien ({patientName.trim() || 'nama pasien'}) pada
+                  berita transfer agar pembayaran mudah dikenali admin.
+                </Text>
               </View>
-            </View>
+            ) : (
+              <View style={styles.bankCard}>
+                <Text style={styles.bankHint}>
+                  Nomor rekening resmi belum tersedia di aplikasi. Jangan transfer ke nomor lain;
+                  selesaikan pembayaran lewat halaman booking web Penjaga Hati.
+                </Text>
+              </View>
+            )}
 
             <Text style={styles.sectionLabel}>Unggah Bukti Transfer *</Text>
             <TouchableOpacity style={[styles.uploadCard, proofUploaded && styles.cardActive]} onPress={pickProof} disabled={isSubmitting}>
@@ -794,7 +811,8 @@ const styles = StyleSheet.create({
   bankRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   bankName: { fontSize: 11, fontWeight: 'bold', color: colors.textLight, textTransform: 'uppercase' },
   bankAccount: { fontSize: 18, fontWeight: '900', color: colors.textDark, marginTop: 4, letterSpacing: 0.5 },
-  bankHolder: { fontSize: 12, color: colors.textDark, marginTop: 2 },
+  bankHolder: { fontSize: 13, color: colors.textDark, marginTop: 2 },
+  bankHint: { fontSize: 13, lineHeight: 19, color: colors.textLight, marginTop: 10 },
 
   // Upload
   uploadCard: { minHeight: 120, paddingVertical: 16, backgroundColor: colors.white, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

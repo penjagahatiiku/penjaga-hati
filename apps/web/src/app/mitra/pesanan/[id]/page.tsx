@@ -16,6 +16,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState, ErrorState, LoadingState, Notice } from "@/components/ui/States";
 import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
 import { OfferCountdown } from "@/components/mitra/MitraWidgets";
+import { HakSegmenRincian, rincianHakSegmen } from "@/components/mitra/HakSegmenRincian";
 import MitraNextStepCard from "@/components/actions/mitra/MitraNextStepCard";
 import MitraReviewForm from "@/components/actions/mitra/MitraReviewForm";
 import ReportProblemButton from "@/components/actions/ReportProblemButton";
@@ -33,6 +34,7 @@ type Segment = {
   starts_at: string;
   ends_at: string;
   mitra_earning: number | null;
+  customer_price_share: number | null;
   offer_expires_at: string | null;
   handover_check_in_at: string | null;
 };
@@ -130,7 +132,12 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
   const client = first(order.users);
   const segments = order.segments ?? [];
   const mySegments = segments.filter((seg) => seg.mitra_id === mitra.id);
-  const hakSaya = mySegments.reduce((sum, seg) => sum + Number(seg.mitra_earning ?? 0), 0);
+  const hakTercatat =
+    mySegments.length > 0 &&
+    mySegments.every((seg) => rincianHakSegmen(seg.customer_price_share, seg.mitra_earning));
+  const hakSaya = hakTercatat
+    ? mySegments.reduce((sum, seg) => sum + Number(seg.mitra_earning), 0)
+    : null;
   const myMaxIndex = mySegments.reduce((max, seg) => Math.max(max, seg.segment_index), 0);
   const hasNextSegment = segments.some((seg) => seg.segment_index > myMaxIndex && seg.status !== "batal");
   const offerSegment = mySegments.find((seg) => seg.status === "ditawarkan");
@@ -160,19 +167,17 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
         ) : null}
       </div>
 
-      <MitraNextStepCard
-        orderId={order.id}
-        mitraId={mitra.id}
-        status={order.status}
-        mitraPoint={{ latitude: mitra.latitude, longitude: mitra.longitude }}
-        hospitalPoint={{ latitude: hospital?.latitude, longitude: hospital?.longitude }}
-        hasNextSegment={hasNextSegment}
-        onSuccess={fetchDetail}
-        onRejected={async () => router.push("/mitra/pesanan")}
-      />
-
       {handoverSegment ? (
-        <HandoverCheckInCard orderId={order.id} mitraId={mitra.id} segmentIndex={handoverSegment.segment_index} onSuccess={fetchDetail} />
+        <HandoverCheckInCard
+          orderId={order.id}
+          mitraId={mitra.id}
+          segmentIndex={handoverSegment.segment_index}
+          segmentStartsAt={handoverSegment.starts_at}
+          previousSegmentEndsAt={
+            segments.find((seg) => seg.segment_index === handoverSegment.segment_index - 1)?.ends_at ?? null
+          }
+          onSuccess={fetchDetail}
+        />
       ) : null}
 
       <section aria-label="Pasien dan rumah sakit" className="rounded-card border border-line bg-surface p-5">
@@ -197,7 +202,9 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
           <div>
             <dt className="text-sm font-semibold text-ink">Hak Anda, segmen Anda</dt>
             <dd className="font-bold text-brand-strong">
-              {mySegments.length ? formatRupiah(hakSaya) : "Hak segmen belum tercatat untuk tugas ini"}
+              {hakSaya != null
+                ? `${formatRupiah(hakSaya)} (85% dari harga segmen Anda; platform 15%. Hak masuk saldo sesudah shift selesai dan pesanan ditutup sesuai alur.)`
+                : "Hak segmen belum tercatat untuk tugas ini"}
             </dd>
           </div>
         </dl>
@@ -222,6 +229,17 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
         ) : null}
       </section>
 
+      <MitraNextStepCard
+        orderId={order.id}
+        mitraId={mitra.id}
+        status={order.status}
+        mitraPoint={{ latitude: mitra.latitude, longitude: mitra.longitude }}
+        hospitalPoint={{ latitude: hospital?.latitude, longitude: hospital?.longitude }}
+        hasNextSegment={hasNextSegment}
+        onSuccess={fetchDetail}
+        onRejected={async () => router.push("/mitra/pesanan")}
+      />
+
       <section aria-label="Shift Anda" className="rounded-card border border-line bg-surface p-5">
         <h2 className="text-lg font-bold text-ink">Shift Anda</h2>
         {mySegments.length === 0 ? (
@@ -233,7 +251,10 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
                 <span className="font-semibold text-ink">Shift {seg.segment_index}</span>
                 <SegmentStatusBadge status={seg.status} />
                 <span>{formatTanggalJamWib(seg.starts_at)} sampai {formatTanggalJamWib(seg.ends_at)}</span>
-                <span>Hak {formatRupiah(seg.mitra_earning)}</span>
+                <span>
+                  Hak{" "}
+                  <HakSegmenRincian customerPriceShare={seg.customer_price_share} mitraEarning={seg.mitra_earning} showTiming />
+                </span>
               </li>
             ))}
           </ul>
