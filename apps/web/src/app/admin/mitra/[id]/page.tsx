@@ -13,6 +13,8 @@ import { getMitraDetailAction, adminEditMitraAction, getMitraDocumentsAction, ve
 import ApproveMitraButton from "@/components/actions/admin/ApproveMitraButton";
 import RejectMitraButton from "@/components/actions/admin/RejectMitraButton";
 import SuspendMitraButton from "@/components/actions/admin/SuspendMitraButton";
+import ConfirmDialog from "@/components/actions/admin/ConfirmDialog";
+import { OrderStatusBadge } from "@/components/ui/StatusBadge";
 
 type MitraUser = {
   id: string;
@@ -92,12 +94,18 @@ export default function MitraDetailPage() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [docRejectReason, setDocRejectReason] = useState<Record<string, string>>({});
+  const [documentsError, setDocumentsError] = useState<string | null>(null);
+  const [busyDocId, setBusyDocId] = useState<string | null>(null);
+  const [pendingDocAction, setPendingDocAction] = useState<{ doc: MitraDocument; action: "approved" | "rejected" } | null>(null);
+  const [pendingAvailable, setPendingAvailable] = useState<boolean | null>(null);
+  const [pendingWaive, setPendingWaive] = useState<MitraStrike | null>(null);
+  const [waiveReason, setWaiveReason] = useState("");
   const [editForm, setEditForm] = useState({
     full_name: '',
     phone: '',
     email: '',
     new_password: '',
-    gender: 'Perempuan',
+    gender: '',
     specializations: '',
     bank_name: '',
     bank_account_number: '',
@@ -115,7 +123,8 @@ export default function MitraDetailPage() {
       setMitraData(result.data.mitra);
       setOrders(result.data.orders);
       const docRes = await getMitraDocumentsAction(mitraId);
-      if (docRes.success && docRes.data) setDocuments(docRes.data);
+      if (docRes.success && docRes.data) { setDocuments(docRes.data); setDocumentsError(null); }
+      else { setDocuments([]); setDocumentsError(docRes.error || "Dokumen gagal dimuat."); }
       const strikeRes = await getMitraStrikesAction(mitraId);
       if (strikeRes.success && strikeRes.data) setStrikes(strikeRes.data as MitraStrike[]);
     } else {
@@ -137,13 +146,28 @@ export default function MitraDetailPage() {
   useEffect(() => {
     if (mitraData) {
       const user = Array.isArray(mitraData.users) ? mitraData.users[0] : mitraData.users;
+  const docLabel = (t: string) => t === 'ktp' ? 'KTP' : t === 'certificate' ? 'Sertifikat atau Ijazah' : t === 'license' || t === 'medical_license' ? 'Surat Keterangan atau Lisensi Medis' : 'Dokumen pendukung';
+  // Gerbang setujui: syarat server (missing_requirements) + semua berkas
+  // yang terunggah sudah terverifikasi dan belum kedaluwarsa + dokumen
+  // berhasil dimuat. Tolak tetap tersedia sesudah dokumen diperiksa.
+  const approveBlockers: string[] = [
+    ...(documentsError ? [`Dokumen gagal dimuat (${documentsError}), muat ulang sebelum memutuskan`] : []),
+    ...(mitraData.missing_requirements ?? []),
+    ...documents
+      .filter((d) => d.verification_status !== 'approved')
+      .map((d) => `${docLabel(d.document_type)} ${d.verification_status === 'rejected' ? 'ditolak, tunggu unggah ulang' : 'belum diperiksa'}`),
+    ...documents
+      .filter((d) => d.expires_at && new Date(d.expires_at).getTime() < docNowMs)
+      .map((d) => `${docLabel(d.document_type)} sudah kedaluwarsa`),
+  ];
+  const uniqueBlockers = [...new Set(approveBlockers)];
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sinkron form dari data server
       setEditForm({
         full_name: user?.full_name || '',
         phone: user?.phone || '',
         email: user?.email || '',
         new_password: '',
-        gender: mitraData.gender || 'Perempuan',
+        gender: mitraData.gender || '',
         specializations: mitraData.specializations ? mitraData.specializations.join(', ') : '',
         bank_name: mitraData.bank_name || '',
         bank_account_number: mitraData.bank_account_number || '',
@@ -198,6 +222,21 @@ export default function MitraDetailPage() {
   }
 
   const user = Array.isArray(mitraData.users) ? mitraData.users[0] : mitraData.users;
+  const docLabel = (t: string) => t === 'ktp' ? 'KTP' : t === 'certificate' ? 'Sertifikat atau Ijazah' : t === 'license' || t === 'medical_license' ? 'Surat Keterangan atau Lisensi Medis' : 'Dokumen pendukung';
+  // Gerbang setujui: syarat server (missing_requirements) + semua berkas
+  // yang terunggah sudah terverifikasi dan belum kedaluwarsa + dokumen
+  // berhasil dimuat. Tolak tetap tersedia sesudah dokumen diperiksa.
+  const approveBlockers: string[] = [
+    ...(documentsError ? [`Dokumen gagal dimuat (${documentsError}), muat ulang sebelum memutuskan`] : []),
+    ...(mitraData.missing_requirements ?? []),
+    ...documents
+      .filter((d) => d.verification_status !== 'approved')
+      .map((d) => `${docLabel(d.document_type)} ${d.verification_status === 'rejected' ? 'ditolak, tunggu unggah ulang' : 'belum diperiksa'}`),
+    ...documents
+      .filter((d) => d.expires_at && new Date(d.expires_at).getTime() < docNowMs)
+      .map((d) => `${docLabel(d.document_type)} sudah kedaluwarsa`),
+  ];
+  const uniqueBlockers = [...new Set(approveBlockers)];
 
   return (
     <div className="flex flex-col flex-1 overflow-y-auto bg-page/50 p-6 gap-6 relative">
@@ -231,22 +270,15 @@ export default function MitraDetailPage() {
           >
             <Edit2 size={16} /> Edit Profil
           </button>
-          {!mitraData.verified_effective ? (
-            <>
-              <ApproveMitraButton
-                mitraId={mitraId}
-                onSuccess={fetchDetail}
-              />
-              <RejectMitraButton
-                mitraId={mitraId}
-                onSuccess={fetchDetail}
-              />
-            </>
-          ) : (
+          {mitraData.verified_effective ? (
             <SuspendMitraButton
               mitraId={mitraId}
               onSuccess={fetchDetail}
             />
+          ) : (
+            <a href="#keputusan-verifikasi" className="inline-flex min-h-[48px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">
+              Periksa Dokumen, lalu Putuskan
+            </a>
           )}
         </div>
       </div>
@@ -259,7 +291,7 @@ export default function MitraDetailPage() {
               {user?.full_name ? user.full_name.charAt(0).toUpperCase() : 'M'}
             </div>
             <h2 className="text-xl font-bold text-ink">{user?.full_name || 'Tanpa Nama'}</h2>
-            <p className="text-sm text-muted mt-1">{mitraData.gender || 'Perempuan'}</p>
+            <p className="text-sm text-muted mt-1">{mitraData.gender || 'Jenis kelamin belum diisi'}</p>
             
             <div className="flex items-center gap-2 mt-4 px-4 py-2 bg-warning-soft rounded-control border border-line">
               <Star size={16} className="text-warning fill-warning-soft0" />
@@ -280,7 +312,7 @@ export default function MitraDetailPage() {
                 </div>
                 <div className="flex flex-col">
                   <span className="text-sm font-semibold text-muted uppercase tracking-wider">No. WhatsApp</span>
-                  <span className="text-sm font-medium text-ink">{user?.phone || '-'}</span>
+                  <span className="text-sm font-medium text-ink">{user?.phone || 'belum diisi'}</span>
                 </div>
               </div>
               <div className="flex items-start gap-3">
@@ -320,6 +352,7 @@ export default function MitraDetailPage() {
           </div>
         </div>
 
+          <div className="flex flex-col gap-6 lg:col-span-2">
           <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-4">
             <h3 className="font-bold text-ink flex items-center gap-2">
               <FileCheck2 size={18} className="text-brand" /> Dokumen dan Verifikasi per Berkas
@@ -329,14 +362,18 @@ export default function MitraDetailPage() {
                 Belum bisa berlabel terverifikasi, kurang: {mitraData.missing_requirements.join(', ')}.
               </p>
             )}
-            {documents.length === 0 ? (
+            {documentsError ? (
+              <p role="alert" className="rounded-control border border-line bg-danger-soft p-3 text-base font-semibold text-danger">
+                Dokumen gagal dimuat: {documentsError} Keputusan verifikasi ditahan sampai dokumen dapat diperiksa.
+              </p>
+            ) : documents.length === 0 ? (
               <p className="text-sm text-muted italic">Belum ada dokumen yang diunggah mitra.</p>
             ) : (
               documents.map((doc) => (
                 <div key={doc.id} className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-control border p-3 ${doc.expires_at && new Date(doc.expires_at).getTime() < docNowMs ? 'border-line bg-danger-soft' : doc.expires_at && new Date(doc.expires_at).getTime() - docNowMs < 90 * 86400000 ? 'border-line bg-warning-soft' : 'border-line'}`}>
                   <div className="flex flex-col">
                     <span className="text-base font-semibold text-ink">
-                      {doc.document_type === 'ktp' ? 'KTP' : doc.document_type === 'certificate' ? 'Sertifikat atau Ijazah' : doc.document_type === 'license' || doc.document_type === 'medical_license' ? 'Surat Keterangan atau Lisensi Medis' : doc.document_type.replace(/_/g, ' ')}
+                      {docLabel(doc.document_type)}
                     </span>
                     <span className="text-[13px] text-muted">
                       {doc.verification_status === 'approved' ? 'Terverifikasi' : doc.verification_status === 'rejected' ? 'Ditolak' : 'Menunggu Periksa'}
@@ -350,12 +387,11 @@ export default function MitraDetailPage() {
                       <a href={doc.file_url} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">Lihat Dokumen</a>
                     )}
                     <button
-                      onClick={async () => {
-                        const res = await verifyMitraDocumentAction(doc.id, 'approved');
-                        if (res.success) { toast.success('Dokumen terverifikasi'); fetchDetail(); } else toast.error('Gagal', res.error);
-                      }}
-                      className="inline-flex min-h-[44px] items-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
-                    >Verifikasi Dokumen</button>
+                      type="button"
+                      disabled={busyDocId !== null || doc.verification_status === 'approved'}
+                      onClick={() => setPendingDocAction({ doc, action: 'approved' })}
+                      className="inline-flex min-h-[44px] items-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
+                    >{doc.verification_status === 'approved' ? 'Dokumen Terverifikasi' : 'Verifikasi Dokumen'}</button>
                     <label className="flex flex-col gap-1 text-sm font-semibold text-ink">
                       Alasan penolakan dokumen
                       <input
@@ -366,17 +402,49 @@ export default function MitraDetailPage() {
                       />
                     </label>
                     <button
-                      disabled={(docRejectReason[doc.id] ?? '').trim().length < 5}
-                      onClick={async () => {
-                        const res = await verifyMitraDocumentAction(doc.id, 'rejected', (docRejectReason[doc.id] ?? '').trim());
-                        if (res.success) { toast.success('Dokumen ditolak', 'Alasan penolakan tercatat untuk mitra.'); fetchDetail(); } else toast.error('Gagal menolak dokumen', res.error);
-                      }}
+                      type="button"
+                      disabled={busyDocId !== null || doc.verification_status === 'rejected' || (docRejectReason[doc.id] ?? '').trim().length < 5}
+                      onClick={() => setPendingDocAction({ doc, action: 'rejected' })}
                       className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft disabled:opacity-50"
-                    >Tolak Dokumen</button>
+                    >{doc.verification_status === 'rejected' ? 'Dokumen Ditolak' : 'Tolak Dokumen'}</button>
                   </div>
                 </div>
               ))
             )}
+          </div>
+
+          {!mitraData.verified_effective ? (
+            <section id="keputusan-verifikasi" aria-label="Keputusan verifikasi mitra" className="scroll-mt-6 rounded-card border border-line bg-white p-6">
+              <h3 className="font-bold text-ink">Keputusan Verifikasi Mitra</h3>
+              <p className="mt-1 text-base text-muted">
+                Keputusan diambil sesudah dokumen di atas diperiksa satu per satu. Setujui aktif hanya bila semua syarat lengkap.
+              </p>
+              {uniqueBlockers.length > 0 ? (
+                <div role="status" className="mt-3 rounded-control border border-line bg-warning-soft p-3 text-base text-warning">
+                  <p className="font-bold">Belum dapat disetujui, kurang:</p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {uniqueBlockers.map((b) => <li key={b}>{b}</li>)}
+                  </ul>
+                </div>
+              ) : (
+                <p role="status" className="mt-3 rounded-control border border-line bg-success-soft p-3 text-base font-semibold text-success">
+                  Semua syarat lengkap dan dokumen terverifikasi. Mitra dapat disetujui.
+                </p>
+              )}
+              <div className="mt-4 flex flex-wrap gap-3">
+                <ApproveMitraButton
+                  mitraId={mitraId}
+                  mitraName={user?.full_name ?? undefined}
+                  disabled={uniqueBlockers.length > 0}
+                  onSuccess={fetchDetail}
+                />
+                <RejectMitraButton
+                  mitraId={mitraId}
+                  onSuccess={fetchDetail}
+                />
+              </div>
+            </section>
+          ) : null}
           </div>
 
           <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-4">
@@ -399,12 +467,8 @@ export default function MitraDetailPage() {
                   {!strike.waived_at && (
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={async () => {
-                          const reason = window.prompt('Alasan waiver (bukti medis/kematian keluarga, min 5 karakter):');
-                          if (!reason) return;
-                          const res = await waiveMitraStrikeAction(strike.id, reason);
-                          if (res.success) { toast.success('Catatan pelanggaran dibebaskan'); fetchDetail(); } else toast.error('Gagal', res.error);
-                        }}
+                        type="button"
+                        onClick={() => { setPendingWaive(strike); setWaiveReason(""); }}
                         className="inline-flex min-h-[44px] items-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
                       >Bebaskan Catatan</button>
                     </div>
@@ -413,12 +477,9 @@ export default function MitraDetailPage() {
               ))
             )}
             <button
-              onClick={async () => {
-                const available = !(mitraData as unknown as { is_available?: boolean | null })?.is_available;
-                const res = await setMitraAvailableAction(mitraId, available);
-                if (res.success) { toast.success(available ? 'Mitra diaktifkan kembali' : 'Mitra dinonaktifkan'); fetchDetail(); } else toast.error('Gagal', res.error);
-              }}
-              className="text-sm font-bold px-3 py-1.5 rounded-lg border border-line text-ink hover:bg-page self-start"
+              type="button"
+              onClick={() => setPendingAvailable(!(mitraData as unknown as { is_available?: boolean | null })?.is_available)}
+              className="inline-flex min-h-[48px] items-center self-start rounded-control border border-danger bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft"
             >
               {(mitraData as unknown as { is_available?: boolean | null })?.is_available === false ? 'Aktifkan Mitra Kembali' : 'Nonaktifkan Mitra'}
             </button>
@@ -503,22 +564,15 @@ export default function MitraDetailPage() {
                           </div>
                         </td>
                         <td className="py-3 px-6">
-                          <div className="text-sm font-semibold text-ink">{order.users?.full_name || 'Unknown'}</div>
-                          <div className="text-[13px] text-muted">{order.users?.phone || '-'}</div>
+                          <div className="text-sm font-semibold text-ink">{order.users?.full_name || 'Nama belum tercatat'}</div>
+                          <div className="text-[13px] text-muted">WA: {order.users?.phone || 'belum diisi'}</div>
                         </td>
                         <td className="py-3 px-6">
-                          <div className="text-sm font-medium text-ink">{order.service_packages?.name || 'Paket Custom'}</div>
+                          <div className="text-sm font-medium text-ink">{order.service_packages?.name || 'Paket belum tercatat'}</div>
                           <div className="text-[13px] text-muted mt-0.5 max-w-[200px] truncate">{order.hospitals?.name || '-'}</div>
                         </td>
                         <td className="py-3 px-6">
-                          <span className={`px-2 py-1 rounded-md text-[13px] font-bold uppercase tracking-wider ${
-                            order.status === 'completed' ? 'bg-line text-success' :
-                            order.status === 'pending_payment' ? 'bg-line text-orange-700' :
-                            order.status === 'cancelled' ? 'bg-line text-danger' :
-                            'bg-line text-brand-strong'
-                          }`}>
-                            {order.status.replace('_', ' ')}
-                          </span>
+                          <OrderStatusBadge status={order.status} />
                         </td>
                       </tr>
                     ))
@@ -531,7 +585,75 @@ export default function MitraDetailPage() {
         </div>
       </div>
 
-      {/* Reason Modal removed as it is now internally handled by RejectMitraButton and SuspendMitraButton */}
+      <ConfirmDialog
+        open={pendingDocAction !== null}
+        title={pendingDocAction?.action === 'rejected' ? 'Tolak Dokumen Ini?' : 'Verifikasi Dokumen Ini?'}
+        description={pendingDocAction
+          ? pendingDocAction.action === 'rejected'
+            ? `${docLabel(pendingDocAction.doc.document_type)} ditolak dengan alasan "${(docRejectReason[pendingDocAction.doc.id] ?? '').trim()}". Mitra harus mengunggah ulang dan belum dapat disetujui.`
+            : `${docLabel(pendingDocAction.doc.document_type)} ditandai terverifikasi. Pastikan berkas yang dibuka benar milik mitra ini dan masih berlaku.`
+          : ''}
+        confirmLabel={pendingDocAction?.action === 'rejected' ? 'Tolak Dokumen' : 'Verifikasi Dokumen'}
+        danger={pendingDocAction?.action === 'rejected'}
+        pending={busyDocId !== null}
+        onCancel={() => setPendingDocAction(null)}
+        onConfirm={async () => {
+          if (!pendingDocAction) return;
+          const { doc, action } = pendingDocAction;
+          setBusyDocId(doc.id);
+          const res = await verifyMitraDocumentAction(doc.id, action, action === 'rejected' ? (docRejectReason[doc.id] ?? '').trim() : undefined, doc.expires_at);
+          setBusyDocId(null);
+          setPendingDocAction(null);
+          if (res.success) {
+            toast.success(action === 'rejected' ? 'Dokumen ditolak' : 'Dokumen terverifikasi', action === 'rejected' ? 'Alasan penolakan tercatat untuk mitra.' : undefined);
+            fetchDetail();
+          } else toast.error(action === 'rejected' ? 'Gagal menolak dokumen' : 'Gagal memverifikasi dokumen', res.error);
+        }}
+      />
+      <ConfirmDialog
+        open={pendingAvailable !== null}
+        title={pendingAvailable ? 'Aktifkan Mitra Kembali?' : 'Nonaktifkan Mitra?'}
+        description={pendingAvailable
+          ? 'Mitra kembali tersedia menerima penugasan sesuai jadwalnya.'
+          : 'Mitra tidak menerima penugasan baru sampai diaktifkan kembali. Tugas yang sudah berjalan tidak dibatalkan otomatis.'}
+        confirmLabel={pendingAvailable ? 'Aktifkan Mitra Kembali' : 'Nonaktifkan Mitra'}
+        danger={!pendingAvailable}
+        onCancel={() => setPendingAvailable(null)}
+        onConfirm={async () => {
+          if (pendingAvailable === null) return;
+          const available = pendingAvailable;
+          setPendingAvailable(null);
+          const res = await setMitraAvailableAction(mitraId, available);
+          if (res.success) { toast.success(available ? 'Mitra diaktifkan kembali' : 'Mitra dinonaktifkan'); fetchDetail(); }
+          else toast.error('Gagal', res.error);
+        }}
+      />
+      <ConfirmDialog
+        open={pendingWaive !== null}
+        title="Bebaskan Catatan Pelanggaran?"
+        description="Catatan ini tidak lagi dihitung sebagai pelanggaran aktif. Alasan pembebasan tercatat untuk audit."
+        confirmLabel="Bebaskan Catatan"
+        confirmDisabled={waiveReason.trim().length < 5}
+        onCancel={() => setPendingWaive(null)}
+        onConfirm={async () => {
+          if (!pendingWaive) return;
+          const res = await waiveMitraStrikeAction(pendingWaive.id, waiveReason.trim());
+          setPendingWaive(null);
+          if (res.success) { toast.success('Catatan pelanggaran dibebaskan'); fetchDetail(); }
+          else toast.error('Gagal', res.error);
+        }}
+      >
+        <label className="flex flex-col gap-1 text-base font-semibold text-ink">
+          Alasan pembebasan (wajib, minimal 5 karakter)
+          <textarea
+            value={waiveReason}
+            onChange={(e) => setWaiveReason(e.target.value)}
+            rows={3}
+            placeholder="Contoh: bukti medis keluarga terlampir"
+            className="rounded-control border border-line bg-surface p-3 text-base text-ink"
+          />
+        </label>
+      </ConfirmDialog>
 
       {/* Edit Modal */}
       {showEditModal && (
@@ -578,6 +700,7 @@ export default function MitraDetailPage() {
                         onChange={(e) => setEditForm({...editForm, gender: e.target.value})}
                         className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       >
+                        <option value="">Belum diisi</option>
                         <option value="Laki-laki">Laki-laki</option>
                         <option value="Perempuan">Perempuan</option>
                       </select>

@@ -1,6 +1,7 @@
 import { getAdminAccountsAction, getAdminPerformanceMetricsAction } from "../actions";
 import AdminsManagementClient from "./AdminsManagementClient";
-import { ShieldCheck } from "lucide-react";
+import { ErrorState } from "@/components/ui/States";
+import { buttonClass } from "@/components/ui/Button";
 
 export const revalidate = 0; // Fresh load for audit logs and admin statuses
 
@@ -13,14 +14,16 @@ export default async function OwnerAdminsPage() {
 
   if (!adminsRes.success || !logsRes.success) {
     return (
-      <div className="p-8 max-w-5xl mx-auto text-center flex flex-col items-center gap-4 py-20">
-        <div className="w-16 h-16 rounded-full bg-danger flex items-center justify-center text-danger">
-          <ShieldCheck size={32} />
-        </div>
-        <h2 className="text-2xl font-black text-brand-navy">Gagal memuat data administrasi</h2>
-        <p className="text-muted text-sm max-w-md">
-          {adminsRes.error || logsRes.error || "Pastikan Anda masuk sebagai Owner dengan kredensial yang valid."}
-        </p>
+      <div className="p-6 lg:p-8 max-w-7xl mx-auto">
+        <ErrorState
+          title="Data administrasi gagal dimuat"
+          description="Daftar admin atau log aktivitas tidak bisa diambil dari server, jadi halaman ini belum tentu kosong. Muat ulang halaman; pastikan Anda masuk sebagai owner."
+          action={
+            <a href="/owner/admins" className={buttonClass("secondary")}>
+              Muat Ulang
+            </a>
+          }
+        />
       </div>
     );
   }
@@ -34,7 +37,7 @@ export default async function OwnerAdminsPage() {
       <div>
         <h1 className="text-3xl font-black text-brand-navy tracking-tight">Kelola &amp; Kinerja Staf Admin</h1>
         <p className="text-muted text-sm mt-1">
-          Pantau kinerja operasional, verifikasi aktivitas, dan perbarui profil akses Admin 1 dan Admin 2.
+          Pantau kinerja operasional, verifikasi aktivitas, dan perbarui profil akses admin.
         </p>
       </div>
 

@@ -106,7 +106,7 @@ function activeHint(rawStatus: string, mitraName: string): string {
     case 'verifying_payment':
       return 'Bukti pembayaran diterima, admin sedang memeriksa.';
     case 'waiting_mitra':
-      return 'Sedang mencarikan mitra pendamping terbaik untuk Anda.';
+      return 'Sedang mencarikan mitra pendamping untuk Anda.';
     case 'accepted':
     case 'in_transit':
       return `${mitraName} sedang menuju lokasi Anda.`;

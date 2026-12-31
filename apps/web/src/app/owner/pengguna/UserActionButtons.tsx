@@ -4,22 +4,27 @@ import { useState } from "react";
 import { toggleUserStatus } from "../actions";
 import { toast } from "@/utils/toast";
 import { Loader2, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface UserActionButtonsProps {
+  userName: string;
   userId: string;
   isActive: boolean;
   ownerId: string;
 }
 
-export default function UserActionButtons({ 
-  userId, 
+export default function UserActionButtons({
+  userName,
+  userId,
   isActive, 
   ownerId 
 }: UserActionButtonsProps) {
   const [loading, setLoading] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   const handleToggle = async () => {
     if (loading) return;
+    setConfirming(false);
     setLoading(true);
     try {
       const res = await toggleUserStatus(userId, isActive, ownerId);
@@ -39,8 +44,9 @@ export default function UserActionButtons({
   };
 
   return (
+    <>
     <button
-      onClick={handleToggle}
+      onClick={() => setConfirming(true)}
       disabled={loading}
       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold disabled:opacity-60 transition-all cursor-pointer ${
         isActive 
@@ -55,8 +61,23 @@ export default function UserActionButtons({
       ) : (
         <ShieldCheck size={12} />
       )}
-      {isActive ? "Tangguhkan (Suspend)" : "Aktifkan"}
+      {isActive ? "Tangguhkan" : "Aktifkan"}
     </button>
+    <ConfirmDialog
+      open={confirming}
+      title={isActive ? `Tangguhkan ${userName}?` : `Aktifkan kembali ${userName}?`}
+      description={
+        isActive
+          ? "Akun pelanggan ini dinonaktifkan dan tidak bisa masuk atau membuat pesanan sampai diaktifkan kembali."
+          : "Akun pelanggan ini dapat masuk dan membuat pesanan lagi."
+      }
+      confirmLabel={isActive ? "Tangguhkan Pengguna" : "Aktifkan Pengguna"}
+      tone={isActive ? "danger" : "primary"}
+      busy={loading}
+      onConfirm={handleToggle}
+      onCancel={() => setConfirming(false)}
+    />
+    </>
   );
 }
 

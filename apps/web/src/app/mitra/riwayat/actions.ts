@@ -62,7 +62,7 @@ export async function getMitraHistoryAction() {
     const { data: segments } = orderIds.length
       ? await adminClient
           .from('order_segments')
-          .select('order_id, segment_index, status, starts_at, ends_at, mitra_earning')
+          .select('order_id, segment_index, status, starts_at, ends_at, mitra_earning, customer_price_share')
           .eq('mitra_id', mitra.id)
           .in('order_id', orderIds)
           .order('segment_index', { ascending: true })

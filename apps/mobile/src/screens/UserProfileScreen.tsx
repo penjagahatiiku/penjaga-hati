@@ -7,6 +7,7 @@ import Button from '../components/Button';
 import FullScreenSheet from '../components/FullScreenSheet';
 import { supabase } from '../utils/supabase';
 import { orderStatusLabel } from '@penjaga-hati/utils';
+import { LEGAL_NAME, officialWhatsAppUrl } from '../config/official';
 
 interface UserProfileScreenProps {
   userId: string;
@@ -49,7 +50,7 @@ Penjaga Hati tidak bertanggung jawab atas keputusan medis yang diambil oleh piha
 Kami dapat memperbarui ketentuan ini kapan saja. Perubahan penting akan diinformasikan melalui aplikasi.`;
 
 const PRIVACY_TEXT = `1. Data yang Kami Kumpulkan
-Kami mengumpulkan nama, email, nomor telepon, foto profil, serta data pasien yang Anda masukkan saat membuat pesanan.
+Kami mengumpulkan nama, email, nomor telepon, foto profil, serta data pasien yang Anda masukkan saat membuat pesanan. Selama layanan berjalan, aplikasi juga memproses titik lokasi GPS mitra (untuk penugasan dan bukti kehadiran), foto bukti langkah layanan dan absensi, bukti transfer pembayaran, serta isi chat dalam aplikasi antara keluarga dan mitra.
 
 2. Penggunaan Data
 Data digunakan untuk memproses pesanan, menghubungkan Anda dengan mitra pendamping, verifikasi pembayaran, dan peningkatan kualitas layanan.
@@ -61,7 +62,7 @@ Informasi kondisi pasien hanya dibagikan kepada mitra yang ditugaskan pada pesan
 Data disimpan pada infrastruktur terenkripsi dengan kontrol akses berlapis. Kata sandi tidak pernah disimpan dalam bentuk teks biasa.
 
 5. Berbagi dengan Pihak Ketiga
-Kami tidak menjual data Anda. Data hanya dibagikan bila diwajibkan oleh hukum atau untuk kebutuhan layanan (mis. penyedia pembayaran).
+Kami tidak menjual data Anda. Data diproses oleh penyedia infrastruktur yang kami pakai untuk menjalankan layanan (basis data dan penyimpanan berkas, hosting web, serta layanan notifikasi perangkat). Nama lokasi dari titik GPS dapat diterjemahkan lewat layanan peta pihak ketiga. Data juga dibagikan bila diwajibkan oleh hukum.
 
 6. Hak Anda
 Anda dapat mengubah data profil kapan saja, atau meminta penghapusan akun dengan menghubungi tim bantuan kami.
@@ -447,13 +448,15 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
       {/* Bantuan & Informasi */}
       <Text style={styles.sectionTitle}>Bantuan & Informasi</Text>
       <View style={styles.menuContainer}>
-        <MenuRow
-          icon="chatbubble-ellipses-outline"
-          tint="#059669"
-          label="Pusat Bantuan"
-          desc="Hubungi tim kami via WhatsApp"
-          onPress={() => Linking.openURL('https://wa.me/628123456789')}
-        />
+        {officialWhatsAppUrl() ? (
+          <MenuRow
+            icon="chatbubble-ellipses-outline"
+            tint="#059669"
+            label="Pusat Bantuan"
+            desc="Hubungi tim kami via WhatsApp"
+            onPress={() => Linking.openURL(officialWhatsAppUrl() as string)}
+          />
+        ) : null}
         <MenuRow icon="document-text-outline" tint="#64748B" label="Syarat & Ketentuan" onPress={() => setLegalVisible('terms')} />
         <MenuRow icon="shield-half-outline" tint="#64748B" label="Kebijakan Privasi" onPress={() => setLegalVisible('privacy')} />
         <MenuRow icon="information-circle-outline" tint="#0F766E" label="Tentang Aplikasi" trailing="v1.0.0" onPress={() => setAboutVisible(true)} last />
@@ -617,8 +620,8 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
           ['notifications_order_update', 'Update Pesanan', 'Status mitra & progres layanan'],
           ['notifications_payment', 'Pembayaran', 'Verifikasi bukti transfer & refund'],
           ['notifications_review', 'Ulasan', 'Pengingat memberi ulasan mitra'],
-          ['notifications_whatsapp', 'WhatsApp', 'Terima pemberitahuan via WhatsApp'],
-          ['notifications_email', 'Email', 'Terima pemberitahuan via email'],
+          ['notifications_whatsapp', 'WhatsApp', 'Belum aktif — preferensi tersimpan untuk nanti'],
+          ['notifications_email', 'Email', 'Belum aktif — preferensi tersimpan untuk nanti'],
         ] as [keyof typeof prefs, string, string][]).map(([key, label, desc]) => (
           <View key={key} style={styles.notifRow}>
             <View style={{ flex: 1 }}>
@@ -694,11 +697,11 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
         <Text style={styles.aboutVersion}>Penjaga Hati Indonesia · Versi 1.0.0</Text>
         <Text style={styles.aboutDesc}>
           Platform pendamping pasien terverifikasi yang menghubungkan keluarga dengan
-          mitra pendamping profesional untuk menemani proses berobat di rumah sakit.
+          mitra pendamping nonmedis untuk menemani proses berobat di rumah sakit.
         </Text>
         <View style={styles.aboutMetaRow}>
           <Ionicons name="business-outline" size={14} color={colors.textLight} />
-          <Text style={styles.aboutMetaText}>PT Penjaga Hati Peduli Nusantara</Text>
+          <Text style={styles.aboutMetaText}>{LEGAL_NAME}</Text>
         </View>
         <Text style={styles.aboutCopyright}>© 2026 Penjaga Hati. Seluruh hak cipta dilindungi.</Text>
       </FullScreenSheet>

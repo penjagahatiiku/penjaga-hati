@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { updateAdminProfileAction, inviteAdminAction } from "../actions";
 import { toast } from "@/utils/toast";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface AdminUser {
   id: string;
@@ -74,14 +76,10 @@ export default function AdminsManagementClient({
     setMessage(null);
   };
 
-  const handleSave = async (e: React.FormEvent, adminId: string) => {
-    e.preventDefault();
-    setMessage(null);
+  const [confirmingDeactivateId, setConfirmingDeactivateId] = useState<string | null>(null);
 
-    if (!editForm.full_name.trim()) {
-      setMessage({ type: "error", text: "Nama lengkap tidak boleh kosong." });
-      return;
-    }
+  const saveAdmin = (adminId: string) => {
+    setConfirmingDeactivateId(null);
 
     startTransition(async () => {
       const res = await updateAdminProfileAction(adminId, {
@@ -98,6 +96,25 @@ export default function AdminsManagementClient({
         setMessage({ type: "error", text: res.error || "Gagal memperbarui profil." });
       }
     });
+  };
+
+  const handleSave = async (e: React.FormEvent, adminId: string) => {
+    e.preventDefault();
+    setMessage(null);
+
+    if (!editForm.full_name.trim()) {
+      setMessage({ type: "error", text: "Nama lengkap tidak boleh kosong." });
+      return;
+    }
+
+    // Menonaktifkan admin = aksi destruktif: konfirmasi dialog yang
+    // menyebut nama dulu (audit 31 Des D-Tinggi).
+    const original = admins.find((a) => a.id === adminId);
+    if (original?.is_active && !editForm.is_active) {
+      setConfirmingDeactivateId(adminId);
+      return;
+    }
+    saveAdmin(adminId);
   };
 
   // Helper for action display names
@@ -123,7 +140,7 @@ export default function AdminsManagementClient({
   // Helper for action badge colors
   const getActionBadgeColor = (action: string) => {
     if (action.includes("approve") || action.includes("unsuspend") || action.includes("verify")) {
-      return "bg-success text-success border-line/50";
+      return "bg-success-soft text-success border-line/50";
     }
     if (action.includes("reject") || action.includes("suspend")) {
       return "bg-danger-soft text-danger border-line";
@@ -207,14 +224,10 @@ export default function AdminsManagementClient({
                   <span className="text-sm text-muted font-medium italic">{admin.email}</span>
                 </div>
                 
-                <span className={`text-[13px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full flex items-center gap-1.5 ${
-                  admin.is_active 
-                    ? "bg-success text-success border border-line/30" 
-                    : "bg-danger-soft text-danger border border-line"
-                }`}>
-                  <span className={`w-1.5 h-1.5 rounded-full ${admin.is_active ? "bg-success" : "bg-danger"}`} />
-                  {admin.is_active ? "Aktif" : "Nonaktif"}
-                </span>
+                <StatusBadge
+                  label={admin.is_active ? "Aktif" : "Nonaktif"}
+                  tone={admin.is_active ? "success" : "danger"}
+                />
               </div>
 
               {/* Quick info row */}
@@ -309,7 +322,7 @@ export default function AdminsManagementClient({
 
             {message && (
               <div className={`md:col-span-3 p-4 rounded-2xl text-sm font-bold ${
-                message.type === "success" ? "bg-success text-success" : "bg-rose-50 text-rose-700"
+                message.type === "success" ? "bg-success-soft text-success" : "bg-danger-soft text-danger"
               }`}>
                 {message.text}
               </div>
@@ -397,7 +410,6 @@ export default function AdminsManagementClient({
                     
                     const userObj = Array.isArray(log.users) ? log.users[0] : log.users;
                     const adminName = userObj?.full_name || userObj?.email || "Sistem";
-                    const isAdmin1 = userObj?.email === "admin@penjagahati.com";
 
                     return (
                       <tr key={log.id} className="hover:bg-page/50 transition-colors">
@@ -408,9 +420,9 @@ export default function AdminsManagementClient({
                         <td className="py-4 whitespace-nowrap">
                           <div className="flex flex-col">
                             <span className="text-sm font-bold text-ink">{adminName}</span>
-                            <span className="text-[9px] text-muted italic">
-                              {isAdmin1 ? "Admin 1 (Ops)" : "Admin 2 (Keuangan)"}
-                            </span>
+                            {userObj?.email && userObj.full_name ? (
+                              <span className="text-[13px] text-muted italic">{userObj.email}</span>
+                            ) : null}
                           </div>
                         </td>
                         <td className="py-4">
@@ -438,6 +450,16 @@ export default function AdminsManagementClient({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmingDeactivateId !== null}
+        title={`Nonaktifkan admin ${admins.find((a) => a.id === confirmingDeactivateId)?.full_name || admins.find((a) => a.id === confirmingDeactivateId)?.email || "ini"}?`}
+        description="Admin ini tidak bisa masuk panel staf sampai diaktifkan kembali. Nama dan nomor telepon pada formulir ikut tersimpan."
+        confirmLabel="Nonaktifkan Admin"
+        busy={isPending}
+        onConfirm={() => confirmingDeactivateId && saveAdmin(confirmingDeactivateId)}
+        onCancel={() => setConfirmingDeactivateId(null)}
+      />
     </div>
   );
 }

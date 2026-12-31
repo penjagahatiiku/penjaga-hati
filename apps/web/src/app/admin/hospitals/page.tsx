@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { toast } from "@/utils/toast";
 import { parseGoogleMapsCoords } from "@/utils/geo/googleMaps";
 import { addHospitalAction, updateHospitalAction, deleteHospitalAction, getHospitalsAction } from "./actions";
+import ConfirmDialog from "@/components/actions/admin/ConfirmDialog";
 
 type HospitalRow = { id: string; name?: string | null; city?: string | null; address?: string | null; latitude?: number | null; longitude?: number | null };
 
@@ -28,6 +29,8 @@ export default function AdminHospitalsPage() {
     longitude: ""
   });
   const [mapsLink, setMapsLink] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<HospitalRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Load Data
   const fetchHospitals = async () => {
@@ -76,8 +79,7 @@ export default function AdminHospitalsPage() {
 
   // Delete
   const handleDelete = async (id: string) => {
-    const isConfirmed = await toast.confirm("Hapus Rumah Sakit", "Hapus rumah sakit ini? Rumah sakit yang sudah dipakai pesanan tidak dapat dihapus agar riwayat tetap utuh.");
-    if (!isConfirmed) return;
+    setDeleting(true);
     try {
       const result = await deleteHospitalAction(id);
       if (result.success) {
@@ -88,6 +90,9 @@ export default function AdminHospitalsPage() {
       }
     } catch {
       toast.error("Terjadi kesalahan sistem.");
+    } finally {
+      setDeleting(false);
+      setPendingDelete(null);
     }
   };
 
@@ -187,12 +192,12 @@ export default function AdminHospitalsPage() {
                   <div className="w-10 h-10 rounded flex items-center justify-center bg-page text-ink border border-line">
                     <Hospital size={20} />
                   </div>
-                  <div className="flex items-center gap-1  transition-opacity">
-                    <button onClick={() => handleOpenEdit(rs)} aria-label={`Ubah ${rs.name}`} className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted hover:text-ink transition-colors cursor-pointer rounded hover:bg-page border border-transparent hover:border-line">
-                      <Edit size={16} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => handleOpenEdit(rs)} aria-label={`Ubah ${rs.name}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-base font-semibold text-ink transition-colors cursor-pointer hover:bg-brand-soft">
+                      <Edit size={16} /> Ubah
                     </button>
-                    <button onClick={() => handleDelete(rs.id)} aria-label={`Hapus ${rs.name}`} className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted hover:text-danger transition-colors cursor-pointer rounded hover:bg-danger-soft border border-transparent hover:border-line">
-                      <Trash2 size={16} />
+                    <button type="button" onClick={() => setPendingDelete(rs)} aria-label={`Hapus ${rs.name}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control border border-danger bg-surface px-3 text-base font-semibold text-danger transition-colors cursor-pointer hover:bg-danger-soft">
+                      <Trash2 size={16} /> Hapus
                     </button>
                   </div>
                 </div>
@@ -220,6 +225,17 @@ export default function AdminHospitalsPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Hapus Rumah Sakit Ini?"
+        description={`${pendingDelete?.name ?? "Rumah sakit ini"} dihapus dari daftar. Rumah sakit yang sudah dipakai pesanan tidak dapat dihapus agar riwayat tetap utuh.`}
+        confirmLabel="Hapus Rumah Sakit"
+        danger
+        pending={deleting}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => { if (pendingDelete) void handleDelete(pendingDelete.id); }}
+      />
 
       {/* Modal Form */}
       {isModalOpen && (

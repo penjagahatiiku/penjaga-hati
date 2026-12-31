@@ -4,6 +4,8 @@ import { AlertCircle, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { toast } from "@/utils/toast";
 import { resolveDisputeAction, getDisputesAction } from "@/utils/server/disputes";
+import ConfirmDialog from "@/components/actions/admin/ConfirmDialog";
+import Link from "next/link";
 
 type DisputeRow = {
   id: string;
@@ -24,6 +26,7 @@ export default function AdminSengketaPage() {
   const [filter, setFilter] = useState<"open" | "all">("open");
   const [resolutions, setResolutions] = useState<Record<string, string>>({});
   const [isPending, startTransition] = useTransition();
+  const [pendingDecision, setPendingDecision] = useState<{ dispute: DisputeRow; decision: "resolved" | "rejected" } | null>(null);
 
   const fetchDisputes = useCallback(async () => {
     setLoading(true);
@@ -52,6 +55,7 @@ export default function AdminSengketaPage() {
       toast.error("Keputusan wajib ditulis", "Isi catatan keputusan minimal 5 karakter, termasuk refund penuh, sebagian, atau ditolak.");
       return;
     }
+    setPendingDecision(null);
     startTransition(async () => {
       const res = await resolveDisputeAction(dispute.id, decision, resolution);
       if (!res.success) {
@@ -100,9 +104,9 @@ export default function AdminSengketaPage() {
               <article key={d.id} className="rounded border border-line bg-white p-4 ">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-sm">
-                    <span className="font-bold text-ink">{order?.order_number || d.order_id}</span>
+                    <Link href={`/admin/pesanan/${d.order_id}`} className="font-bold text-brand hover:underline">{order?.order_number || "Buka pesanan"}</Link>
                     <span className="ml-2 text-sm text-muted">
-                      dilaporkan {d.raised_by_role === "mitra" ? "mitra" : d.raised_by_role === "customer" || d.raised_by_role === "user" ? "customer" : d.raised_by_role || "pihak terkait"} ·{" "}
+                      dilaporkan {d.raised_by_role === "mitra" ? "mitra" : d.raised_by_role === "customer" || d.raised_by_role === "user" ? "pelanggan" : "pihak terkait"} ·{" "}
                       {d.created_at ? new Date(d.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "-"}
                     </span>
                   </div>
@@ -124,7 +128,9 @@ export default function AdminSengketaPage() {
 
                 {d.status === "open" ? (
                   <div className="mt-3 flex flex-col gap-2">
+                    <label className="text-base font-semibold text-ink" htmlFor={`keputusan-${d.id}`}>Catatan keputusan (wajib)</label>
                     <textarea
+                      id={`keputusan-${d.id}`}
                       value={resolutions[d.id] || ""}
                       onChange={(e) => setResolutions((prev) => ({ ...prev, [d.id]: e.target.value }))}
                       placeholder="Keputusan wajib ditulis: refund penuh, refund sebagian beserta jumlah, atau alasan ditolak"
@@ -134,14 +140,14 @@ export default function AdminSengketaPage() {
                     <div className="flex gap-2">
                       <button
                         disabled={isPending}
-                        onClick={() => decide(d, "resolved")}
+                        onClick={() => { if ((resolutions[d.id] || "").trim().length < 5) { toast.error("Keputusan wajib ditulis", "Isi catatan keputusan minimal 5 karakter."); return; } setPendingDecision({ dispute: d, decision: "resolved" }); }}
                         className="flex items-center gap-1.5 rounded-control bg-brand px-3 py-2 text-sm font-bold text-white hover:bg-brand/90 disabled:opacity-50"
                       >
                         <CheckCircle2 size={14} /> Putuskan Sengketa
                       </button>
                       <button
                         disabled={isPending}
-                        onClick={() => decide(d, "rejected")}
+                        onClick={() => { if ((resolutions[d.id] || "").trim().length < 5) { toast.error("Keputusan wajib ditulis", "Isi catatan keputusan minimal 5 karakter."); return; } setPendingDecision({ dispute: d, decision: "rejected" }); }}
                         className="flex items-center gap-1.5 rounded-control bg-white px-3 py-2 text-sm font-bold text-danger ring-1 ring-line hover:bg-danger-soft disabled:opacity-50"
                       >
                         <XCircle size={14} /> Tolak Sengketa
@@ -154,6 +160,18 @@ export default function AdminSengketaPage() {
           })}
         </div>
       )}
+      <ConfirmDialog
+        open={pendingDecision !== null}
+        title={pendingDecision?.decision === "rejected" ? "Tolak Sengketa Ini?" : "Putuskan Sengketa Ini?"}
+        description={pendingDecision
+          ? `Keputusan "${(resolutions[pendingDecision.dispute.id] || "").trim()}" tercatat permanen di log aktivitas. Refund bila disetujui tetap diproses dari detail pesanan.`
+          : ""}
+        confirmLabel={pendingDecision?.decision === "rejected" ? "Tolak Sengketa" : "Putuskan Sengketa"}
+        danger={pendingDecision?.decision === "rejected"}
+        pending={isPending}
+        onCancel={() => setPendingDecision(null)}
+        onConfirm={() => { if (pendingDecision) decide(pendingDecision.dispute, pendingDecision.decision); }}
+      />
     </div>
   );
 }

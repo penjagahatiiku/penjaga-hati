@@ -125,7 +125,18 @@ export default function RegisterPage() {
         <span className="h-px flex-1 bg-line" />
       </div>
 
-      <GoogleButton label="Masuk dengan Google" />
+      <p className="mb-3 text-base leading-relaxed text-ink">
+        Dengan menekan tombol Daftar dengan Google, Anda menyetujui{" "}
+        <Link href="/syarat" target="_blank" className="font-semibold text-brand-strong underline">
+          Syarat Layanan
+        </Link>{" "}
+        dan{" "}
+        <Link href="/privasi" target="_blank" className="font-semibold text-brand-strong underline">
+          Kebijakan Privasi
+        </Link>
+        , sama seperti mendaftar dengan email.
+      </p>
+      <GoogleButton label="Daftar dengan Google" />
 
       <div className="mt-5">
         <Notice>

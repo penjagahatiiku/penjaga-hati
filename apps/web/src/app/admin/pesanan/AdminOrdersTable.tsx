@@ -61,6 +61,18 @@ export default function AdminOrdersTable({
   const [page, setPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrderRow | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!selectedOrder) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSelectedOrder(null); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selectedOrder]);
+  // Ikut segar: props baru dari auto-refresh server menggantikan state
+  // lokal (sebelumnya useState(initialOrders) membekukan tabel).
+  useEffect(() => {
+    setOrders(initialOrders);
+    setSelectedOrder((prev) => (prev ? initialOrders.find((o) => o.id === prev.id) ?? null : prev));
+  }, [initialOrders]);
   // Tick semenit agar umur/SLA menunggu tidak basi saat halaman terbuka.
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 30_000);
@@ -109,6 +121,19 @@ export default function AdminOrdersTable({
         <Clock size={12} /> Sisa SLA {s.remain} mnt
       </span>
     );
+  };
+
+  const paymentVerified = (order: AdminOrderRow) => {
+    const pay = Array.isArray(order.payments) ? order.payments[0] : order.payments;
+    return pay?.status === "verified" || pay?.status === "completed";
+  };
+  const handleAssigned = (order: AdminOrderRow) => (mitraId: string) => {
+    const assigned = availableMitras.find((m) => m.id === mitraId);
+    setOrders((prev) => prev.map((o) => o.id === order.id
+      ? { ...o, mitra_id: mitraId, mitras: { id: mitraId, users: assigned?.users ?? null } } : o));
+  };
+  const handleStatusUpdate = (order: AdminOrderRow) => (newStatus: string) => {
+    setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: newStatus } : o)));
   };
 
   // Urutan dispatch: tersedia hari ini dulu, lalu beban aktif terendah.
@@ -184,20 +209,20 @@ export default function AdminOrdersTable({
       </div>
 
       {/* Toolbar / Search & Filter */}
-      <div className="bg-white rounded p-4 border border-line  flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white rounded p-4 border border-line flex flex-wrap items-center gap-4">
         {/* Search */}
-        <div className="flex items-center gap-2 w-full md:max-w-md bg-white border border-line rounded px-3 py-2 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition-all">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-2 bg-white border border-line rounded px-3 py-2 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition-all">
           <Search size={16} className="text-muted shrink-0" />
           <input
             type="text"
             placeholder="Cari nomor pesanan, nama customer, pasien, atau rumah sakit"
             value={searchTerm}
             onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
-            className="bg-transparent outline-none text-sm text-ink placeholder:text-muted w-full"
+            aria-label="Cari pesanan" className="min-w-0 flex-1 bg-transparent outline-none text-sm text-ink placeholder:text-muted"
           />
         </div>
 
-        <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+        <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
           Tanggal dibuat
           <input
             type="date"
@@ -207,7 +232,7 @@ export default function AdminOrdersTable({
           />
         </label>
         {/* Filter status */}
-        <div className="flex items-center gap-1 bg-line p-1 rounded border border-line overflow-x-auto max-w-full self-start md:self-auto shrink-0 scrollbar-none">
+        <div className="flex w-full flex-wrap items-center gap-1 rounded border border-line bg-line p-1 xl:w-auto" role="group" aria-label="Filter status pesanan">
           {[
             { label: "Semua", value: "all" },
             { label: "Menunggu", value: "pending" },
@@ -219,7 +244,8 @@ export default function AdminOrdersTable({
             <button
               key={item.value}
               onClick={() => { setStatusFilter(item.value); setPage(1); }}
-              className={`px-3 py-1.5 rounded-sm text-sm font-medium transition-all cursor-pointer ${
+              aria-pressed={statusFilter === item.value}
+              className={`min-h-[44px] whitespace-nowrap px-3 py-1.5 rounded-sm text-sm font-medium transition-all cursor-pointer ${
                 statusFilter === item.value
                   ? "bg-white text-ink  border border-line"
                   : "text-muted hover:text-ink border border-transparent"
@@ -241,6 +267,7 @@ export default function AdminOrdersTable({
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base font-bold text-ink">{order.order_number ?? `#${order.id.slice(0, 8).toUpperCase()}`}</h3>
               {getStatusBadge(order.status)}
+              {slaBadge(order)}
               {getPaymentBadge(order.payments)}
             </div>
             <p className="mt-2 text-base text-muted">
@@ -258,9 +285,10 @@ export default function AdminOrdersTable({
                 status={order.status}
                 currentMitraId={order.mitra_id ?? null}
                 availableMitras={sortedMitras}
+                paymentVerified={paymentVerified(order)}
                 hospital={(order as unknown as { hospitals?: { latitude?: number | null; longitude?: number | null } | null }).hospitals ?? null}
-                onAssigned={() => undefined}
-                onStatusUpdate={() => undefined}
+                onAssigned={handleAssigned(order)}
+                onStatusUpdate={handleStatusUpdate(order)}
               />
             </div>
           </article>
@@ -269,16 +297,16 @@ export default function AdminOrdersTable({
 
       <div className="hidden overflow-hidden rounded-card border border-line bg-surface md:block">
         <div className="table-scroll">
-          <table className="w-full border-collapse text-left min-w-[1000px]">
+          <table className="w-full min-w-[880px] table-fixed border-collapse text-left">
             <thead>
               <tr className="border-b border-line bg-page text-[13px] font-medium uppercase tracking-wider text-muted">
-                <th className="px-4 py-3">Nomor Pesanan</th>
-                <th className="px-4 py-3">Customer dan Pasien</th>
-                <th className="px-4 py-3">Mitra</th>
-                <th className="px-4 py-3">Rumah Sakit dan Paket</th>
-                <th className="px-4 py-3">Status dan Pembayaran</th>
-                <th className="px-4 py-3">Total Pesanan</th>
-                <th className="px-4 py-3 text-right">Tindakan</th>
+                <th scope="col" className="w-[13%] px-3 py-3">Nomor Pesanan</th>
+                <th scope="col" className="w-[19%] px-3 py-3">Customer dan Pasien</th>
+                <th scope="col" className="w-[15%] px-3 py-3">Mitra</th>
+                <th scope="col" className="w-[17%] px-3 py-3">Rumah Sakit dan Paket</th>
+                <th scope="col" className="w-[15%] px-3 py-3">Status dan Pembayaran</th>
+                <th scope="col" className="w-[9%] px-3 py-3">Total Pesanan</th>
+                <th scope="col" className="w-[12%] px-3 py-3 text-right">Tindakan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line text-sm">
@@ -289,21 +317,21 @@ export default function AdminOrdersTable({
                   return (
                     <tr key={order.id} className="hover:bg-page transition-colors group">
                       {/* ID */}
-                      <td className="px-4 py-3 font-mono text-ink text-sm hover:underline">
+                      <td className="break-words px-3 py-3 font-mono text-ink text-sm hover:underline">
                         <Link href={`/admin/pesanan/${order.id}`}>
                           {order.order_number ?? `#${order.id.slice(0, 8).toUpperCase()}`}
                         </Link>
                       </td>
 
                       {/* Customer & Patient */}
-                      <td className="px-4 py-3">
+                      <td className="break-words px-3 py-3">
                         <div className="flex flex-col gap-1">
                           <div className="flex flex-col">
                             <span className="font-medium text-ink text-[13px]">
                               {user?.full_name || "Tanpa Nama"}
                             </span>
                             <span className="text-[13px] text-muted">
-                              Hub: {user?.phone || user?.email}
+                              WA: {user?.phone || "belum diisi"}{user?.email ? ` · ${user.email}` : ""}
                             </span>
                           </div>
                           <div className="text-[13px] text-muted bg-line rounded px-1.5 py-0.5 border border-line w-fit mt-1">
@@ -313,14 +341,14 @@ export default function AdminOrdersTable({
                       </td>
 
                       {/* Mitra */}
-                      <td className="px-4 py-3">
+                      <td className="break-words px-3 py-3">
                         {mitra ? (
                           <div className="flex flex-col">
                             <span className="font-medium text-ink text-sm">
                               {mitra.users?.full_name}
                             </span>
                             <span className="text-[13px] text-muted mt-0.5">
-                              {mitra.users?.phone || "Tidak ada telp"}
+                              WA: {mitra.users?.phone || "belum diisi"}
                             </span>
                           </div>
                         ) : (
@@ -329,10 +357,10 @@ export default function AdminOrdersTable({
                       </td>
 
                       {/* RS & Package */}
-                      <td className="px-4 py-3">
+                      <td className="break-words px-3 py-3">
                         <div className="flex flex-col">
                           <span className="font-medium text-ink text-sm">
-                            {order.hospitals?.name || "Luar RS"}
+                            {order.hospitals?.name || "Rumah sakit belum tercatat"}
                           </span>
                           <span className="text-[13px] text-muted mt-0.5">
                             {order.service_packages?.name || "Paket Pendampingan"}
@@ -341,7 +369,7 @@ export default function AdminOrdersTable({
                       </td>
 
                       {/* Badges */}
-                      <td className="px-4 py-3">
+                      <td className="break-words px-3 py-3">
                         <div className="flex flex-col gap-1.5 items-start">
                           {getStatusBadge(order.status)}
                           {slaBadge(order)}
@@ -350,22 +378,22 @@ export default function AdminOrdersTable({
                       </td>
 
                       {/* Total Biaya */}
-                      <td className="px-4 py-3 font-semibold text-ink">
+                      <td className="break-words px-3 py-3 font-semibold text-ink">
                         {formatCurrency(Number(order.total_amount || (Array.isArray(order.payments) ? order.payments[0]?.amount : order.payments?.amount) || order.service_packages?.base_price || 0))}
                       </td>
 
                       {/* Actions */}
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex justify-end items-center gap-2">
+                      <td className="break-words px-3 py-3">
+                        <div className="flex flex-col items-stretch gap-2">
                           <button
+                            type="button"
                             onClick={async () => {
                               setSelectedOrder(order);
                               void adminPost(`/api/admin/orders/${order.id}/view`);
                             }}
-                            className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted hover:text-ink hover:bg-page rounded-control transition-all border border-line/50 bg-white  cursor-pointer"
-                            title="Lihat Detail Pesanan" aria-label="Lihat Detail Pesanan"
+                            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-control border border-line bg-white px-3 text-base font-semibold text-ink hover:bg-brand-soft cursor-pointer"
                           >
-                            <Eye size={14} />
+                            <Eye size={14} /> Detail
                           </button>
                           
                           <AdminOrderActionButtons
@@ -373,22 +401,11 @@ export default function AdminOrdersTable({
                             status={order.status}
                             currentMitraId={order.mitra_id ?? null}
                             availableMitras={sortedMitras}
+                            paymentVerified={paymentVerified(order)}
+                            stacked
                             hospital={(order as unknown as {hospitals?: {latitude?: number|null; longitude?: number|null}|null}).hospitals ?? null}
-                            onAssigned={(mitraId) => {
-                              const assigned = availableMitras.find((m) => m.id === mitraId);
-                              setOrders((prev) =>
-                                prev.map((o) =>
-                                  o.id === order.id
-                                    ? { ...o, mitra_id: mitraId, mitras: { id: mitraId, users: assigned?.users ?? null } }
-                                    : o
-                                )
-                              );
-                            }}
-                            onStatusUpdate={(newStatus) => {
-                              setOrders((prev) =>
-                                prev.map((o) => (o.id === order.id ? { ...o, status: newStatus } : o))
-                              );
-                            }}
+                            onAssigned={handleAssigned(order)}
+                            onStatusUpdate={handleStatusUpdate(order)}
                           />
                         </div>
                       </td>
@@ -419,8 +436,8 @@ export default function AdminOrdersTable({
 
       {/* Modal ringkasan pesanan */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm transition-all duration-300">
-          <div className="relative w-full max-w-2xl bg-white rounded shadow-xl border border-line flex flex-col overflow-hidden max-h-[90vh]">
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-ink/50 sm:items-center sm:p-4" onClick={() => setSelectedOrder(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Ringkasan pesanan" className="relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-card border border-line bg-white shadow-xl sm:rounded-card" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <div className="p-5 border-b border-line flex items-center justify-between bg-page">
               <div className="flex flex-col gap-1">
@@ -433,8 +450,10 @@ export default function AdminOrdersTable({
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Tutup ringkasan pesanan"
                 onClick={() => setSelectedOrder(null)}
-                className="p-1.5 rounded text-muted hover:bg-line transition-colors cursor-pointer"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-control border border-line text-ink hover:bg-brand-soft cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -486,7 +505,7 @@ export default function AdminOrdersTable({
                     <div className="flex flex-col">
                       <span className="text-[13px] font-semibold text-muted uppercase">WhatsApp</span>
                       <span className="font-bold text-brand mt-0.5 flex items-center gap-1">
-                        <Phone size={10} /> {selectedOrder.users?.phone || "-"}
+                        <Phone size={10} /> {selectedOrder.users?.phone || "belum diisi"}
                       </span>
                     </div>
                   </div>

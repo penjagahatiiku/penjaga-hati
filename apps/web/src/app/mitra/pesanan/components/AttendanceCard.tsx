@@ -22,6 +22,7 @@ const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps) {
   const [attendances, setAttendances] = useState<AttendanceRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
@@ -35,7 +36,13 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
   const fetchAttendances = async () => {
     setLoading(true);
     const res = await getOrderAttendancesAction(orderId);
-    if (res.success) setAttendances(res.data);
+    if (res.success) {
+      setAttendances(res.data);
+      setLoadFailed(false);
+    } else {
+      // Gagal muat tidak disamarkan jadi "belum ada absensi".
+      setLoadFailed(true);
+    }
     setLoading(false);
   };
 
@@ -61,8 +68,8 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    if (f.size > 10 * 1024 * 1024) {
-      toast.error("File Terlalu Besar", "Ukuran foto maksimal 10MB.");
+    if (f.size > 5 * 1024 * 1024) {
+      toast.error("File Terlalu Besar", "Ukuran foto maksimal 5 MB, sama dengan batas server.");
       return;
     }
     // Kompres gambar agar hemat ruang & aman dari limit 1MB Server Action
@@ -177,10 +184,10 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
         {/* Form check-in (hanya jika boleh) */}
         {canCheckIn && (
           <div className="flex flex-col gap-3">
-            <div
-              onClick={() => inputRef.current?.click()}
-              className={`flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-control cursor-pointer transition-all overflow-hidden ${
-                preview ? "border-success-soft0 bg-success-soft/40" : "border-line bg-page hover:bg-line"
+            <label
+              htmlFor="foto-absensi"
+              className={`flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-control cursor-pointer transition-all overflow-hidden focus-within:ring-2 focus-within:ring-brand focus-within:ring-offset-2 ${
+                preview ? "border-success bg-success-soft/40" : "border-line bg-page hover:bg-line"
               }`}
             >
               {preview ? (
@@ -193,8 +200,17 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
                   </p>
                 </div>
               )}
-            </div>
-            <input ref={inputRef} type="file" accept="image/png, image/jpeg" className="hidden" onChange={handleFileChange} />
+            </label>
+            <input
+              ref={inputRef}
+              id="foto-absensi"
+              type="file"
+              accept="image/png, image/jpeg"
+              className="sr-only"
+              onChange={handleFileChange}
+              aria-label="Unggah foto absensi, maksimal 5 MB"
+            />
+            <p className="text-sm text-muted">Foto absensi wajib, maksimal 5 MB. GPS di bawah ini opsional.</p>
 
             {/* GPS */}
             <button
@@ -213,8 +229,14 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
               ) : (
                 <MapPin size={14} />
               )}
-              {gpsStatus === "done" ? "Lokasi Tersimpan" : "Ambil Lokasi GPS"}
+              {gpsStatus === "done" ? "Lokasi Terambil (tersimpan saat absensi dikirim)" : "Ambil Lokasi GPS (opsional)"}
             </button>
+
+            <p className="text-sm text-muted">
+              Bila GPS diambil, koordinat Anda dikirim ke layanan peta OpenStreetMap (Nominatim) untuk
+              menerjemahkan nama lokasi, dan tersimpan bersama absensi bila Anda mengirimnya. Absensi tetap
+              bisa dikirim tanpa GPS.
+            </p>
 
             {/* Pratinjau lokasi setelah GPS diambil */}
             {gpsStatus === "done" && gps && (
@@ -226,7 +248,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
                     {gpsAddress ? (
                       <span className="text-sm text-ink leading-snug">{gpsAddress}</span>
                     ) : (
-                      <span className="text-sm text-page0 italic flex items-center gap-1">
+                      <span className="text-sm text-muted italic flex items-center gap-1">
                         <Loader2 size={11} className="animate-spin" /> Mengambil nama lokasi...
                       </span>
                     )}
@@ -246,7 +268,11 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
               </div>
             )}
 
+            <label htmlFor="catatan-absensi" className="text-sm font-semibold text-ink">
+              Catatan kondisi pasien (opsional)
+            </label>
             <textarea
+              id="catatan-absensi"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
@@ -267,13 +293,17 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
 
         {/* Riwayat absensi */}
         <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-page0 text-sm font-bold uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-muted text-sm font-bold uppercase tracking-wider">
             <History size={14} /> Riwayat Absensi
           </div>
           {loading ? (
             <div className="flex justify-center py-4">
               <Loader2 size={20} className="animate-spin text-brand" />
             </div>
+          ) : loadFailed ? (
+            <p className="text-sm text-danger py-2">
+              Riwayat absensi gagal dimuat. Ini bukan berarti belum ada absensi; muat ulang halaman.
+            </p>
           ) : attendances.length === 0 ? (
             <p className="text-sm text-muted py-2">Belum ada absensi tercatat.</p>
           ) : (
@@ -296,7 +326,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
                         minute: "2-digit",
                       })} WIB
                     </span>
-                    {att.notes && <span className="text-[13px] text-page0 truncate">{att.notes}</span>}
+                    {att.notes && <span className="text-[13px] text-muted truncate">{att.notes}</span>}
                     {att.gps_location && (
                       <span className="text-[13px] text-success flex items-center gap-0.5">
                         <MapPin size={10} /> Lokasi tercatat

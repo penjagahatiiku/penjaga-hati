@@ -2,6 +2,8 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { redirect } from "next/navigation";
 import { requireOwner } from "@/utils/auth/admin";
 import OrdersTable from "./OrdersTable";
+import { ErrorState } from "@/components/ui/States";
+import { buttonClass } from "@/components/ui/Button";
 
 export const revalidate = 0;
 
@@ -57,17 +59,29 @@ export default async function OwnerOrdersPage() {
       <div>
         <h1 className="text-3xl font-black text-ink tracking-tight">Pesanan</h1>
         <p className="text-muted text-sm mt-1">
-          Pantau status layanan pendampingan secara real-time, tetapkan mitra pendamping, dan selesaikan atau batalkan pesanan pelanggan.
+          Pantau status layanan pendampingan, tetapkan mitra pendamping, dan selesaikan atau batalkan pesanan pelanggan. Muat ulang halaman untuk data terbaru.
         </p>
       </div>
 
       {/* Orders Table Client Component */}
+      {ordersError || mitrasError ? (
+        <ErrorState
+          title="Daftar pesanan gagal dimuat"
+          description="Data pesanan atau daftar mitra tidak bisa diambil dari server, jadi daftar ini belum tentu kosong. Muat ulang halaman sebelum mengubah status pesanan mana pun."
+          action={
+            <a href="/owner/pesanan" className={buttonClass("secondary")}>
+              Muat Ulang
+            </a>
+          }
+        />
+      ) : (
       <OrdersTable
         initialOrders={orders || []}
         availableMitras={mitras || []}
         ownerId={ownerId}
         readOnly={true}
       />
+      )}
     </div>
   );
 }

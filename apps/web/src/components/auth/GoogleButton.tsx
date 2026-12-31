@@ -30,7 +30,7 @@ export default function GoogleButton({ label = "Masuk dengan Google" }: { label?
       if (oauthError) throw oauthError;
     } catch {
       setLoading(false);
-      setError("Masuk dengan Google gagal dimulai. Coba lagi, atau masuk dengan email dan kata sandi.");
+      setError("Proses dengan Google gagal dimulai. Coba lagi, atau gunakan email dan kata sandi.");
     }
   }
 

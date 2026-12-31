@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { adminPost } from "@/utils/admin/api";
 import { toast } from "@/utils/toast";
+import ConfirmDialog from "./ConfirmDialog";
 
 export interface CompleteOrderButtonProps {
   orderId: string;
@@ -17,8 +18,10 @@ export default function CompleteOrderButton({
   disabled = false,
 }: CompleteOrderButtonProps) {
   const [isPending, setIsPending] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const handleAction = async () => {
+    setConfirmOpen(false);
     setIsPending(true);
     try {
       const res = await adminPost(`/api/admin/orders/${orderId}/status`, { status: "completed" });
@@ -36,14 +39,26 @@ export default function CompleteOrderButton({
   };
 
   return (
+    <>
     <button
-      onClick={handleAction}
+      type="button"
+      onClick={() => setConfirmOpen(true)}
       disabled={isPending || disabled}
       className="flex items-center justify-center py-3 rounded-control border border-line text-brand font-bold text-sm hover:bg-success-soft transition-colors disabled:opacity-50 w-full"
     >
       {isPending && <Loader2 size={16} className="animate-spin mr-2" />}
       <span>Tandai Selesai</span>
     </button>
+    <ConfirmDialog
+      open={confirmOpen}
+      title="Tandai Pesanan Selesai?"
+      description="Pesanan ditutup sebagai selesai. Hak mitra dan riwayat segmen tetap tercatat; pembatalan tidak lagi tersedia dari halaman ini."
+      confirmLabel="Tandai Selesai"
+      pending={isPending}
+      onCancel={() => setConfirmOpen(false)}
+      onConfirm={() => void handleAction()}
+    />
+    </>
   );
 }
 

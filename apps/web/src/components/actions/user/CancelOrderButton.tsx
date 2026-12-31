@@ -74,9 +74,9 @@ export default function CancelOrderButton({
         {paymentVerified ? (
           <>
             <p>
-              Akibat refund: shift yang belum jalan dikembalikan penuh. Shift yang sedang
-              berjalan dihitung proporsional terhadap jam terpakai, shift yang sudah selesai
-              dibayar penuh.
+              Akibat refund: karena pendampingan belum berjalan, shift yang belum jalan
+              dikembalikan penuh. Pembatalan di tengah shift tidak lewat tombol ini, melainkan
+              lewat admin dengan refund proporsional terhadap sisa shift.
             </p>
             <p>
               Angka refund dihitung server saat pembatalan dan statusnya, Refund Sedang Diproses

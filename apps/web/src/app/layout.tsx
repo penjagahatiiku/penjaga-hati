@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
 import FloatingWhatsApp from "@/components/layout/FloatingWhatsApp";
+import { SkipLink } from "@/components/ui/SkipLink";
 import { WebProviders } from "@/providers";
 import {
   SITE_DESCRIPTION,
@@ -72,6 +73,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd()) }}
         />
         <WebProviders>
+          <SkipLink />
           <Toaster position="top-center" richColors />
           {children}
           <FloatingWhatsApp />

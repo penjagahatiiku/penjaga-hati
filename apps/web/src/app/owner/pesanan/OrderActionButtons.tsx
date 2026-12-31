@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ownerAssignMitra, ownerUpdateOrderStatus } from "../actions";
 import { toast } from "@/utils/toast";
 import { Loader2, UserPlus, CheckCircle, XCircle, ChevronDown } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { orderStatusLabel } from "@penjaga-hati/utils";
 
 interface MitraOption {
   id: string;
@@ -28,18 +30,18 @@ export default function OrderActionButtons({
   const [loading, setLoading] = useState(false);
   const [showAssignDropdown, setShowAssignDropdown] = useState(false);
   const [selectedMitraId, setSelectedMitraId] = useState("");
+  const [confirmingStatus, setConfirmingStatus] = useState<string | null>(null);
+  const orderLabel = `#${orderId.slice(0, 8).toUpperCase()}`;
 
-  const handleUpdateStatus = async (newStatus: string, actionName: string) => {
-    const isConfirmed = await toast.confirm("Konfirmasi Aksi", `Apakah Anda yakin ingin ${actionName} pesanan ini?`);
-    if (!isConfirmed) return;
-
+  const handleUpdateStatus = async (newStatus: string) => {
+    setConfirmingStatus(null);
     setLoading(true);
     try {
       const res = await ownerUpdateOrderStatus(orderId, newStatus, ownerId);
       if (res.success) {
         toast.success(
           "Status Diperbarui",
-          `Status pesanan berhasil diubah menjadi: ${newStatus.replace("_", " ")}`
+          `Pesanan ${orderLabel} sekarang: ${orderStatusLabel(newStatus)}.`
         );
       } else {
         toast.error("Gagal Memperbarui", res.error || "Terjadi kesalahan.");
@@ -98,7 +100,7 @@ export default function OrderActionButtons({
             <div className="relative">
               <button
                 onClick={() => setShowAssignDropdown(!showAssignDropdown)}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-navy hover:bg-page text-white font-bold transition-all shadow-md shadow-slate-900/10 cursor-pointer"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-brand-navy hover:bg-brand-strong text-white font-bold transition-all shadow-md shadow-slate-900/10 cursor-pointer"
               >
                 <UserPlus size={12} />
                 <span>{currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}</span>
@@ -148,7 +150,7 @@ export default function OrderActionButtons({
           {/* Complete Order Button */}
           {isActive && (
             <button
-              onClick={() => handleUpdateStatus("completed", "menyelesaikan")}
+              onClick={() => setConfirmingStatus("completed")}
               className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-success hover:bg-success text-white font-bold transition-all shadow-md shadow-emerald-500/10 cursor-pointer"
             >
               <CheckCircle size={12} />
@@ -158,7 +160,7 @@ export default function OrderActionButtons({
 
           {/* Cancel Order Button */}
           <button
-            onClick={() => handleUpdateStatus("cancelled", "membatalkan")}
+            onClick={() => setConfirmingStatus("cancelled")}
             className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 font-bold transition-all border border-rose-500/20 cursor-pointer"
           >
             <XCircle size={12} />
@@ -172,6 +174,26 @@ export default function OrderActionButtons({
           Tidak ada aksi
         </span>
       )}
+
+      <ConfirmDialog
+        open={confirmingStatus === "cancelled"}
+        title={`Batalkan pesanan ${orderLabel}?`}
+        description="Pesanan dibatalkan dari panel owner. Pelanggan dan mitra yang terkait melihat status dibatalkan; refund, bila ada, tetap diproses terpisah."
+        confirmLabel="Batalkan Pesanan"
+        busy={loading}
+        onConfirm={() => handleUpdateStatus("cancelled")}
+        onCancel={() => setConfirmingStatus(null)}
+      />
+      <ConfirmDialog
+        open={confirmingStatus === "completed"}
+        title={`Selesaikan pesanan ${orderLabel}?`}
+        description="Pesanan ditandai selesai dari panel owner, sama seperti konfirmasi selesai pelanggan. Hak mitra tercatat dari snapshot pesanan ini."
+        confirmLabel="Selesaikan Pesanan"
+        tone="primary"
+        busy={loading}
+        onConfirm={() => handleUpdateStatus("completed")}
+        onCancel={() => setConfirmingStatus(null)}
+      />
     </div>
   );
 }

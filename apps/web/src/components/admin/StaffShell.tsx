@@ -106,7 +106,7 @@ export default function StaffShell({
       </header>
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
         <SideNav items={navItems} ariaLabel={`Navigasi ${title.toLowerCase()}`} />
-        <main className="min-w-0 flex-1">{children}</main>
+        <main id="konten-utama" tabIndex={-1} className="min-w-0 flex-1">{children}</main>
       </div>
     </div>
   );

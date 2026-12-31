@@ -242,6 +242,10 @@ export const WITHDRAWAL_STATUS_LABEL: Record<string, string> = {
   pending: 'Penarikan Menunggu Persetujuan',
   approved: 'Penarikan Disetujui',
   paid: 'Penarikan Terkirim',
+  // Nilai yang benar-benar ditulis owner saat payout ditandai terkirim
+  // (owner/actions.ts approveWithdrawal). Tanpa entri ini mitra melihat
+  // badge generik "Status Penarikan" untuk penarikan yang sudah dibayar.
+  completed: 'Penarikan Terkirim',
   rejected: 'Penarikan Ditolak, Saldo Kembali',
 }
 
@@ -307,6 +311,7 @@ const MONEY_STATUS_TONE: Record<string, StatusTone> = {
   processed: 'success',
   approved: 'brand',
   paid: 'success',
+  completed: 'success',
 }
 
 export function moneyStatusTone(status: string | null | undefined): StatusTone {
