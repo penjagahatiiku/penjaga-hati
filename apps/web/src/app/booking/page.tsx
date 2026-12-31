@@ -18,7 +18,7 @@ import BookingSummary from "./components/BookingSummary";
 import PatientDetailsStep from "./components/PatientDetailsStep";
 import PaymentConfirmationStep from "./components/PaymentConfirmationStep";
 import SchedulePackageStep from "./components/SchedulePackageStep";
-import type { BookingHospital, BookingPackage } from "./components/booking-props";
+import type { BookingHospital, BookingMitra, BookingPackage } from "./components/booking-props";
 
 type BookingFormData = {
   patientName: string;
@@ -29,6 +29,8 @@ type BookingFormData = {
   diagnosis: string;
   specialNotes: string;
   mitraGender: string;
+  mitraSelectionMode: "otomatis" | "manual";
+  mitraId: string;
   packageId: string;
   durationHours: string;
   startDate: string;
@@ -47,6 +49,8 @@ const INITIAL_FORM: BookingFormData = {
   diagnosis: "",
   specialNotes: "",
   mitraGender: "",
+  mitraSelectionMode: "otomatis",
+  mitraId: "",
   packageId: "",
   durationHours: "",
   startDate: "",
@@ -59,10 +63,12 @@ const INITIAL_FORM: BookingFormData = {
 /**
  * Booking customer 3 langkah (PR-29, Bagian 6.2). Pilihan paket dari
  * beranda atau halaman paket terbawa lewat ?paket= dan sudah
- * terpilih di langkah 2. Mitra tidak dipilih manual di web: mode
- * otomatis server menugaskan per segmen sesudah pembayaran
- * terverifikasi, preferensi jenis kelamin diteruskan sebagai
- * catatan. Rumus harga dan status tetap milik server.
+ * terpilih di langkah 2. Pilihan mitra otomatis/manual: manual =
+ * mitra pilihan customer (dari RPC aman get_available_mitras) untuk
+ * segmen pertama bila pembayaran terverifikasi, segmen berikut
+ * dispatch otomatis/admin; otomatis = server menugaskan per segmen
+ * sesudah pembayaran terverifikasi, preferensi jenis kelamin
+ * diteruskan sebagai catatan. Rumus harga dan status milik server.
  */
 function BookingForm() {
   const router = useRouter();
@@ -74,9 +80,14 @@ function BookingForm() {
   const [loadError, setLoadError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const [created, setCreated] = useState<{ orderId: string; orderNumber: string } | null>(null);
+  const [created, setCreated] = useState<{
+    orderId: string;
+    orderNumber: string;
+    mitraSelectionMode: "otomatis" | "manual";
+  } | null>(null);
   const [hospitals, setHospitals] = useState<BookingHospital[]>([]);
   const [packages, setPackages] = useState<BookingPackage[]>([]);
+  const [mitras, setMitras] = useState<BookingMitra[]>([]);
   const [formData, setFormData] = useState<BookingFormData>(INITIAL_FORM);
 
   useEffect(() => {
@@ -98,6 +109,7 @@ function BookingForm() {
           setLoadError("Data pemesanan gagal dimuat. Periksa koneksi Anda, lalu coba lagi.");
         }
         setHospitals(bookingData.hospitals || []);
+        setMitras(bookingData.mitras || []);
         const loadedPackages: BookingPackage[] = bookingData.packages || [];
         setPackages(loadedPackages);
         if (paketParam) {
@@ -178,6 +190,9 @@ function BookingForm() {
       if (!formData.hospitalId || !formData.packageId) {
         throw new Error("Data pemesanan belum lengkap. Periksa kembali langkah sebelumnya.");
       }
+      if (formData.mitraSelectionMode === "manual" && !formData.mitraId) {
+        throw new Error("Pilih mitra di langkah Jadwal dan Paket, atau gunakan pilihan otomatis.");
+      }
       if (!formData.consentTerms || !formData.consentHealthData) {
         throw new Error("Centang kedua persetujuan sebelum membuat pesanan.");
       }
@@ -196,7 +211,9 @@ function BookingForm() {
 
       const notes = [
         formData.patientGender ? `Jenis kelamin pasien: ${formData.patientGender}` : "",
-        formData.mitraGender ? `Preferensi jenis kelamin mitra: ${formData.mitraGender}` : "",
+        formData.mitraSelectionMode === "otomatis" && formData.mitraGender
+          ? `Preferensi jenis kelamin mitra: ${formData.mitraGender}`
+          : "",
         formData.specialNotes.trim(),
       ]
         .filter(Boolean)
@@ -204,8 +221,8 @@ function BookingForm() {
 
       const result = await submitBookingAction(
         {
-          mitraSelectionMode: "otomatis",
-          mitraId: null,
+          mitraSelectionMode: formData.mitraSelectionMode,
+          mitraId: formData.mitraSelectionMode === "manual" ? formData.mitraId : null,
           hospitalId: formData.hospitalId,
           packageId: formData.packageId,
           patientName: formData.patientName,
@@ -229,6 +246,7 @@ function BookingForm() {
       setCreated({
         orderId: createdOrderId,
         orderNumber: result.orderNumber ?? createdOrderId,
+        mitraSelectionMode: formData.mitraSelectionMode,
       });
       window.scrollTo({ top: 0 });
     } catch (error) {
@@ -268,9 +286,11 @@ function BookingForm() {
               </h1>
               <p className="mt-3 text-base leading-relaxed text-muted">
                 Pesanan <strong className="text-ink">#{created.orderNumber}</strong> sudah dibuat
-                dan bukti pembayaran Anda diterima. Admin memeriksa pembayaran, lalu mitra
-                ditugaskan per shift. Tenggat verifikasi mengikuti jam layanan yang diumumkan
-                pemilik.
+                dan bukti pembayaran Anda diterima. Admin memeriksa pembayaran, lalu{" "}
+                {created.mitraSelectionMode === "manual"
+                  ? "mitra pilihan Anda bertugas pada shift pertama dan shift berikutnya ditugaskan otomatis atau oleh admin. Bila mitra pilihan berhalangan, admin menghubungi Anda."
+                  : "mitra ditugaskan per shift."}{" "}
+                Tenggat verifikasi mengikuti jam layanan yang diumumkan pemilik.
               </p>
               <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <ButtonLink href={`/user/orders/${created.orderNumber}`} className="flex-1">
@@ -323,6 +343,7 @@ function BookingForm() {
                       formData={formData}
                       handleChange={handleChange}
                       packages={packages}
+                      mitras={mitras}
                       handlePrev={handlePrev}
                       handleNext={handleNext}
                     />
@@ -332,6 +353,7 @@ function BookingForm() {
                       formData={formData}
                       hospitals={hospitals}
                       packages={packages}
+                      mitras={mitras}
                       handleFileChange={handleFileChange}
                       handleChange={handleChange}
                       handlePrev={handlePrev}
@@ -345,6 +367,7 @@ function BookingForm() {
                   formData={formData}
                   hospitals={hospitals}
                   packages={packages}
+                  mitras={mitras}
                   getPackagePrice={getPackagePrice}
                 />
               </div>

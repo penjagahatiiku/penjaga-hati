@@ -22,8 +22,8 @@ describe('tampil paket publik (PR-28, Bagian 6.1)', () => {
   it('label durasi dan tombol pesan per kartu', () => {
     expect(packageDurationLabel(pkg({}))).toBe('8 jam')
     expect(packageOrderLabel(pkg({}))).toBe('Pesan Paket 8 Jam')
-    expect(packageDurationLabel(pkg({ duration_hours: 56, shift_pattern: '7x8' }))).toBe('7 hari, 8 jam per hari')
-    expect(packageOrderLabel(pkg({ duration_hours: 56, shift_pattern: '7x8' }))).toContain('Pesan Paket 7 Hari')
+    expect(packageDurationLabel(pkg({ duration_hours: 56, shift_pattern: '8x7' }))).toBe('7 hari, 8 jam per hari')
+    expect(packageOrderLabel(pkg({ duration_hours: 56, shift_pattern: '8x7' }))).toContain('Pesan Paket 7 Hari')
   })
 
   it('pola shift jadi kalimat bergantian yang persis rencana', () => {
@@ -34,6 +34,10 @@ describe('tampil paket publik (PR-28, Bagian 6.1)', () => {
       '24 jam dikerjakan 3 mitra bergantian',
     )
     expect(packageShiftLabel(pkg({}))).toContain('Satu mitra mendampingi selama 8 jam')
+    // Data migrasi PR07: '8x7' = 8 jam per hari selama 7 hari.
+    expect(packageShiftLabel(pkg({ duration_hours: 56, shift_pattern: '8x7' }))).toContain(
+      'Pendampingan 8 jam setiap hari selama 7 hari',
+    )
   })
 
   it('pilihan paket terbawa ke booking lewat ?paket=', () => {
@@ -69,11 +73,12 @@ describe('pratinjau segmen shift', () => {
   it('paket harian mulai jam sama tiap hari', async () => {
     const { segmentPreview } = await import('./packages')
     const segments = segmentPreview(
-      { id: 'x', duration_hours: 56, shift_pattern: '7x8', customer_price: 749000 },
+      { id: 'x', duration_hours: 56, shift_pattern: '8x7', customer_price: 749000 },
       '2026-12-27',
       '09:00',
     )
     expect(segments).toHaveLength(7)
+    expect(segments[0].endsAt.toISOString()).toBe('2026-12-27T10:00:00.000Z')
     expect(segments[1].startsAt.toISOString()).toBe('2026-12-28T02:00:00.000Z')
   })
 })

@@ -131,11 +131,13 @@ export async function createOrderForUser(
       .filter(Boolean)
       .join(' | ') || null
 
+  // Jam mulai adalah jam dinding WIB: offset +07:00 wajib, tanpa itu
+  // timestamptz membaca 09.00 sebagai UTC dan tampil 16.00 WIB.
   const startDatetime =
     validatedData.startDate && validatedData.startTime
-      ? `${validatedData.startDate}T${validatedData.startTime}:00`
+      ? `${validatedData.startDate}T${validatedData.startTime}:00+07:00`
       : validatedData.startDate
-        ? `${validatedData.startDate}T00:00:00`
+        ? `${validatedData.startDate}T00:00:00+07:00`
         : null
 
   const { data: orderData, error: orderError } = await adminClient

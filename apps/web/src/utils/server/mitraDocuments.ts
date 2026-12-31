@@ -12,3 +12,19 @@ export function missingMitraRequirements(docs: MitraDoc[], mitra: MitraBank, now
     missing.push('Rekening bank lengkap')
   return missing
 }
+
+/**
+ * Label "Terverifikasi" hanya sah bila flag is_verified menyala DAN
+ * dokumen wajib benar-benar approved. Flag bisa menyala dari data lama/
+ * seed manual sementara dokumen kosong (temuan uji staging 31 Des 2026:
+ * detail mitra admin berlabel VERIFIED dengan dokumen kosong), jadi
+ * tampilan admin/owner wajib memakai derivasi ini, bukan flag mentah.
+ */
+export function isMitraVerified(
+  isVerified: boolean | null | undefined,
+  docs: MitraDoc[],
+  mitra: MitraBank,
+  now = Date.now(),
+): boolean {
+  return isVerified === true && missingMitraRequirements(docs, mitra, now).length === 0
+}

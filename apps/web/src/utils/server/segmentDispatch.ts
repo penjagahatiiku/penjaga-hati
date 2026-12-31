@@ -38,14 +38,22 @@ type WaitingSegment = {
 }
 
 /**
- * Auto-dispatch per segmen shift (PR-16 Fase 4), dipanggil cron terproteksi.
+ * Auto-dispatch per segmen shift (PR-16 Fase 4), dipanggil cron terproteksi
+ * dan — dengan `immediate` — sesudah verifikasi pembayaran.
  * Kandidat dari RPC get_segment_dispatch_candidates (aktif, terverifikasi,
  * jarak ke RS, jadwal seluruh segmen, bentrok, kuota, rating nyata).
- * Tanpa kandidat bukan langsung menyerah: coba ulang berkala sampai jendela
- * settings habis, baru exhausted dan masuk antrean admin (PR-17).
+ * Jalur cron tanpa kandidat: coba ulang berkala sampai jendela settings
+ * habis, baru exhausted dan masuk antrean admin (PR-17).
+ * Jalur `immediate` (verifikasi pembayaran, dibatasi `orderId`): percobaan
+ * pertama jalan sekarang juga walau segmen mulai berhari-hari lagi; tanpa
+ * kandidat layak segmen langsung exhausted masuk antrean admin dengan
+ * alasan jujur, tidak menunggu diam-diam mengandalkan cron.
  * Segmen yang sudah ditawari/diterima tidak pernah disentuh di sini.
  */
-export async function runSegmentDispatch(adminClient: AdminClient) {
+export async function runSegmentDispatch(
+  adminClient: AdminClient,
+  options: { orderId?: string; immediate?: boolean } = {},
+) {
   const now = new Date()
   const { data: settingRows } = await adminClient
     .from('system_settings')
@@ -62,7 +70,7 @@ export async function runSegmentDispatch(adminClient: AdminClient) {
   const cutoffSoon = new Date(
     now.getTime() + settings.retryUntilMinutesBeforeStart * 60_000,
   ).toISOString()
-  const { data: segments, error: segErr } = await adminClient
+  let segmentQuery = adminClient
     .from('order_segments')
     .select(
       'id, order_id, segment_index, starts_at, ends_at, dispatch_attempts, dispatch_next_retry_at, dispatch_exhausted_at',
@@ -70,9 +78,15 @@ export async function runSegmentDispatch(adminClient: AdminClient) {
     .eq('status', 'menunggu_mitra')
     .is('mitra_id', null)
     .is('dispatch_exhausted_at', null)
-    .or(
+  if (options.orderId) segmentQuery = segmentQuery.eq('order_id', options.orderId)
+  // Percobaan segera sesudah verifikasi tidak disaring jadwal coba ulang:
+  // segmen masa depan jauh pun dicoba sekarang.
+  if (!options.immediate) {
+    segmentQuery = segmentQuery.or(
       `dispatch_next_retry_at.is.null,dispatch_next_retry_at.lte.${now.toISOString()},starts_at.lte.${cutoffSoon}`,
     )
+  }
+  const { data: segments, error: segErr } = await segmentQuery
     .order('starts_at', { ascending: true })
     .limit(50)
   if (segErr) {
@@ -82,7 +96,14 @@ export async function runSegmentDispatch(adminClient: AdminClient) {
 
   for (const segment of (segments ?? []) as WaitingSegment[]) {
     try {
-      await dispatchSegment(adminClient, segment, settings, now, offerTimeoutMinutes)
+      await dispatchSegment(
+        adminClient,
+        segment,
+        settings,
+        now,
+        offerTimeoutMinutes,
+        options.immediate === true,
+      )
     } catch (err) {
       console.error(`segment dispatch ${segment.id} error:`, err)
     }
@@ -95,6 +116,7 @@ async function dispatchSegment(
   settings: ReturnType<typeof parseDispatchSettings>,
   now: Date,
   offerTimeoutMinutes: number,
+  immediateAttempt = false,
 ) {
   const { data: order } = await adminClient
     .from('orders')
@@ -128,6 +150,7 @@ async function dispatchSegment(
     exhaustedAt: segment.dispatch_exhausted_at ? new Date(segment.dispatch_exhausted_at) : null,
     candidateCount: candidates.length,
     settings,
+    immediateAttempt,
   })
   const attempts = (segment.dispatch_attempts ?? 0) + 1
 
@@ -175,7 +198,9 @@ async function dispatchSegment(
           starts_at: segment.starts_at,
           attempts,
           reason,
-          note: 'Pencarian mitra otomatis tidak menemukan kandidat sampai batas waktu. Admin yang memilih mitra.',
+          note: immediateAttempt
+            ? 'Percobaan dispatch sesudah verifikasi pembayaran tidak menemukan kandidat layak (jarak/GPS tidak diketahui, jadwal, bentrok, atau beban). Segmen masuk antrean admin agar tidak menunggu diam-diam; admin yang memilih mitra.'
+            : 'Pencarian mitra otomatis tidak menemukan kandidat sampai batas waktu. Admin yang memilih mitra.',
         },
         triggered_by: 'system',
       })

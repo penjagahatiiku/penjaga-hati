@@ -17,6 +17,7 @@ import {
   Percent
 } from "lucide-react";
 import DashboardChartsClient from "./DashboardChartsClient";
+import { distributeOrderStatuses } from "./orderDistribution";
 
 export const revalidate = 0; // Disable caching to fetch real-time dashboard data
 
@@ -110,11 +111,15 @@ export default async function OwnerDashboardPage() {
   // Net Profit: komisi snapshot dikurangi refund yang sudah dieksekusi.
   const netProfit = totalCommissions - totalRefundsProcessed;
 
-  // 4. Fetch Users (Customers vs Mitras)
-  const { count: totalUsers } = await adminClient
+  // 4. Fetch Users: total semua peran (customer, mitra, admin, owner,
+  // keuangan), bukan hanya role 'user' — labelnya "Total Pengguna".
+  const { data: userRoles } = await adminClient
     .from("users")
-    .select("*", { count: 'exact', head: true })
-    .eq("role", "user");
+    .select("role");
+  const totalUsers = userRoles?.length || 0;
+  const customerCount = userRoles?.filter(u => u.role === 'user').length || 0;
+  const mitraUserCount = userRoles?.filter(u => u.role === 'mitra').length || 0;
+  const staffCount = totalUsers - customerCount - mitraUserCount;
 
   const { count: activeMitras } = await adminClient
     .from("mitras")
@@ -131,21 +136,40 @@ export default async function OwnerDashboardPage() {
     .from("orders")
     .select("id, status, total_amount, created_at, patient_name, users (full_name)");
 
-  const totalOrders = orders?.length || 0;
-  const completedOrders = orders?.filter(o => o.status === 'completed')?.length || 0;
-  const activeOrders = orders?.filter(o => ['accepted', 'in_transit', 'arrived', 'in_progress'].includes(o.status))?.length || 0;
-  const pendingOrders = orders?.filter(o => o.status === 'pending_payment' || o.status === 'waiting_mitra')?.length || 0;
-  const cancelledOrders = orders?.filter(o => o.status === 'cancelled')?.length || 0;
+  const distribution = distributeOrderStatuses(orders ?? []);
+  const totalOrders = distribution.total;
+  const completedOrders = distribution.completed;
+  const activeOrders = distribution.active;
+  const pendingOrders = distribution.pending;
+  const cancelledOrders = distribution.cancelled;
 
   // Order success rate
-  const successRate = totalOrders > 0 ? Math.round(((completedOrders) / (totalOrders - pendingOrders)) * 100) : 100;
+  const decidedOrders = totalOrders - pendingOrders;
+  const successRate = decidedOrders > 0 ? Math.round((completedOrders / decidedOrders) * 100) : 100;
 
-  // 6. Fetch Recent Payments for audit trail
-  const { data: recentPayments } = await adminClient
+  // 6. Fetch Recent Payments for audit trail. payments tidak punya FK
+  // langsung ke users (hanya ke orders), jadi embed users langsung
+  // membuat query gagal dan histori tampil kosong padahal omzet benar.
+  // Nama pelanggan diambil lewat orders, sama seperti halaman keuangan.
+  const { data: recentPaymentRows, error: recentPaymentsError } = await adminClient
     .from("payments")
-    .select("id, amount, status, created_at, method, users (full_name)")
+    .select("id, amount, status, created_at, method, orders ( users:user_id (full_name) )")
     .order("created_at", { ascending: false })
     .limit(5);
+  if (recentPaymentsError) {
+    console.error("Gagal mengambil histori pembayaran:", recentPaymentsError);
+  }
+  type RecentPaymentRow = {
+    id: string; amount: number | null; status: string | null;
+    created_at: string | null; method: string | null;
+    orders: { users: { full_name: string | null } | { full_name: string | null }[] | null }
+      | { users: { full_name: string | null } | { full_name: string | null }[] | null }[] | null;
+  };
+  const recentPayments = ((recentPaymentRows ?? []) as unknown as RecentPaymentRow[]).map((p) => {
+    const order = Array.isArray(p.orders) ? p.orders[0] : p.orders;
+    const payer = Array.isArray(order?.users) ? order.users[0] : order?.users;
+    return { ...p, payerName: payer?.full_name || 'Pelanggan' };
+  });
 
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat("id-ID", {
@@ -262,7 +286,7 @@ export default async function OwnerDashboardPage() {
       {/* Secondary Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
         {[
-          { label: "Total Pengguna", value: totalUsers || 0, icon: UsersIcon, sub: "Pelanggan aktif" },
+          { label: "Total Pengguna", value: totalUsers, icon: UsersIcon, sub: `${customerCount} pelanggan, ${mitraUserCount} mitra, ${staffCount} staf` },
           { label: "Mitra Aktif", value: activeMitras || 0, icon: Briefcase, sub: `${pendingMitras || 0} butuh verifikasi`, link: "/owner/mitra" },
           { label: "Total Pesanan", value: totalOrders, icon: ShoppingBag, sub: `${activeOrders} aktif berjalan`, link: "/owner/pesanan" },
           { label: "Rasio Sukses", value: `${successRate}%`, icon: ShieldCheck, sub: `${completedOrders} pesanan selesai` }
@@ -389,10 +413,10 @@ export default async function OwnerDashboardPage() {
                     </div>
                     <div className="flex flex-col min-w-0">
                       <span className="font-bold text-sm text-ink truncate">
-                        {(p.users as { full_name?: string } | null)?.full_name || 'Pelanggan'}
+                        {p.payerName}
                       </span>
                       <span className="text-[13px] text-muted font-medium">
-                        {new Date(p.created_at).toLocaleDateString("id-ID", { day: 'numeric', month: 'short' })}
+                        {p.created_at ? new Date(p.created_at).toLocaleDateString("id-ID", { day: 'numeric', month: 'short' }) : '-'}
                       </span>
                     </div>
                   </div>

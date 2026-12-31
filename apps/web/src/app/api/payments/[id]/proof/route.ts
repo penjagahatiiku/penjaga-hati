@@ -56,6 +56,9 @@ export async function GET(
   }
 
   const response = NextResponse.redirect(signed.signedUrl);
-  response.headers.set('Cache-Control', 'private, max-age=300, stale-while-revalidate=60');
+  // Signed URL hanya hidup 60 detik: redirect tidak boleh di-cache,
+  // kalau tidak refresh sesudah semenit membuka URL kedaluwarsa.
+  // Setiap muat membuat signed URL segar.
+  response.headers.set('Cache-Control', 'private, no-store');
   return response;
 }

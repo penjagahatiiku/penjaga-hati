@@ -117,6 +117,14 @@ export type DispatchDecision =
  * - Kandidat ditemukan kapan pun (termasuk sesudah segmen mulai) -> tawarkan.
  * - Percobaan berikutnya dijadwalkan interval dari sekarang, tidak melewati
  *   batas jendela agar percobaan terakhir tepat di batas tetap terjadi.
+ * - `immediateAttempt` (percobaan yang dipicu verifikasi pembayaran):
+ *   jalan sekarang juga walau segmen mulai jauh (>1 jam / berhari-hari)
+ *   dan walau jadwal coba ulang belum jatuh tempo. Bila tidak ada
+ *   kandidat layak (mis. jarak/GPS tidak diketahui sehingga kandidat
+ *   tersaring kebijakan jarak), segmen langsung exhausted masuk antrean
+ *   admin dengan alasan jujur — bukan retry_later yang menunggu
+ *   diam-diam dan tidak terlihat admin bila cron tidak berjalan.
+ *   Admin tetap bisa menugaskan manual dari antrean itu.
  */
 export function decideDispatch(input: {
   now: Date
@@ -125,6 +133,7 @@ export function decideDispatch(input: {
   exhaustedAt: Date | null
   candidateCount: number
   settings: DispatchSettings
+  immediateAttempt?: boolean
 }): DispatchDecision {
   if (input.exhaustedAt) return { action: 'skip_exhausted' }
   const nowMs = input.now.getTime()
@@ -134,11 +143,17 @@ export function decideDispatch(input: {
 
   // Belum waktunya coba ulang dan jendela masih terbuka: tunggu.
   // Bila jendela sudah tutup, percobaan terakhir jalan sekarang juga.
-  if (windowOpen && input.nextRetryAt && input.nextRetryAt.getTime() > nowMs) {
+  // Percobaan segera sesudah verifikasi tidak menunggu jadwal coba ulang.
+  if (
+    !input.immediateAttempt &&
+    windowOpen &&
+    input.nextRetryAt &&
+    input.nextRetryAt.getTime() > nowMs
+  ) {
     return { action: 'wait_retry', nextRetryAt: input.nextRetryAt.toISOString() }
   }
   if (input.candidateCount > 0) return { action: 'offer' }
-  if (!windowOpen) return { action: 'exhaust' }
+  if (!windowOpen || input.immediateAttempt) return { action: 'exhaust' }
   const nextMs = Math.min(
     nowMs + input.settings.retryIntervalMinutes * 60_000,
     cutoffMs,

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { toast } from "@/utils/toast";
 import { registerMitraAction, getMitrasAction } from "./actions";
 
-type MitraRow = { id: string; specializations?: string[] | null; average_rating?: number | null; is_verified?: boolean | null; is_available?: boolean | null; users?: { id?: string; full_name?: string | null; phone?: string | null; created_at?: string | null } | { id?: string; full_name?: string | null; phone?: string | null; created_at?: string | null }[] | null };
+type MitraRow = { id: string; specializations?: string[] | null; average_rating?: number | null; total_reviews?: number | null; is_verified?: boolean | null; verified_effective?: boolean | null; is_available?: boolean | null; users?: { id?: string; full_name?: string | null; phone?: string | null; created_at?: string | null } | { id?: string; full_name?: string | null; phone?: string | null; created_at?: string | null }[] | null };
 
 export default function AdminMitraPage() {
   const [mitras, setMitras] = useState<MitraRow[]>([]);
@@ -174,10 +174,10 @@ export default function AdminMitraPage() {
                 filteredMitras.map((mitra) => {
                   const user = Array.isArray(mitra.users) ? mitra.users[0] : mitra.users;
                   return (
-                  <tr key={mitra.id} className={`${mitra.is_verified ? 'hover:bg-page' : 'bg-warning-soft/30 hover:bg-warning-soft'} transition-colors`}>
+                  <tr key={mitra.id} className={`${mitra.verified_effective ? 'hover:bg-page' : 'bg-warning-soft/30 hover:bg-warning-soft'} transition-colors`}>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded flex items-center justify-center text-white font-bold text-sm  ${mitra.is_verified ? 'bg-ink' : 'bg-muted'}`}>
+                        <div className={`w-9 h-9 rounded flex items-center justify-center text-white font-bold text-sm  ${mitra.verified_effective ? 'bg-ink' : 'bg-muted'}`}>
                           {getInitials(user?.full_name ?? "")}
                         </div>
                         <div className="flex flex-col">
@@ -191,6 +191,7 @@ export default function AdminMitraPage() {
                         <div className="flex items-center gap-1">
                           <Star size={14} fill="#F59E0B" className="text-warning-soft0" />
                           <span className="font-bold text-ink text-sm">{mitra.average_rating}</span>
+                          <span className="text-muted text-[13px]">({mitra.total_reviews ?? 0} ulasan)</span>
                         </div>
                       ) : (
                         <span className="text-muted text-[13px] italic">Belum ada</span>
@@ -210,7 +211,7 @@ export default function AdminMitraPage() {
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      {mitra.is_verified ? (
+                      {mitra.verified_effective ? (
                         <div className="flex items-center w-fit rounded-sm py-0.5 px-2 gap-1.5 bg-green-50 border border-green-200">
                           <div className="rounded-full bg-green-600 w-1.5 h-1.5" />
                           <span className="font-medium text-green-700 text-[13px]">Aktif</span>

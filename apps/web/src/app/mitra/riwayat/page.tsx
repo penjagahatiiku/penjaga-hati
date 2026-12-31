@@ -12,6 +12,7 @@ import { TextField } from "@/components/ui/Field";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
 import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
+import { deriveSegmentDisplayStatus } from "@penjaga-hati/utils";
 
 type Segment = {
   segment_index: number;
@@ -172,7 +173,7 @@ export default function MitraRiwayatPage() {
                     {segments.map((seg) => (
                       <li key={seg.segment_index} className="flex flex-wrap items-center gap-2 text-base text-muted">
                         <span className="font-semibold text-ink">Shift {seg.segment_index}</span>
-                        <SegmentStatusBadge status={seg.status} />
+                        <SegmentStatusBadge status={deriveSegmentDisplayStatus({ segmentStatus: seg.status, orderStatus: order.status, startsAt: seg.starts_at })} />
                         <span>{formatTanggalJamWib(seg.starts_at)} sampai {formatTanggalJamWib(seg.ends_at)}</span>
                       </li>
                     ))}

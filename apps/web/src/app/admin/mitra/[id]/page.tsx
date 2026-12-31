@@ -28,6 +28,9 @@ type MitraDetail = {
   is_available: boolean | null;
   gender: string | null;
   average_rating: number | null;
+  total_reviews?: number | null;
+  verified_effective?: boolean | null;
+  missing_requirements?: string[] | null;
   specializations: string[] | null;
   bank_name: string | null;
   bank_account_number: string | null;
@@ -207,13 +210,13 @@ export default function MitraDetailPage() {
           <div className="flex flex-col">
             <h1 className="text-xl font-bold text-ink flex items-center gap-2">
               Detail Mitra
-              {mitraData.is_verified ? (
+              {mitraData.verified_effective ? (
                 <span className="px-2 py-0.5 rounded-full bg-line text-brand text-[13px] font-bold uppercase tracking-wider">
-                  Verified
+                  Terverifikasi
                 </span>
               ) : (
                 <span className="px-2 py-0.5 rounded-full bg-line text-warning text-[13px] font-bold uppercase tracking-wider">
-                  Menunggu Verifikasi
+                  Belum Terverifikasi
                 </span>
               )}
             </h1>
@@ -228,7 +231,7 @@ export default function MitraDetailPage() {
           >
             <Edit2 size={16} /> Edit Profil
           </button>
-          {!mitraData.is_verified ? (
+          {!mitraData.verified_effective ? (
             <>
               <ApproveMitraButton
                 mitraId={mitraId}
@@ -260,8 +263,8 @@ export default function MitraDetailPage() {
             
             <div className="flex items-center gap-2 mt-4 px-4 py-2 bg-warning-soft rounded-control border border-line">
               <Star size={16} className="text-warning fill-warning-soft0" />
-              <span className="font-bold text-ink">{mitraData.average_rating || 0}</span>
-              <span className="text-sm text-muted">Ulasan mitra</span>
+              <span className="font-bold text-ink">{mitraData.average_rating ?? 'Belum ada'}</span>
+              <span className="text-sm text-muted">{mitraData.total_reviews ?? 0} ulasan terpublikasi</span>
             </div>
           </div>
 
@@ -321,6 +324,11 @@ export default function MitraDetailPage() {
             <h3 className="font-bold text-ink flex items-center gap-2">
               <FileCheck2 size={18} className="text-brand" /> Dokumen dan Verifikasi per Berkas
             </h3>
+            {mitraData.missing_requirements && mitraData.missing_requirements.length > 0 && (
+              <p className="text-sm font-semibold text-warning">
+                Belum bisa berlabel terverifikasi, kurang: {mitraData.missing_requirements.join(', ')}.
+              </p>
+            )}
             {documents.length === 0 ? (
               <p className="text-sm text-muted italic">Belum ada dokumen yang diunggah mitra.</p>
             ) : (

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { isActiveOrderStatus, segmentStatusLabel } from "@penjaga-hati/utils";
+import { deriveSegmentDisplayStatus, isActiveOrderStatus, segmentStatusLabel } from "@penjaga-hati/utils";
 import Footer from "@/components/layout/Footer";
 import Navbar from "@/components/layout/Navbar";
 import { ButtonLink } from "@/components/ui/Button";
@@ -161,15 +161,26 @@ export default async function UserDashboard({
   function segmentSummary(order: DashboardOrder): string | null {
     const own = segments.filter((segment) => segment.order_id === order.id);
     if (own.length === 0) return null;
-    const running = own.find((segment) =>
-      ["berlangsung", "berangkat", "tiba", "serah_terima", "diterima"].includes(segment.status),
+    const shown = own.map((segment) => ({
+      segment,
+      status: deriveSegmentDisplayStatus({
+        segmentStatus: segment.status,
+        orderStatus: order.status,
+        startsAt: segment.starts_at,
+      }),
+    }));
+    const running = shown.find(({ status }) =>
+      ["berlangsung", "berangkat", "tiba", "serah_terima", "diterima"].includes(status),
     );
-    const next = own.find((segment) => ["menunggu_mitra", "ditawarkan"].includes(segment.status));
-    const focus = running ?? next;
-    if (!focus) return null;
+    const next = shown.find(({ status }) =>
+      ["menunggu_mitra", "ditawarkan", "berikutnya"].includes(status),
+    );
+    const picked = running ?? next;
+    if (!picked) return null;
+    const focus = picked.segment;
     const mitraName = focus.mitra_id ? mitraNames.get(focus.mitra_id) : null;
     const label = running ? "Shift berjalan" : "Shift berikutnya";
-    return `${label}: Shift ${focus.segment_index}, ${segmentStatusLabel(focus.status)}${
+    return `${label}: Shift ${focus.segment_index}, ${segmentStatusLabel(picked.status)}${
       mitraName ? `, mitra ${mitraName}` : ", belum ada mitra"
     }, ${formatTanggalJamWib(focus.starts_at)} sampai ${formatTanggalJamWib(focus.ends_at)}.`;
   }

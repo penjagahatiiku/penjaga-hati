@@ -2,9 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
+  deriveSegmentDisplayStatus,
   isCancellableOrderStatus,
   normalizeSegmentStatus,
   orderStatusLabel,
+  segmentTimelineState,
 } from "@penjaga-hati/utils";
 import CancelOrderButton from "@/components/actions/user/CancelOrderButton";
 import ConfirmCompletionButton from "@/components/actions/user/ConfirmCompletionButton";
@@ -21,7 +23,7 @@ import {
   RefundStatusBadge,
   SegmentStatusBadge,
 } from "@/components/ui/StatusBadge";
-import { Timeline, type TimelineStep, type TimelineStepState } from "@/components/ui/Timeline";
+import { Timeline, type TimelineStep } from "@/components/ui/Timeline";
 import CustomerNav from "@/components/user/CustomerNav";
 import { waAdminHref } from "@/config/whatsapp";
 import { formatRupiah, formatTanggalJamWib, formatTanggalWib } from "@/lib/format";
@@ -44,19 +46,6 @@ type SegmentRow = {
   ends_at: string;
   mitra_id: string | null;
   customer_price_share: number | null;
-};
-
-const SEGMENT_STATE: Record<string, TimelineStepState> = {
-  menunggu_mitra: "berikutnya",
-  ditawarkan: "berikutnya",
-  diterima: "berjalan",
-  berangkat: "berjalan",
-  tiba: "berjalan",
-  berlangsung: "berjalan",
-  serah_terima: "berjalan",
-  selesai: "selesai",
-  tidak_datang: "gagal",
-  batal: "gagal",
 };
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -159,15 +148,21 @@ export default async function OrderDetailPage({
     }
   }
 
+  // Label segmen diturunkan: pesanan selesai menimpa status segmen
+  // tertinggal, segmen masa depan adalah berikutnya bukan berjalan.
+  const displayStatusOf = (segment: SegmentRow) =>
+    deriveSegmentDisplayStatus({
+      segmentStatus: segment.status,
+      orderStatus: order.status,
+      startsAt: segment.starts_at,
+    });
   const runningSegment = segments.find((segment) =>
-    ["diterima", "berangkat", "tiba", "berlangsung", "serah_terima"].includes(
-      normalizeSegmentStatus(segment.status),
-    ),
+    ["diterima", "berangkat", "tiba", "berlangsung", "serah_terima"].includes(displayStatusOf(segment)),
   );
   const nextSegment = segments.find(
     (segment) =>
       segment.segment_index > (runningSegment?.segment_index ?? 0) &&
-      !["selesai", "batal", "tidak_datang"].includes(normalizeSegmentStatus(segment.status)),
+      !["selesai", "batal", "tidak_datang"].includes(displayStatusOf(segment)),
   );
   const reviewMitraId =
     order.mitra_id ??
@@ -191,13 +186,13 @@ export default async function OrderDetailPage({
       : null;
 
   const timelineSteps: TimelineStep[] = segments.map((segment) => {
-    const status = normalizeSegmentStatus(segment.status);
+    const status = displayStatusOf(segment);
     const mitraName = segment.mitra_id ? mitraNames.get(segment.mitra_id) : null;
     const isNext = nextSegment?.id === segment.id && runningSegment;
     return {
       id: segment.id,
       title: `Shift ${segment.segment_index}${isNext ? " (mitra berikutnya)" : ""}`,
-      state: SEGMENT_STATE[status] ?? "berikutnya",
+      state: segmentTimelineState(status),
       time: `${formatTanggalJamWib(segment.starts_at)} sampai ${formatTanggalJamWib(segment.ends_at)}`,
       actor: mitraName ? `Mitra ${mitraName}` : "Belum ada mitra",
       description:
@@ -205,8 +200,10 @@ export default async function OrderDetailPage({
           ? "Tawaran terkirim, mitra belum menerima. Ini berbeda dari mitra menerima."
           : status === "menunggu_mitra"
             ? "Menunggu penugasan mitra untuk shift ini."
-            : undefined,
-      badge: <SegmentStatusBadge status={segment.status} />,
+            : status === "berikutnya"
+              ? "Mitra sudah menerima, shift belum mulai."
+              : undefined,
+      badge: <SegmentStatusBadge status={status} />,
     };
   });
 

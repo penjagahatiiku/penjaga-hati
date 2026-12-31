@@ -30,7 +30,8 @@ import { Timeline } from "@/components/ui/Timeline";
 import { LoadingState, ErrorState } from "@/components/ui/States";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
-import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
+import { formatRupiah, formatTanggalJamWib, formatTanggalWib, parseTimestampDb } from "@/lib/format";
+import { deriveSegmentDisplayStatus } from "@penjaga-hati/utils";
 import { markRefundProcessedAction } from "../actions";
 
 type MitraOption = AssignMitraButtonProps["availableMitras"][number];
@@ -213,7 +214,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                 </div>
                 <div className="text-right">
                    <span className="text-[13px] font-black uppercase tracking-widest text-muted">Tanggal Pesan</span>
-                   <p className="font-bold text-ink">{new Date(order.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                   <p className="font-bold text-ink">{formatTanggalWib(order.created_at)}</p>
                 </div>
               </div>
             </div>
@@ -269,7 +270,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                     <Calendar size={16} className="text-muted" />
                     <div>
                       <span className="text-[13px] font-bold text-muted uppercase block leading-none mb-1">Tanggal Pesan</span>
-                      <p className="font-semibold text-ink text-sm">{new Date(order.created_at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                      <p className="font-semibold text-ink text-sm">{formatTanggalWib(order.created_at)}</p>
                     </div>
                   </div>
                 </div>
@@ -308,7 +309,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                   <li key={seg.id} className="rounded-control border border-line bg-page p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-base font-bold text-ink">Segmen {seg.segment_index}</span>
-                      <SegmentStatusBadge status={seg.status} />
+                      <SegmentStatusBadge status={deriveSegmentDisplayStatus({ segmentStatus: seg.status, orderStatus: order.status, startsAt: seg.starts_at })} />
                     </div>
                     <p className="mt-1 text-base text-muted">
                       {seg.starts_at ? `${formatTanggalJamWib(seg.starts_at)} sampai ${formatTanggalJamWib(seg.ends_at)}` : "Jam segmen belum tercatat"}
@@ -332,13 +333,36 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
               ) : (
               <Timeline
                 ariaLabel="Linimasa pesanan"
-                steps={(order.timeline ?? []).map((ev) => {
+                steps={(order.timeline ?? [])
+                  // Data lama bisa ganda (trigger + insert manual
+                  // payment_verified): peristiwa sama dalam 2 menit
+                  // tampil sekali. Segmen berbeda tetap terpisah.
+                  .filter((ev, index, all) => {
+                    const segmentId = (ev.details as { segment_id?: unknown } | null)?.segment_id;
+                    return !all.slice(0, index).some((prev) => {
+                      const prevSegmentId = (prev.details as { segment_id?: unknown } | null)?.segment_id;
+                      return (
+                        prev.event_type === ev.event_type &&
+                        prevSegmentId === segmentId &&
+                        Math.abs(parseTimestampDb(ev.created_at).getTime() - parseTimestampDb(prev.created_at).getTime()) <= 120_000
+                      );
+                    });
+                  })
+                  .map((ev) => {
                   const d = ev.details ?? {};
                   const pelaku = typeof d.assigned_by === "string" ? "admin" : typeof d.actor_role === "string" ? String(d.actor_role) : typeof d.by === "string" ? String(d.by) : null;
                   const sumber = typeof d.assignment_source === "string"
                     ? d.assignment_source === "manual_admin" || d.assignment_source === "admin" ? "sumber penugasan admin manual" : `sumber penugasan ${String(d.assignment_source).replace(/_/g, " ")}`
                     : null;
                   const label: Record<string, string> = {
+                    created: "Pesanan dibuat",
+                    payment_pending: "Menunggu pembayaran",
+                    payment_verified: "Pembayaran terverifikasi",
+                    payment_rejected: "Bukti pembayaran ditolak",
+                    in_transit: "Mitra dalam perjalanan",
+                    arrived: "Mitra tiba di rumah sakit",
+                    in_progress: "Pendampingan berlangsung",
+                    rescheduled: "Jadwal diubah",
                     mitra_assigned: "Mitra ditugaskan",
                     mitra_accepted: "Mitra menerima tugas",
                     mitra_rejected: "Mitra menolak tugas",

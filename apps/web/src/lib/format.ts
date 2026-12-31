@@ -9,6 +9,22 @@ export function formatRupiah(value: number | null | undefined): string {
   return `Rp${amount.toLocaleString("id-ID")}`;
 }
 
+/**
+ * Timestamp DB tanpa penanda zona (kolom TIMESTAMP lama, mis.
+ * order_timeline.created_at) disimpan dalam UTC oleh Postgres.
+ * `new Date(naive)` menafsirkannya sebagai zona lokal pembaca:
+ * di browser WIB jam UTC tampil apa adanya lalu dilabeli WIB
+ * (08.09 padahal 15.09 WIB), di server UTC kebetulan benar.
+ * Samakan: naive dibaca sebagai UTC di mana pun.
+ */
+const NAIVE_DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+
+export function parseTimestampDb(iso: string | null | undefined): Date {
+  if (!iso) return new Date(Number.NaN);
+  const clean = iso.trim();
+  return new Date(NAIVE_DATETIME.test(clean) ? `${clean.replace(" ", "T")}Z` : clean);
+}
+
 const DATE_TIME_WIB = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
   weekday: "long",
@@ -38,21 +54,21 @@ const TIME_WIB = new Intl.DateTimeFormat("id-ID", {
 /** "Sabtu, 26 Desember 2026, 09.00 WIB" dari ISO string. */
 export function formatTanggalJamWib(iso: string | null | undefined): string {
   if (!iso) return "-";
-  const date = new Date(iso);
+  const date = parseTimestampDb(iso);
   if (Number.isNaN(date.getTime())) return "-";
   return `${DATE_TIME_WIB.format(date).replace(" pukul ", ", ")} WIB`;
 }
 
 export function formatTanggalWib(iso: string | null | undefined): string {
   if (!iso) return "-";
-  const date = new Date(iso);
+  const date = parseTimestampDb(iso);
   if (Number.isNaN(date.getTime())) return "-";
   return DATE_WIB.format(date);
 }
 
 export function formatJamWib(iso: string | null | undefined): string {
   if (!iso) return "-";
-  const date = new Date(iso);
+  const date = parseTimestampDb(iso);
   if (Number.isNaN(date.getTime())) return "-";
   return `${TIME_WIB.format(date)} WIB`;
 }
@@ -64,7 +80,7 @@ export function formatJamWib(iso: string | null | undefined): string {
  */
 export function formatUmurWaktu(iso: string | null | undefined, now: Date = new Date()): string {
   if (!iso) return "belum tercatat";
-  const then = new Date(iso).getTime();
+  const then = parseTimestampDb(iso).getTime();
   if (Number.isNaN(then)) return "belum tercatat";
   const diffMs = now.getTime() - then;
   if (diffMs < 60_000) return "baru saja";
@@ -79,7 +95,7 @@ export function formatUmurWaktu(iso: string | null | undefined, now: Date = new 
 /** Umur menunggu antrean: "menunggu 12 menit", "menunggu 3 jam 5 menit". */
 export function formatUmurMenunggu(iso: string | null | undefined, now: Date = new Date()): string {
   if (!iso) return "umur menunggu belum tercatat";
-  const then = new Date(iso).getTime();
+  const then = parseTimestampDb(iso).getTime();
   if (Number.isNaN(then)) return "umur menunggu belum tercatat";
   const diffMs = Math.max(0, now.getTime() - then);
   const totalMenit = Math.floor(diffMs / 60_000);
@@ -96,7 +112,7 @@ export function formatUmurMenunggu(iso: string | null | undefined, now: Date = n
 /** Sisa waktu tawaran: "sisa 12 menit 30 detik", kedaluwarsa bila lewat. */
 export function formatSisaWaktu(iso: string | null | undefined, now: Date = new Date()): string {
   if (!iso) return "batas waktu belum tercatat";
-  const target = new Date(iso).getTime();
+  const target = parseTimestampDb(iso).getTime();
   if (Number.isNaN(target)) return "batas waktu belum tercatat";
   const diffMs = target - now.getTime();
   if (diffMs <= 0) return "batas waktu sudah lewat";

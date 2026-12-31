@@ -109,8 +109,21 @@ export default async function AdminPesananPage() {
     orders: { order_number: string | null; patient_name: string | null; status: string;
       hospitals: { name: string | null } | null } | null;
   };
-  const queue = ((exhaustedSegments ?? []) as unknown as ExhaustedRow[])
+  const exhaustedRows = ((exhaustedSegments ?? []) as unknown as ExhaustedRow[])
     .filter((seg) => seg.orders && !["cancelled", "completed", "rejected"].includes(seg.orders.status));
+  // Antrean tanpa mitra hanya untuk pembayaran terverifikasi: segmen
+  // pesanan yang masih menunggu pembayaran/verifikasi belum boleh
+  // ditugaskan, jadi tidak tampil sebagai antrean admin.
+  const queueOrderIds = [...new Set(exhaustedRows.map((seg) => seg.order_id))];
+  const { data: queuePayments } = queueOrderIds.length
+    ? await adminClient
+        .from("payments")
+        .select("order_id, status")
+        .in("order_id", queueOrderIds)
+        .in("status", ["verified", "completed"])
+    : { data: [] as { order_id: string; status: string }[] };
+  const verifiedOrderIds = new Set((queuePayments ?? []).map((p) => p.order_id));
+  const queue = exhaustedRows.filter((seg) => verifiedOrderIds.has(seg.order_id));
 
   return (
     <div className="flex flex-col gap-6">
