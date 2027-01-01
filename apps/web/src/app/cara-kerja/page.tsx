@@ -67,7 +67,8 @@ export default function CaraKerjaPage() {
       <Navbar />
       <main className="flex-1 bg-page pt-16">
         <div className="mx-auto w-full max-w-[760px] px-4 py-10 sm:px-6">
-          <h1 className="text-[28px] leading-[1.25] font-bold text-ink">Cara Kerja</h1>
+          <p className="inline-flex min-h-[32px] items-center rounded-full bg-brand-soft px-3 text-base font-extrabold text-brand-strong">Dari pesan sampai selesai</p>
+          <h1 className="mt-3 text-[32px] leading-[1.15] font-extrabold text-ink sm:text-4xl">Cara Kerja</h1>
           <p className="mt-3 text-lg leading-relaxed text-muted">
             Dari pesan sampai selesai, setiap langkah dan status uang tampil pada detail pesanan
             Anda.
@@ -78,7 +79,7 @@ export default function CaraKerjaPage() {
           </section>
 
           <section aria-labelledby="batas-judul" className="mt-6 rounded-card border border-line bg-surface px-5 py-6 sm:px-8">
-            <h2 id="batas-judul" className="text-lg font-bold text-ink">
+            <h2 id="batas-judul" className="text-xl font-extrabold text-ink">
               Batas layanan nonmedis
             </h2>
             <p className="mt-3 text-base leading-relaxed text-ink">

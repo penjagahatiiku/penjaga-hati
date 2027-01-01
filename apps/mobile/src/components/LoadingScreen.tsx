@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, StyleSheet, Text, View } from 'react-native';
+import { theme } from '../theme/colors';
 
 interface LoadingScreenProps {
   message?: string;
@@ -58,21 +59,10 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F2F7F5',
+    backgroundColor: theme.page,
     padding: 28,
   },
-  logoWrap: {
-    width: 96,
-    height: 96,
-    borderRadius: 24,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#086257',
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 6,
-  },
+  logoWrap: { width: 96, height: 96, borderRadius: theme.radiusHero, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' },
   logo: {
     width: 64,
     height: 64,
@@ -80,7 +70,7 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#173b36',
+    color: theme.ink,
     marginTop: 20,
     letterSpacing: -0.5,
   },

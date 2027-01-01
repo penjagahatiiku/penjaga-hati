@@ -10,10 +10,10 @@ import { createClient } from "@/utils/supabase/client";
 import { buttonClass } from "@/components/ui/Button";
 
 /**
- * Navbar publik berlabel teks (PR-28, Bagian 5.5 dan 6.1): Beranda,
- * Paket dan Harga, Cara Kerja, FAQ, tombol utama Pesan Pendamping.
- * Di HP menu berlabel dibuka tombol Menu, ditutup Escape, target
- * sentuh minimum 44px. Tanpa gradasi, tanpa kaca buram.
+ * Navbar publik Arah B Segar Superapp: header putih, menu pil
+ * berlabel teks, tombol Pesan kuning aksen di desktop (satu-satunya
+ * kuning di header), menu mobile ubin besar berlabel. Ditutup
+ * Escape, target sentuh minimum 44px. Tanpa gradasi/kaca buram.
  */
 const NAV_LINKS = [
   { href: "/", label: "Beranda" },
@@ -107,18 +107,27 @@ export default function Navbar() {
   }
 
   const linkClass = (href: string) =>
-    `flex min-h-[44px] items-center rounded-control px-3 text-base ${
+    `flex min-h-[44px] items-center rounded-full px-4 text-base ${
       pathname === href
-        ? "bg-brand-soft font-bold text-brand-strong"
-        : "font-medium text-ink hover:bg-brand-soft"
+        ? "bg-brand-soft font-extrabold text-brand-strong"
+        : "font-semibold text-ink hover:bg-brand-tint"
+    }`;
+
+  const mobileLinkClass = (href: string) =>
+    `flex min-h-[52px] items-center rounded-tile px-4 text-base ${
+      pathname === href
+        ? "bg-brand-soft font-extrabold text-brand-strong"
+        : "bg-page font-bold text-ink hover:bg-brand-tint"
     }`;
 
   return (
     <header className="fixed inset-x-0 top-0 z-50 border-b border-line bg-surface">
       <div className="mx-auto flex h-16 w-full max-w-[1120px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex min-h-[44px] shrink-0 items-center gap-2">
-          <Image src="/icon.png" alt="" width={36} height={36} priority />
-          <span className="text-lg font-bold text-ink">
+        <Link href="/" className="flex min-h-[44px] min-w-0 shrink items-center gap-2">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-tile bg-brand-soft">
+            <Image src="/icon.png" alt="" width={32} height={32} priority />
+          </span>
+          <span className="truncate text-lg font-extrabold text-ink">
             Penjaga <span className="text-brand-strong">Hati</span>
           </span>
         </Link>
@@ -137,11 +146,11 @@ export default function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
-          <Link href="/booking" className={buttonClass("primary", "min-h-[44px] px-5")}>
+          <Link href="/booking" className={buttonClass("accent", "px-5")}>
             Pesan Pendamping
           </Link>
           {loading ? (
-            <span role="status" className="px-3 text-sm text-muted">
+            <span role="status" className="px-3 text-base text-muted">
               Memuat akun
             </span>
           ) : user ? (
@@ -151,7 +160,7 @@ export default function Navbar() {
                 onClick={() => setAccountOpen((open) => !open)}
                 aria-expanded={accountOpen}
                 aria-haspopup="menu"
-                className="flex min-h-[44px] items-center gap-2 rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
+                className="flex min-h-[48px] items-center gap-2 rounded-full border border-line bg-surface px-4 text-base font-bold text-ink hover:bg-brand-tint"
               >
                 <span className="max-w-[140px] truncate">{userName}</span>
                 <ChevronDown size={16} aria-hidden="true" />
@@ -159,9 +168,9 @@ export default function Navbar() {
               {accountOpen ? (
                 <div
                   role="menu"
-                  className="absolute right-0 mt-2 w-60 rounded-card border border-line bg-surface py-2 shadow-lg"
+                  className="absolute right-0 mt-2 w-60 rounded-card border border-line bg-surface p-2"
                 >
-                  <p className="border-b border-line px-4 py-2 text-sm text-muted">
+                  <p className="border-b border-line px-4 py-2 text-base text-muted">
                     Masuk sebagai
                     <span className="block truncate font-semibold text-ink">{user.email}</span>
                   </p>
@@ -176,7 +185,7 @@ export default function Navbar() {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex min-h-[44px] w-full items-center rounded-control px-3 text-left text-base font-medium text-danger hover:bg-danger-soft"
+                    className="flex min-h-[48px] w-full items-center rounded-tile px-4 text-left text-base font-bold text-danger hover:bg-danger-soft"
                   >
                     Keluar
                   </button>
@@ -200,7 +209,7 @@ export default function Navbar() {
           onClick={() => setMenuOpen((open) => !open)}
           aria-expanded={menuOpen}
           aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-control border border-line bg-surface px-3 text-base font-semibold text-ink lg:hidden"
+          className="flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-full border border-line bg-surface px-4 text-base font-bold text-ink hover:bg-brand-tint lg:hidden"
         >
           {menuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
           Menu
@@ -209,14 +218,14 @@ export default function Navbar() {
 
       {menuOpen ? (
         <nav aria-label="Menu" className="border-t border-line bg-surface lg:hidden">
-          <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-1 px-4 py-3 sm:px-6">
+          <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-2 px-4 py-3 sm:px-6">
             {NAV_LINKS.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 aria-current={pathname === link.href ? "page" : undefined}
                 onClick={() => setMenuOpen(false)}
-                className={linkClass(link.href)}
+                className={mobileLinkClass(link.href)}
               >
                 {link.label}
               </Link>
@@ -229,23 +238,23 @@ export default function Navbar() {
               Pesan Pendamping
             </Link>
             {loading ? (
-              <p role="status" className="px-3 py-2 text-sm text-muted">
+              <p role="status" className="px-3 py-2 text-base text-muted">
                 Memuat akun
               </p>
             ) : user ? (
               <>
-                <Link href={dashboardHref} onClick={() => setMenuOpen(false)} className={linkClass(dashboardHref)}>
+                <Link href={dashboardHref} onClick={() => setMenuOpen(false)} className={mobileLinkClass(dashboardHref)}>
                   {dashboardLabel}
                 </Link>
                 {role === "user" || !role ? (
-                  <Link href="/user/profile" onClick={() => setMenuOpen(false)} className={linkClass("/user/profile")}>
+                  <Link href="/user/profile" onClick={() => setMenuOpen(false)} className={mobileLinkClass("/user/profile")}>
                     Profil Saya
                   </Link>
                 ) : null}
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="flex min-h-[44px] items-center rounded-control px-3 text-left text-base font-medium text-danger hover:bg-danger-soft"
+                  className="flex min-h-[52px] items-center rounded-tile bg-page px-4 text-left text-base font-bold text-danger hover:bg-danger-soft"
                 >
                   Keluar
                 </button>

@@ -68,8 +68,8 @@ export default function CancelOrderButton({
   }
 
   return (
-    <div className="rounded-card border border-danger bg-surface px-4 py-4">
-      <h3 className="text-base font-bold text-danger">Batalkan pesanan #{orderNumber}?</h3>
+    <div className="min-w-0 rounded-tile border-2 border-danger bg-surface px-4 py-4">
+      <h3 className="text-lg font-extrabold break-words text-danger">Batalkan pesanan #{orderNumber}?</h3>
       <div className="mt-2 flex flex-col gap-2 text-base leading-relaxed text-ink">
         {paymentVerified ? (
           <>

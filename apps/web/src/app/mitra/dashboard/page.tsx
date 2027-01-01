@@ -169,22 +169,22 @@ export default async function MitraDashboardPage() {
       ),
     );
     return (
-      <article key={seg.id} className="rounded-card border border-line bg-surface p-5">
+      <article key={seg.id} className="rounded-hero border border-line bg-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-bold text-ink">
+          <h3 className="text-xl font-extrabold text-ink">
             {hospital?.name ?? "Rumah sakit belum tercatat"} · Shift {seg.segment_index}
           </h3>
           <SegmentStatusBadge status={shownStatus(seg)} />
           {order ? <OrderStatusBadge status={order.status} /> : null}
         </div>
-        <dl className="mt-3 grid grid-cols-1 gap-2 text-base text-muted sm:grid-cols-2">
-          <div>
-            <dt className="text-sm font-semibold text-ink">Jadwal shift</dt>
-            <dd>{formatTanggalJamWib(seg.starts_at)} sampai {formatTanggalJamWib(seg.ends_at)}</dd>
+        <dl className="mt-4 grid grid-cols-1 gap-3 text-base text-muted sm:grid-cols-2">
+          <div className="rounded-tile bg-brand-tint p-4">
+            <dt className="text-sm font-bold text-brand-strong">Jadwal shift</dt>
+            <dd className="mt-1 text-lg font-extrabold leading-snug text-ink">{formatTanggalJamWib(seg.starts_at)} sampai {formatTanggalJamWib(seg.ends_at)}</dd>
           </div>
-          <div>
-            <dt className="text-sm font-semibold text-ink">Hak Anda segmen ini</dt>
-            <dd>
+          <div className="rounded-tile border border-line bg-surface p-4">
+            <dt className="text-sm font-bold text-ink">Hak Anda segmen ini</dt>
+            <dd className="mt-1">
               <HakSegmenRincian customerPriceShare={seg.customer_price_share} mitraEarning={seg.mitra_earning} showTiming />
             </dd>
           </div>
@@ -231,7 +231,7 @@ export default async function MitraDashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-[28px] font-bold leading-[1.25] text-ink">Halo, {firstName}</h1>
+        <h1 className="text-[28px] font-extrabold leading-[1.25] text-ink">Halo, {firstName}</h1>
         <p className="mt-1 text-base text-muted">
           {formatHariIniWib(now)} (WIB).{" "}
           {Number(mitra.average_rating ?? 0) > 0
@@ -276,7 +276,7 @@ export default async function MitraDashboardPage() {
         {upcoming.length > 1 || running.length > 1 ? (
           <p className="text-base text-muted">
             Ada {running.length + upcoming.length} shift aktif atau mendatang.{" "}
-            <Link href="/mitra/pesanan" className="font-semibold text-brand-strong underline">Lihat semua tugas</Link>
+            <Link href="/mitra/pesanan" className="min-h-[44px] inline-flex items-center font-semibold text-brand-strong underline">Lihat semua tugas</Link>
           </p>
         ) : null}
       </section>

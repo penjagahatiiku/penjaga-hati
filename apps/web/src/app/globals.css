@@ -1,54 +1,57 @@
 @import "tailwindcss";
 
 /*
- * Sistem desain Arah A Klinik Tenang (PR-27, Rencana Finishing Bagian 5
- * dan REFERENSI-DESAIN-REDESIGN Bagian 2). Satu aksen brand dipakai
- * hemat, warna status selalu berpasangan label teks, tanpa gradasi
- * dekoratif. Kontras terhitung rumus WCAG terhadap pasangan pakainya:
- * putih di brand 6,41:1, brand-strong di putih 8,12:1, brand di
- * brand-soft 5,59:1, ink di putih 16,66:1, muted di putih 7,26:1 dan
- * di page 6,87:1, warning 4,98:1, danger 5,75:1, success 5,70:1,
- * focus di putih 3,64:1 (cincin 3px dengan offset, jadi cincin duduk
- * di latar halaman, bukan di atas tombol brand).
+ * Sistem desain Arah B Segar Superapp (pilihan pemilik 1 Jan 2027,
+ * REFERENSI-REDESIGN-2027 Bagian 5). Hijau terang identitas, kuning
+ * aksen hemat hanya tombol pesan header dan langkah aktif booking,
+ * tidak pernah status medis/peringatan. Tanpa gradien dekoratif,
+ * tanpa kaca buram, bayangan hanya ubin tekan dan tab bar.
+ * Kontras WCAG terhitung: putih di brand 5,43:1, brand-strong di
+ * brand-soft 6,86:1, ink di accent 10,34:1, ink di page 15,28:1,
+ * muted di putih 6,64:1 dan di page 6,21:1, warning 5,37:1,
+ * danger 4,92:1, focus di putih 3,64:1 (cincin 3px ber-offset).
  */
 @theme {
-  --color-brand: #0e6b5c;
-  --color-brand-strong: #0b5a4e;
-  --color-brand-soft: #e6f2ef;
-  --color-ink: #17201d;
-  --color-muted: #4b5a55;
-  --color-line: #d8e0dc;
+  --color-brand: #0b7a3e;
+  --color-brand-strong: #095c2f;
+  --color-brand-deep: #063b24;
+  --color-brand-soft: #d9f2df;
+  --color-brand-tint: #eefaf0;
+  --color-accent: #ffc531;
+  --color-accent-soft: #fff3cf;
+  --color-ink: #14231a;
+  --color-muted: #4e6155;
+  --color-line: #d7e4d8;
   --color-surface: #ffffff;
-  --color-page: #f7f9f8;
-  --color-warning: #9a5b00;
-  --color-warning-soft: #fff4e0;
-  --color-danger: #b42318;
+  --color-page: #f6f8f3;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #fff3d6;
+  --color-danger: #c62828;
   --color-danger-soft: #fdecea;
-  --color-success: #146c43;
-  --color-success-soft: #e7f4ec;
+  --color-success: #0b7a3e;
+  --color-success-soft: #d9f2df;
   --color-focus: #b7791f;
 
-  /* Nama lama dipetakan ke token baru agar layar peran lain yang belum
-     didesain ulang (mitra, admin, owner) ikut palet yang sama dan
-     tidak ada dua hijau berjalan bersamaan. */
-  --color-brand-navy: #17201d;
-  --color-brand-evergreen: #0e6b5c;
-  --color-brand-alpine: #9a5b00;
-  --color-brand-light: #f7f9f8;
-  --color-brand-dark: #17201d;
-  --color-background: #f7f9f8;
-  --color-foreground: #17201d;
+  /* Nama lama dipetakan ke token B agar layar yang belum disentuh
+     ikut palet yang sama, tidak ada dua hijau berjalan bersamaan. */
+  --color-brand-navy: #14231a;
+  --color-brand-evergreen: #0b7a3e;
+  --color-brand-alpine: #ffc531;
+  --color-brand-light: #f6f8f3;
+  --color-brand-dark: #063b24;
+  --color-background: #f6f8f3;
+  --color-foreground: #14231a;
 
-  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* Radius konsisten: input dan tombol 8, kartu 12, modal 16.
-     Badge status satu-satunya bentuk pil. */
-  --radius-control: 8px;
-  --radius-card: 12px;
-  --radius-modal: 16px;
+  /* Radius berjenjang: input 12, ubin 16, kartu 20, kartu besar 24,
+     tombol dan chip pil. */
+  --radius-control: 12px;
+  --radius-tile: 16px;
+  --radius-card: 20px;
+  --radius-hero: 24px;
+  --radius-modal: 20px;
 
-  /* Jarak kelipatan 4px mengikuti skala bawaan Tailwind.
-     Lebar isi: publik 1120px, dashboard 1280px, form 640px. */
   --container-public: 1120px;
   --container-dashboard: 1280px;
   --container-form: 640px;
@@ -64,21 +67,20 @@ body {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.55;
-  /* Angka uang dan jam sejajar kolom di mana pun tampil. */
   font-variant-numeric: tabular-nums;
   overflow-x: clip;
 }
 
-/* Fokus keyboard selalu terlihat dan tidak pernah dihilangkan.
-   Offset membuat cincin duduk di latar halaman sehingga kontrasnya
-   terhitung terhadap page dan surface, bukan terhadap tombol. */
+h1, h2, h3 {
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* Target sentuh minimum 44px untuk semua kontrol. Tombol utama
-   memakai 48px lewat komponen Button. */
 button,
 a[href],
 input,
@@ -92,13 +94,9 @@ label:has(> input[type="radio"]) {
 input,
 select,
 textarea {
-  font-size: 16px; /* cegah zoom otomatis iOS saat fokus */
+  font-size: 16px;
 }
 
-/* Tabel tidak meluber di HP: pembungkus .table-scroll menggulir di
-   dalam kartunya sendiri, halaman tidak pernah gulir horizontal.
-   Tabel data admin berubah jadi daftar kartu di bawah 768px lewat
-   komponennya masing-masing. */
 .table-scroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -113,8 +111,28 @@ svg {
   max-width: 100%;
 }
 
-/* Gerak minim: hanya perubahan keadaan 150-200ms. Hormati
-   prefers-reduced-motion di seluruh aplikasi. */
+/* Ubin layanan yang bisa ditekan: satu-satunya kartu ber-bayangan
+   tipis, umpan balik tekan mengecil singkat. */
+.tile-press {
+  box-shadow: 0 1px 2px rgb(6 59 36 / 0.08);
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+.tile-press:active {
+  transform: scale(0.98);
+}
+
+/* Bilah segmen shift: tiap segmen satu sel, nama mitra di dalamnya,
+   segmen aktif hijau, selesai hijau lembut, menunggu permukaan. */
+.segment-bar {
+  display: grid;
+  gap: 4px;
+}
+.segment-cell {
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-height: 56px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -128,8 +146,6 @@ svg {
   }
 }
 
-/* Utilitas animasi lama yang masih dipakai layar peran lain.
-   Halaman publik dan customer tidak lagi memakainya (PR-28, PR-29). */
 @keyframes fadeInUp {
   from {
     opacity: 0;

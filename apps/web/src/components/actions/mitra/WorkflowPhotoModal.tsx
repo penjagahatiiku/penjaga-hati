@@ -113,7 +113,7 @@ export default function WorkflowPhotoModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-modal bg-surface p-6 shadow-xl">
+      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-modal bg-surface p-6 ">
         <h3 className="text-lg font-bold text-ink">{title}</h3>
         {description ? <p className="mt-2 text-base leading-relaxed text-muted">{description}</p> : null}
         {error ? (

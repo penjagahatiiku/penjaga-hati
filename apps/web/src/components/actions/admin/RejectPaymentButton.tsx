@@ -66,7 +66,7 @@ export default function RejectPaymentButton({
         type="button"
         onClick={() => { setReason(""); setRefundUser(false); setIsOpen(true); }}
         disabled={isPending || disabled}
-        className="flex-1 flex items-center justify-center rounded-control min-h-[48px] py-3 px-6 gap-2 border-2 border-danger text-danger hover:bg-danger-soft transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none font-semibold text-sm motion-reduce:transition-none"
+        className="flex-1 flex items-center justify-center rounded-full min-h-[48px] py-3 px-6 gap-2 border-2 border-danger text-danger hover:bg-danger-soft transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none font-semibold text-sm motion-reduce:transition-none"
       >
         <X size={18} />
         <span>Bukti Tidak Cocok</span>
@@ -74,11 +74,11 @@ export default function RejectPaymentButton({
 
       {isOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm animate-[fadeIn_0.2s_ease-out] motion-reduce:animate-none"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-ink/40  animate-[fadeIn_0.2s_ease-out] motion-reduce:animate-none"
           onClick={closeModal}
         >
           <div
-            className="w-full max-w-md rounded-card bg-white shadow-xl border border-line overflow-hidden"
+            className="w-full max-w-md rounded-card bg-surface  border border-line overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -99,7 +99,7 @@ export default function RejectPaymentButton({
                 onClick={closeModal}
                 disabled={isPending}
                 aria-label="Tutup"
-                className="text-muted hover:text-muted transition-colors disabled:opacity-50"
+                className="min-h-[44px] text-muted hover:text-muted transition-colors disabled:opacity-50"
               >
                 <X size={20} />
               </button>
@@ -117,12 +117,12 @@ export default function RejectPaymentButton({
                   rows={4}
                   autoFocus
                   placeholder="Contoh: Bukti transfer tidak sesuai dengan nominal tagihan."
-                  className="w-full rounded-control border border-line p-3 text-sm text-ink placeholder:text-muted outline-none focus:border-danger focus:ring-2 focus:ring-line transition-all resize-none"
+                  className="min-h-[48px] w-full rounded-control border border-line p-3 text-base text-ink placeholder:text-muted outline-none focus:border-danger focus:ring-2 focus:ring-line transition-colors resize-none"
                 />
                 <span className="text-[13px] text-muted">Minimal 5 karakter.</span>
               </div>
 
-              <label className="flex items-center gap-3 rounded-control border border-line p-3 cursor-pointer hover:bg-page transition-colors">
+              <label className="min-h-[44px] flex items-center gap-3 rounded-control border border-line p-3 cursor-pointer hover:bg-page transition-colors">
                 <input
                   type="checkbox"
                   checked={refundUser}
@@ -141,7 +141,7 @@ export default function RejectPaymentButton({
                 type="button"
                 onClick={closeModal}
                 disabled={isPending}
-                className="flex-1 rounded-control py-3 px-4 font-semibold text-sm text-muted border border-line hover:bg-page transition-colors disabled:opacity-50"
+                className="min-h-[44px] flex-1 rounded-full py-3 px-4 font-semibold text-sm text-muted border border-line hover:bg-page transition-colors disabled:opacity-50"
               >
                 Batal
               </button>
@@ -149,7 +149,7 @@ export default function RejectPaymentButton({
                 type="button"
                 onClick={handleSubmit}
                 disabled={isPending}
-                className="flex-1 flex items-center justify-center gap-2 rounded-control py-3 px-4 font-semibold text-sm text-white bg-danger hover:bg-danger transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
+                className="min-h-[44px] flex-1 flex items-center justify-center gap-2 rounded-full py-3 px-4 font-semibold text-sm text-white bg-danger hover:bg-danger transition-colors active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
               >
                 {isPending ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none" /> : <X size={16} />}
                 Bukti Tidak Cocok

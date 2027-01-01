@@ -43,8 +43,8 @@ export default function ProfileTab({
   handleAvatarChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
 }) {
   return (
-    <section aria-labelledby="profil-judul" className="rounded-card border border-line bg-surface px-5 py-6 sm:px-8">
-      <h2 id="profil-judul" className="text-lg font-bold text-ink">
+    <section aria-labelledby="profil-judul" className="min-w-0 rounded-hero border border-line bg-surface px-5 py-6 sm:px-8">
+      <h2 id="profil-judul" className="text-xl font-extrabold text-ink">
         Profil Saya
       </h2>
 
@@ -71,14 +71,14 @@ export default function ProfileTab({
         ) : (
           <span
             aria-hidden="true"
-            className="flex h-24 w-24 items-center justify-center rounded-full bg-brand-soft text-3xl font-bold text-brand-strong"
+            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-brand text-3xl font-extrabold text-white"
           >
             {profileData.full_name ? profileData.full_name.charAt(0).toUpperCase() : "P"}
           </span>
         )}
         <div>
-          <p className="text-base font-bold text-ink">Foto profil</p>
-          <p className="mt-1 text-sm text-muted">JPG, PNG, atau GIF, maksimum 2 MB.</p>
+          <p className="text-base font-extrabold text-ink">Foto profil</p>
+          <p className="mt-1 text-base text-muted">JPG, PNG, atau GIF, maksimum 2 MB.</p>
           <Button variant="secondary" onClick={handleAvatarClick} disabled={isUploading} className="mt-3">
             {isUploading ? "Mengunggah foto..." : "Ganti Foto Profil"}
           </Button>
@@ -97,7 +97,7 @@ export default function ProfileTab({
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[repeat(2,minmax(0,1fr))]">
         <TextField
           id="full_name"
           name="full_name"

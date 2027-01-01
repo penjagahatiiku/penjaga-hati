@@ -113,11 +113,11 @@ export default function AdminOrdersTable({
     const s = slaInfo(order);
     if (!s) return null;
     return s.overdue ? (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[13px] font-semibold bg-danger text-white" title={`SLA ${slaMinutes} menit terlewati ${Math.abs(s.remain)} mnt`}>
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-control text-[13px] font-semibold bg-danger text-white" title={`SLA ${slaMinutes} menit terlewati ${Math.abs(s.remain)} mnt`}>
         <Clock size={12} /> Lewat SLA {Math.abs(s.remain)} mnt
       </span>
     ) : (
-      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm text-[13px] font-medium ${s.remain <= Math.max(5, Math.floor(slaMinutes / 3)) ? "bg-line text-orange-800 border border-orange-200" : "bg-success-soft text-success border border-line"}`} title={`Batas penugasan mitra: ${slaMinutes} menit sejak pembayaran terverifikasi`}>
+      <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-control text-[13px] font-medium ${s.remain <= Math.max(5, Math.floor(slaMinutes / 3)) ? "bg-warning-soft text-warning border border-warning" : "bg-success-soft text-success border border-line"}`} title={`Batas penugasan mitra: ${slaMinutes} menit sejak pembayaran terverifikasi`}>
         <Clock size={12} /> Sisa SLA {s.remain} mnt
       </span>
     );
@@ -192,16 +192,16 @@ export default function AdminOrdersTable({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: "Menunggu / Butuh Mitra", value: stats.pending, icon: Clock, color: "text-warning bg-warning-soft border-line" },
-          { label: "Sedang Berlangsung", value: stats.active, icon: Calendar, color: "text-brand bg-brand-soft border-line" },
+          { label: "Sedang Berlangsung", value: stats.active, icon: Calendar, color: "text-brand-strong bg-brand-soft border-line" },
           { label: "Selesai", value: stats.completed, icon: CheckCircle2, color: "text-success bg-success-soft border-line" },
           { label: "Dibatalkan", value: stats.cancelled, icon: XCircle, color: "text-danger bg-danger-soft border-line" },
         ].map((item, idx) => (
-          <div key={idx} className="bg-white p-4 rounded border border-line  flex items-center justify-between hover:shadow transition-shadow">
+          <div key={idx} className="bg-surface p-4 rounded-card border border-line  flex items-center justify-between">
             <div className="flex flex-col">
               <span className="text-[13px] font-medium text-muted uppercase tracking-wider">{item.label}</span>
               <span className="text-2xl font-bold text-ink mt-1">{item.value}</span>
             </div>
-            <div className={`w-10 h-10 rounded flex items-center justify-center border ${item.color}`}>
+            <div className={`w-10 h-10 rounded-control flex items-center justify-center border ${item.color}`}>
               <item.icon size={20} />
             </div>
           </div>
@@ -209,16 +209,16 @@ export default function AdminOrdersTable({
       </div>
 
       {/* Toolbar / Search & Filter */}
-      <div className="bg-white rounded p-4 border border-line flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+      <div className="bg-surface rounded-control p-4 border border-line flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
         {/* Search */}
-        <div className="flex min-w-0 w-full items-center gap-2 sm:w-auto sm:flex-1 sm:basis-64 bg-white border border-line rounded px-3 py-2 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition-all">
+        <div className="flex min-w-0 w-full items-center gap-2 sm:w-auto sm:flex-1 sm:basis-64 bg-surface border border-line rounded-control px-3 py-2 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand transition-colors">
           <Search size={16} className="text-muted shrink-0" />
           <input
             type="text"
             placeholder="Cari pesanan, pasien, atau RS"
             value={searchTerm}
             onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
-            aria-label="Cari nomor pesanan, nama customer, pasien, atau rumah sakit" className="min-w-0 flex-1 bg-transparent outline-none text-sm text-ink placeholder:text-muted"
+            aria-label="Cari nomor pesanan, nama customer, pasien, atau rumah sakit" className="min-h-[44px] min-w-0 flex-1 bg-transparent outline-none text-base text-ink placeholder:text-muted"
           />
         </div>
 
@@ -232,7 +232,7 @@ export default function AdminOrdersTable({
           />
         </label>
         {/* Filter status */}
-        <div className="grid w-full grid-cols-3 gap-1 rounded border border-line bg-line p-1 xl:flex xl:w-auto xl:items-center" role="group" aria-label="Filter status pesanan">
+        <div className="grid w-full grid-cols-3 gap-1 rounded-control border border-line bg-line p-1 xl:flex xl:w-auto xl:items-center" role="group" aria-label="Filter status pesanan">
           {[
             { label: "Semua", value: "all" },
             { label: "Menunggu", value: "pending" },
@@ -245,9 +245,9 @@ export default function AdminOrdersTable({
               key={item.value}
               onClick={() => { setStatusFilter(item.value); setPage(1); }}
               aria-pressed={statusFilter === item.value}
-              className={`min-h-[44px] w-full whitespace-nowrap px-1 py-1.5 rounded-sm text-[13px] sm:px-3 sm:text-sm font-medium transition-all cursor-pointer xl:w-auto ${
+              className={`min-h-[44px] w-full whitespace-nowrap px-1 py-1.5 rounded-full text-[13px] sm:px-3 sm:text-sm font-medium transition-colors cursor-pointer xl:w-auto ${
                 statusFilter === item.value
-                  ? "bg-white text-ink  border border-line"
+                  ? "bg-brand text-white"
                   : "text-muted hover:text-ink border border-transparent"
               }`}
             >
@@ -277,7 +277,7 @@ export default function AdminOrdersTable({
               Mitra: {order.mitras?.users?.full_name ?? "belum ditugaskan"} · {formatTanggalJamWib(order.created_at)} · {formatRupiah(order.total_amount)}
             </p>
             <div className="mt-3 grid grid-cols-1 gap-2">
-              <Link href={`/admin/pesanan/${order.id}`} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">
+              <Link href={`/admin/pesanan/${order.id}`} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">
                 Lihat Detail Pesanan
               </Link>
               <AdminOrderActionButtons
@@ -334,7 +334,7 @@ export default function AdminOrdersTable({
                               WA: {user?.phone || "belum diisi"}{user?.email ? ` · ${user.email}` : ""}
                             </span>
                           </div>
-                          <div className="text-[13px] text-muted bg-line rounded px-1.5 py-0.5 border border-line w-fit mt-1">
+                          <div className="text-[13px] text-muted bg-line rounded-control px-1.5 py-0.5 border border-line w-fit mt-1">
                             Pasien: <strong className="font-medium">{order.patient_name}</strong>
                           </div>
                         </div>
@@ -391,7 +391,7 @@ export default function AdminOrdersTable({
                               setSelectedOrder(order);
                               void adminPost(`/api/admin/orders/${order.id}/view`);
                             }}
-                            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-control border border-line bg-white px-3 text-base font-semibold text-ink hover:bg-brand-soft cursor-pointer"
+                            className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-full border border-line bg-surface px-3 text-base font-semibold text-ink hover:bg-brand-soft cursor-pointer"
                           >
                             <Eye size={14} /> Detail
                           </button>
@@ -437,7 +437,7 @@ export default function AdminOrdersTable({
       {/* Modal ringkasan pesanan */}
       {selectedOrder && (
         <div className="fixed inset-0 z-[100] flex items-end justify-center bg-ink/50 sm:items-center sm:p-4" onClick={() => setSelectedOrder(null)}>
-          <div role="dialog" aria-modal="true" aria-label="Ringkasan pesanan" className="relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-card border border-line bg-white shadow-xl sm:rounded-card" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Ringkasan pesanan" className="relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-card border border-line bg-surface  sm:rounded-card" onClick={(e) => e.stopPropagation()}>
             {/* Modal Header */}
             <div className="p-5 border-b border-line flex items-center justify-between bg-page">
               <div className="flex flex-col gap-1">
@@ -465,7 +465,7 @@ export default function AdminOrdersTable({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-page/50 rounded-card p-5 border border-line">
                 {/* Patient Info */}
                 <div className="flex flex-col gap-3">
-                  <div className="flex items-center gap-2 text-brand font-bold">
+                  <div className="flex items-center gap-2 text-brand-strong font-bold">
                     <User size={16} />
                     <span>Data Pasien</span>
                   </div>
@@ -480,7 +480,7 @@ export default function AdminOrdersTable({
                     </div>
                     <div className="flex flex-col">
                       <span className="text-[13px] font-semibold text-muted uppercase">Kondisi / Keluhan</span>
-                      <p className="text-muted mt-0.5 leading-relaxed bg-white p-2.5 rounded-control border border-line">
+                      <p className="text-muted mt-0.5 leading-relaxed bg-surface p-2.5 rounded-control border border-line">
                         {selectedOrder.patient_condition || "Tidak ada catatan kondisi khusus."}
                       </p>
                     </div>
@@ -504,7 +504,7 @@ export default function AdminOrdersTable({
                     </div>
                     <div className="flex flex-col">
                       <span className="text-[13px] font-semibold text-muted uppercase">WhatsApp</span>
-                      <span className="font-bold text-brand mt-0.5 flex items-center gap-1">
+                      <span className="font-bold text-brand-strong mt-0.5 flex items-center gap-1">
                         <Phone size={10} /> {selectedOrder.users?.phone || "belum diisi"}
                       </span>
                     </div>
@@ -583,7 +583,7 @@ export default function AdminOrdersTable({
                               href={`/admin/verifikasi?payment=${payment.id}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-brand hover:bg-success text-white font-bold text-[13px]  hover:shadow transition-all"
+                              className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand hover:bg-brand-strong text-white font-bold text-[13px]  transition-colors"
                             >
                               <Eye size={12} />
                               Verifikasi Pembayaran
@@ -608,14 +608,14 @@ export default function AdminOrdersTable({
                 <span className="text-line">|</span>
                 <Link
                   href={`/admin/pesanan/${selectedOrder.id}`}
-                  className="text-[13px] font-medium text-brand hover:underline flex items-center gap-0.5"
+                  className="min-h-[44px] text-[13px] font-medium text-brand-strong hover:underline flex items-center gap-0.5"
                 >
                   Buka Detail Pesanan <ArrowUpRight size={12} />
                 </Link>
               </div>
               <button
                 onClick={() => setSelectedOrder(null)}
-                className="min-h-[44px] w-full sm:w-auto px-4 py-2 rounded bg-white border border-line hover:bg-page text-ink font-medium text-sm cursor-pointer"
+                className="min-h-[44px] w-full sm:w-auto px-4 py-2 rounded-full bg-surface border border-line hover:bg-page text-ink font-medium text-sm cursor-pointer"
               >
                 Tutup
               </button>

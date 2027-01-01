@@ -65,12 +65,12 @@ export default function RejectOrderButton({ orderId, mitraId, onSuccess, disable
 
   return (
     <>
-      <Button variant="danger" onClick={() => setOpen(true)} disabled={disabled} className="w-full sm:w-auto">
+      <Button variant="danger" onClick={() => setOpen(true)} disabled={disabled} className="min-h-[52px] w-full flex-1 sm:w-auto">
         Tolak
       </Button>
       {open ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="tolak-judul">
-          <div className="w-full max-w-md rounded-modal bg-surface p-6 shadow-xl">
+          <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-modal bg-surface p-5 sm:p-6">
             <h3 id="tolak-judul" className="text-lg font-bold text-ink">Tolak Tawaran Ini?</h3>
             <p className="mt-2 text-base leading-relaxed text-muted">
               Segmen akan ditawarkan ke mitra berikutnya. Menolak tawaran yang belum diterima tidak dikenai catatan pelanggaran.
@@ -86,7 +86,7 @@ export default function RejectOrderButton({ orderId, mitraId, onSuccess, disable
                       value={item}
                       checked={alasan === item}
                       onChange={() => setAlasan(item)}
-                      className="h-5 w-5 accent-[#0E6B5C]"
+                      className="h-5 w-5 accent-brand"
                     />
                     {item}
                   </label>

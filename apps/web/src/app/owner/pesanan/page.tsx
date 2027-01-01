@@ -57,7 +57,7 @@ export default async function OwnerOrdersPage() {
     <div className="p-6 lg:p-8 flex flex-col gap-8 max-w-7xl mx-auto">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-black text-ink tracking-tight">Pesanan</h1>
+        <h1 className="text-3xl font-extrabold text-ink tracking-tight">Pesanan</h1>
         <p className="text-muted text-sm mt-1">
           Pantau status layanan pendampingan, tetapkan mitra pendamping, dan selesaikan atau batalkan pesanan pelanggan. Muat ulang halaman untuk data terbaru.
         </p>

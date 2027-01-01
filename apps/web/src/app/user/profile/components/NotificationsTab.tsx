@@ -45,8 +45,8 @@ export default function NotificationsTab({
   ];
 
   return (
-    <section aria-labelledby="notifikasi-judul" className="rounded-card border border-line bg-surface px-5 py-6 sm:px-8">
-      <h2 id="notifikasi-judul" className="text-lg font-bold text-ink">
+    <section aria-labelledby="notifikasi-judul" className="min-w-0 rounded-hero border border-line bg-surface px-5 py-6 sm:px-8">
+      <h2 id="notifikasi-judul" className="text-xl font-extrabold text-ink">
         Notifikasi
       </h2>
       <p className="mt-2 text-base leading-relaxed text-muted">
@@ -75,20 +75,20 @@ export default function NotificationsTab({
         {options.map((option) => (
           <label
             key={option.key}
-            className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-card border border-line bg-page px-4 py-4"
+            className="flex min-h-[56px] min-w-0 cursor-pointer items-start gap-3 rounded-tile border border-line bg-brand-tint px-4 py-4 hover:bg-brand-soft"
           >
             <input
               type="checkbox"
               checked={preferences[option.key]}
               onChange={(event) => onChangePreference(option.key, event.target.checked)}
-              className="mt-1 h-6 w-6 shrink-0 accent-[#0e6b5c]"
+              className="mt-1 h-6 w-6 shrink-0 accent-brand"
             />
             <span>
-              <span className="block text-base font-bold text-ink">{option.label}</span>
+              <span className="block text-base font-extrabold text-ink">{option.label}</span>
               <span className="mt-1 block text-base leading-relaxed text-muted">
                 {option.description}
               </span>
-              <span className="mt-1 block text-sm font-semibold text-brand-strong">
+              <span className="mt-1 block text-base font-semibold text-brand-strong">
                 {preferences[option.key]
                   ? "Dipilih, menunggu layanan notifikasi aktif"
                   : "Tidak dipilih"}

@@ -95,14 +95,14 @@ export default async function OwnerMitraPage({
     <div className="flex flex-col gap-6">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-black text-ink tracking-tight">Mitra</h1>
+        <h1 className="text-3xl font-extrabold text-ink tracking-tight">Mitra</h1>
         <p className="text-muted text-sm mt-1">
           Sama seperti daftar mitra admin: verifikasi dokumen, ketersediaan, dan detail per mitra.
         </p>
       </div>
 
       {/* Toolbar / Search & Filter */}
-      <div className="bg-white rounded-3xl p-5 border border-line shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-surface rounded-hero p-5 border border-line  flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Search */}
         <form className="flex items-center gap-2 w-full md:max-w-md">
           <input
@@ -110,16 +110,16 @@ export default async function OwnerMitraPage({
             name="query"
             defaultValue={query}
             placeholder="Cari mitra berdasarkan nama atau email..."
-            className="flex-1 rounded-2xl border border-line px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20 focus:border-brand-evergreen transition-all"
+            className="min-h-[48px] flex-1 rounded-control border border-line px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-colors"
           />
           {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
-          <button type="submit" className="px-5 py-3 rounded-2xl bg-brand-navy text-white font-bold text-sm hover:bg-brand-strong transition-colors cursor-pointer">
+          <button type="submit" className="min-h-[44px] px-5 py-3 rounded-card bg-brand-deep text-white font-bold text-sm hover:bg-brand-strong transition-colors cursor-pointer">
             Cari
           </button>
         </form>
 
         {/* Filter Quick Switcher */}
-        <div className="flex items-center gap-1 bg-page p-1 rounded-2xl border border-line/50 self-start md:self-auto">
+        <div className="flex items-center gap-1 bg-page p-1 rounded-card border border-line/50 self-start md:self-auto">
           {[
             { label: "Semua", value: "all" },
             { label: "Menunggu Verifikasi", value: "pending" },
@@ -131,9 +131,9 @@ export default async function OwnerMitraPage({
               <a
                 key={item.value}
                 href={`?filter=${item.value}${query ? `&query=${encodeURIComponent(query)}` : ""}`}
-                className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                className={`min-h-[44px] inline-flex items-center px-4 py-2 rounded-tile text-sm font-bold transition-colors ${
                   isActive
-                    ? "bg-white text-ink shadow-sm"
+                    ? "bg-brand text-white"
                     : "text-muted hover:text-ink"
                 }`}
               >
@@ -156,11 +156,11 @@ export default async function OwnerMitraPage({
           }
         />
       ) : (
-      <div className="bg-white rounded-3xl border border-line shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="bg-surface rounded-card border border-line overflow-hidden">
+        <div className="table-scroll max-w-full">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-line bg-page/50 text-[13px] font-black uppercase tracking-wider text-muted">
+              <tr className="border-b border-line bg-page/50 text-[13px] font-extrabold uppercase tracking-wider text-muted">
                 <th className="px-6 py-4">Nama dan Kontak</th>
                 <th className="px-6 py-4">Keahlian dan Pengalaman</th>
                 <th className="px-6 py-4">Status dan Ulasan</th>
@@ -168,7 +168,7 @@ export default async function OwnerMitraPage({
                 <th className="px-6 py-4 text-right">Tindakan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-line text-sm">
               {filteredMitras.length > 0 ? (
                 filteredMitras.map((m) => {
                   const user = Array.isArray(m.users) ? m.users[0] : m.users;
@@ -233,7 +233,7 @@ export default async function OwnerMitraPage({
                       {/* Action buttons client mount */}
                       <td className="px-6 py-4 text-right">
                         <div className="flex flex-col items-end gap-2">
-                          <a href={`/admin/mitra/${m.id}`} className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">
+                          <a href={`/admin/mitra/${m.id}`} className="inline-flex min-h-[44px] items-center rounded-full border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">
                             Lihat Detail Mitra
                           </a>
                           <MitraActionButtons

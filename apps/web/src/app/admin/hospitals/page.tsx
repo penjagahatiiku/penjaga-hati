@@ -165,7 +165,7 @@ export default function AdminHospitalsPage() {
         </div>
         <button 
           onClick={handleOpenAdd}
-          className="flex items-center gap-2 rounded py-2 px-4 bg-brand text-white text-base font-semibold hover:bg-brand-strong min-h-[48px] transition-colors  cursor-pointer"
+          className="flex items-center gap-2 rounded-full py-2 px-4 bg-brand text-white text-base font-semibold hover:bg-brand-strong min-h-[48px] transition-colors  cursor-pointer"
         >
           <Plus size={16} />
           <span>Tambah Rumah Sakit</span>
@@ -176,7 +176,7 @@ export default function AdminHospitalsPage() {
       <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
         {loading ? (
           <div className="flex items-center justify-center h-full">
-            <Loader2 className="w-8 h-8 animate-spin text-brand" />
+            <Loader2 className="w-8 h-8 animate-spin text-brand-strong" />
           </div>
         ) : hospitals.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-muted">
@@ -187,16 +187,16 @@ export default function AdminHospitalsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pb-8">
             {hospitals.map((rs) => (
-              <div key={rs.id} className="bg-white rounded border border-line  p-5 flex flex-col gap-4 group hover:border-line transition-all hover:shadow">
+              <div key={rs.id} className="bg-surface rounded-card border border-line  p-5 flex flex-col gap-4 group hover:border-line transition-colors hover:">
                 <div className="flex items-start justify-between">
-                  <div className="w-10 h-10 rounded flex items-center justify-center bg-page text-ink border border-line">
+                  <div className="w-10 h-10 rounded-control flex items-center justify-center bg-page text-ink border border-line">
                     <Hospital size={20} />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => handleOpenEdit(rs)} aria-label={`Ubah ${rs.name}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-base font-semibold text-ink transition-colors cursor-pointer hover:bg-brand-soft">
+                    <button type="button" onClick={() => handleOpenEdit(rs)} aria-label={`Ubah ${rs.name}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-base font-semibold text-ink transition-colors cursor-pointer hover:bg-brand-soft">
                       <Edit size={16} /> Ubah
                     </button>
-                    <button type="button" onClick={() => setPendingDelete(rs)} aria-label={`Hapus ${rs.name}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control border border-danger bg-surface px-3 text-base font-semibold text-danger transition-colors cursor-pointer hover:bg-danger-soft">
+                    <button type="button" onClick={() => setPendingDelete(rs)} aria-label={`Hapus ${rs.name}`} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-danger bg-surface px-3 text-base font-semibold text-danger transition-colors cursor-pointer hover:bg-danger-soft">
                       <Trash2 size={16} /> Hapus
                     </button>
                   </div>
@@ -239,11 +239,11 @@ export default function AdminHospitalsPage() {
 
       {/* Modal Form */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
-          <div className="bg-white rounded shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-line">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40  px-4">
+          <div className="bg-surface rounded-modal w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-line">
             <div className="flex items-center justify-between p-5 border-b border-line bg-page">
               <h2 className="font-bold text-ink text-lg">{editingId ? 'Ubah Rumah Sakit' : 'Tambah Rumah Sakit'}</h2>
-              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="text-muted hover:text-muted rounded p-1 cursor-pointer hover:bg-line">
+              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="min-h-[44px] text-muted hover:text-muted rounded-control p-1 cursor-pointer hover:bg-brand-soft min-w-[44px]">
                 <X size={18} />
               </button>
             </div>
@@ -253,7 +253,7 @@ export default function AdminHospitalsPage() {
                 <input 
                   required type="text" name="name" value={formData.name} onChange={handleChange}
                   placeholder="Misal: RS Siloam Kebon Jeruk"
-                  className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                  className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -261,7 +261,7 @@ export default function AdminHospitalsPage() {
                 <input 
                   required type="text" name="city" value={formData.city} onChange={handleChange}
                   placeholder="Misal: Jakarta Barat"
-                  className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                  className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -269,29 +269,29 @@ export default function AdminHospitalsPage() {
                 <textarea 
                   name="address" value={formData.address} onChange={handleChange} rows={3}
                   placeholder="Alamat detail rumah sakit"
-                  className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm resize-none"
+                  className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base resize-none"
                 />
               </div>
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm font-semibold text-muted uppercase tracking-wider">Koordinat untuk Jarak Pencarian Mitra</label>
-                <input type="url" value={mapsLink} onChange={(e) => setMapsLink(e.target.value)} placeholder="Tempel tautan Google Maps rumah sakit" className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm" />
+                <input type="url" value={mapsLink} onChange={(e) => setMapsLink(e.target.value)} placeholder="Tempel tautan Google Maps rumah sakit" className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base" />
                 <div className="flex gap-2">
-                  <button type="button" onClick={handleApplyMapsLink} className="flex-1 py-1.5 text-sm font-medium text-ink bg-white border border-line rounded hover:bg-page transition-colors cursor-pointer">Ambil Koordinat dari Tautan</button>
-                  <button type="button" onClick={handleUseMyLocation} className="flex-1 py-1.5 text-sm font-medium text-ink bg-white border border-line rounded hover:bg-page transition-colors cursor-pointer">Pakai Lokasi Saya Sekarang</button>
+                  <button type="button" onClick={handleApplyMapsLink} className="min-h-[44px] flex-1 py-1.5 text-sm font-medium text-ink bg-surface border border-line rounded-full hover:bg-page transition-colors cursor-pointer">Ambil Koordinat dari Tautan</button>
+                  <button type="button" onClick={handleUseMyLocation} className="min-h-[44px] flex-1 py-1.5 text-sm font-medium text-ink bg-surface border border-line rounded-full hover:bg-page transition-colors cursor-pointer">Pakai Lokasi Saya Sekarang</button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                  <input type="number" step="any" name="latitude" value={formData.latitude} onChange={handleChange} placeholder="Lintang, contoh -6,7948" aria-label="Koordinat lintang" className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm" />
-                  <input type="number" step="any" name="longitude" value={formData.longitude} onChange={handleChange} placeholder="Bujur, contoh 110,8417" aria-label="Koordinat bujur" className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm" />
+                  <input type="number" step="any" name="latitude" value={formData.latitude} onChange={handleChange} placeholder="Lintang, contoh -6,7948" aria-label="Koordinat lintang" className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base" />
+                  <input type="number" step="any" name="longitude" value={formData.longitude} onChange={handleChange} placeholder="Bujur, contoh 110,8417" aria-label="Koordinat bujur" className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base" />
                 </div>
                 <p className="text-[13px] text-muted">Opsional. Bila diisi, jarak mitra ke RS dihitung untuk auto-dispatch. Link pendek goo.gl: buka dulu di browser, salin link panjangnya.</p>
               </div>
 
               <div className="flex items-center gap-3 mt-4 pt-4 border-t border-line">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-2 text-sm font-medium text-ink bg-white border border-line rounded hover:bg-page transition-colors cursor-pointer">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="min-h-[44px] flex-1 py-2 text-sm font-medium text-ink bg-surface border border-line rounded-full hover:bg-page transition-colors cursor-pointer">
                   Batal
                 </button>
-                <button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium text-white bg-ink border border-ink rounded hover:bg-blue-900 transition-colors disabled:opacity-50 cursor-pointer">
+                <button type="submit" disabled={isSubmitting} className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium text-white bg-brand border border-brand rounded-full hover:bg-brand-strong transition-colors disabled:opacity-50 cursor-pointer">
                   {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                   Simpan
                 </button>

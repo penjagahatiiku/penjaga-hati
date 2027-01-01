@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { theme } from '../theme/colors';
 import { submitReview } from '../utils/orders';
 
 interface ReviewFormProps {
@@ -51,11 +51,11 @@ export default function ReviewForm({ orderId, mitraId, userId, onSuccess }: Revi
 
       <View style={styles.starsRow}>
         {[1, 2, 3, 4, 5].map((star) => (
-          <TouchableOpacity key={star} onPress={() => setRating(star)} activeOpacity={0.7}>
+          <TouchableOpacity key={star} onPress={() => setRating(star)} activeOpacity={0.7} style={styles.starBtn} accessibilityRole="button" accessibilityLabel={`Beri ${star} bintang`}>
             <Ionicons
               name={star <= rating ? 'star' : 'star-outline'}
               size={36}
-              color={star <= rating ? '#F59E0B' : colors.gray300}
+              color={star <= rating ? theme.focus : theme.line}
             />
           </TouchableOpacity>
         ))}
@@ -67,7 +67,7 @@ export default function ReviewForm({ orderId, mitraId, userId, onSuccess }: Revi
         value={comment}
         onChangeText={setComment}
         placeholder="Ceritakan pengalaman Anda..."
-        placeholderTextColor="#94A3B8"
+        placeholderTextColor={theme.muted}
         multiline
         numberOfLines={4}
         maxLength={500}
@@ -93,14 +93,15 @@ export default function ReviewForm({ orderId, mitraId, userId, onSuccess }: Revi
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.white, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: colors.border },
-  title: { fontSize: 16, fontWeight: '900', color: colors.textDark },
-  subtitle: { fontSize: 13, color: colors.textLight, marginTop: 4 },
+  card: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 20 },
+  title: { fontSize: 17, fontWeight: '800', color: theme.ink },
+  subtitle: { fontSize: 14, lineHeight: 20, color: theme.muted, marginTop: 4 },
+  starBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   starsRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 16 },
-  ratingLabel: { textAlign: 'center', marginTop: 8, fontSize: 13, fontWeight: '600', color: colors.primaryDark },
-  textArea: { marginTop: 16, minHeight: 90, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, fontSize: 14, color: colors.textDark, textAlignVertical: 'top', backgroundColor: '#F8FAFC' },
-  counter: { textAlign: 'right', fontSize: 11, color: colors.textLight, marginTop: 4 },
-  submitBtn: { marginTop: 12, height: 48, borderRadius: 12, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  ratingLabel: { textAlign: 'center', marginTop: 8, fontSize: 14, fontWeight: '700', color: theme.brandDeep },
+  textArea: { marginTop: 16, minHeight: 96, borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, padding: 14, fontSize: 16, color: theme.ink, textAlignVertical: 'top', backgroundColor: theme.surface },
+  counter: { textAlign: 'right', fontSize: 12, color: theme.muted, marginTop: 4 },
+  submitBtn: { marginTop: 12, minHeight: theme.buttonPrimaryHeight, borderRadius: theme.radiusPill, backgroundColor: theme.brand, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   submitBtnDisabled: { opacity: 0.6 },
-  submitText: { color: '#FFF', fontWeight: 'bold', fontSize: 14 },
+  submitText: { color: theme.surface, fontWeight: '800', fontSize: 15 },
 });

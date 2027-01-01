@@ -37,7 +37,7 @@ export default function LupaPasswordPage() {
       intro="Masukkan email akun Anda. Kami mengirim tautan untuk membuat kata sandi baru."
     >
       {sent ? (
-        <div role="status" className="rounded-card bg-brand-soft px-4 py-3 text-[15px] leading-relaxed text-ink">
+        <div role="status" className="rounded-card bg-brand-soft px-4 py-3 text-base leading-relaxed text-ink">
           <p>
             Bila email tersebut terdaftar, tautan atur ulang kata sandi sudah dikirim.
             Periksa kotak masuk dan folder spam, lalu buka tautannya sebelum kedaluwarsa.
@@ -51,7 +51,7 @@ export default function LupaPasswordPage() {
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>
-            <label htmlFor="email" className="mb-1 block text-sm font-semibold text-ink">
+            <label htmlFor="email" className="mb-1 block text-base font-bold text-ink">
               Email
             </label>
             <input
@@ -69,7 +69,7 @@ export default function LupaPasswordPage() {
           <button type="submit" disabled={sending} className={authPrimaryButtonClass}>
             {sending ? 'Mengirim tautan...' : 'Kirim Tautan Atur Ulang'}
           </button>
-          <p className="text-sm text-muted">
+          <p className="text-base text-muted">
             Ingat kata sandi Anda?{' '}
             <Link href="/auth/login" className="font-semibold text-brand-strong underline">
               Masuk

@@ -40,12 +40,12 @@ export default function GoogleButton({ label = "Masuk dengan Google" }: { label?
         type="button"
         onClick={handleGoogle}
         disabled={loading}
-        className={buttonClass("secondary", "min-h-[48px] w-full")}
+        className={buttonClass("secondary", "min-h-[52px] w-full")}
       >
         {loading ? "Menghubungkan ke Google..." : label}
       </button>
       {error ? (
-        <p role="alert" className="mt-2 text-sm font-medium text-danger">
+        <p role="alert" className="mt-2 text-base font-semibold text-danger">
           {error}
         </p>
       ) : null}

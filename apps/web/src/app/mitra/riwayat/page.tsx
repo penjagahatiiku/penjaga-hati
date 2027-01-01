@@ -11,6 +11,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
+import { SegmentBar } from "@/components/ui/SegmentBar";
 import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
 import { HakSegmenRincian, rincianHakSegmen } from "@/components/mitra/HakSegmenRincian";
 import { deriveSegmentDisplayStatus } from "@penjaga-hati/utils";
@@ -166,7 +167,7 @@ export default function MitraRiwayatPage() {
                   ? Number(order.mitra_earnings)
                   : null;
             return (
-              <article key={order.id} className="rounded-card border border-line bg-surface p-5">
+              <article key={order.id} className="rounded-hero border border-line bg-surface p-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-bold text-ink">
                     {order.patient_name ?? "Pasien"}{order.patient_age ? `, ${order.patient_age} tahun` : ""}
@@ -185,6 +186,19 @@ export default function MitraRiwayatPage() {
                   {segments.length ? ` · ${segments.reduce((sum, seg) => sum + jamSegmen(seg), 0).toLocaleString("id-ID", { maximumFractionDigits: 1 })} jam shift` : ""}
                 </p>
                 {segments.length ? (
+                  <div className="mt-3">
+                    <SegmentBar
+                      segments={segments.map((seg) => ({
+                        id: `${order.id}-${seg.segment_index}`,
+                        startsAt: seg.starts_at,
+                        endsAt: seg.ends_at,
+                        mitraName: "Anda",
+                        status: deriveSegmentDisplayStatus({ segmentStatus: seg.status, orderStatus: order.status, startsAt: seg.starts_at }),
+                      }))}
+                    />
+                  </div>
+                ) : null}
+                {segments.length ? (
                   <ul className="mt-2 flex flex-col gap-1">
                     {segments.map((seg) => (
                       <li key={seg.segment_index} className="flex flex-wrap items-center gap-2 text-base text-muted">
@@ -199,7 +213,7 @@ export default function MitraRiwayatPage() {
                     ))}
                   </ul>
                 ) : null}
-                <div className="mt-3 rounded-control bg-page p-4">
+                <div className="mt-3 rounded-tile bg-brand-tint p-4">
                   {review ? (
                     <>
                       <p className="text-base font-bold text-ink">Ulasan {review.rating} dari 5</p>

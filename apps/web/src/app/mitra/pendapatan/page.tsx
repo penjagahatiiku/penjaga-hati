@@ -373,7 +373,7 @@ export default function MitraPendapatanPage() {
 
       {showWithdraw ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="tarik-judul">
-          <div ref={withdrawDialogRef} className="w-full max-w-md rounded-modal bg-surface p-6 shadow-xl">
+          <div ref={withdrawDialogRef} className="w-full max-w-md rounded-modal bg-surface p-6 ">
             <h2 id="tarik-judul" className="text-lg font-bold text-ink">Tarik Saldo</h2>
             <dl className="mt-3 space-y-2 text-base text-muted">
               <div className="flex justify-between gap-3"><dt>Saldo bisa ditarik</dt><dd className="font-bold text-ink">{formatRupiah(saldo)}</dd></div>

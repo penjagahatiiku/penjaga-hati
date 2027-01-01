@@ -24,6 +24,7 @@ import {
   SegmentStatusBadge,
 } from "@/components/ui/StatusBadge";
 import { Timeline, type TimelineStep } from "@/components/ui/Timeline";
+import { SegmentBar } from "@/components/ui/SegmentBar";
 import CustomerNav from "@/components/user/CustomerNav";
 import { waAdminHref } from "@/config/whatsapp";
 import { formatRupiah, formatTanggalJamWib, formatTanggalWib } from "@/lib/format";
@@ -58,7 +59,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-wrap justify-between gap-2 py-2">
       <dt className="text-base text-muted">{label}</dt>
-      <dd className="text-right text-base font-semibold text-ink">{value}</dd>
+      <dd className="min-w-0 text-right text-base font-bold break-words text-ink">{value}</dd>
     </div>
   );
 }
@@ -243,10 +244,10 @@ export default async function OrderDetailPage({
             </p>
 
             <div className="mt-2 flex flex-col gap-3">
-              <h1 className="text-[28px] leading-[1.25] font-bold text-ink">
+              <h1 className="text-[32px] leading-[1.15] font-extrabold text-ink">
                 Pesanan #{order.order_number}
               </h1>
-              <p className="flex flex-wrap items-center gap-3 text-lg font-bold text-ink">
+              <p className="flex flex-wrap items-center gap-3 text-xl font-extrabold text-ink">
                 {orderStatusLabel(displayStatus)}
                 <OrderStatusBadge status={displayStatus} />
               </p>
@@ -266,10 +267,10 @@ export default async function OrderDetailPage({
             {/* Di HP panel Tindakan tampil tepat di bawah ringkasan status
                 (order-1), bukan terkubur di dasar halaman (audit UI 31 Des
                 T4); di layar lebar ia tetap kolom kanan di bawah pembayaran. */}
-            <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+            <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[repeat(3,minmax(0,1fr))]">
               <div className="order-2 flex flex-col gap-6 xl:order-none xl:col-span-2 xl:row-span-2">
-                <section aria-labelledby="pasien-judul" className="rounded-card border border-line bg-surface px-5 py-5">
-                  <h2 id="pasien-judul" className="text-lg font-bold text-ink">
+                <section aria-labelledby="pasien-judul" className="min-w-0 rounded-card border border-line bg-surface px-5 py-5">
+                  <h2 id="pasien-judul" className="text-xl font-extrabold text-ink">
                     Pasien, rumah sakit, dan jadwal
                   </h2>
                   <dl className="mt-2 divide-y divide-line">
@@ -305,10 +306,25 @@ export default async function OrderDetailPage({
                   ) : null}
                 </section>
 
-                <section aria-labelledby="shift-judul" className="rounded-card border border-line bg-surface px-5 py-5">
-                  <h2 id="shift-judul" className="text-lg font-bold text-ink">
+                <section aria-labelledby="shift-judul" className="min-w-0 rounded-hero border-2 border-brand bg-surface px-5 py-5">
+                  <h2 id="shift-judul" className="text-xl font-extrabold text-ink">
                     Timeline shift dan mitra
                   </h2>
+                  {segments.length > 0 ? (
+                    <div className="mt-4">
+                      <SegmentBar
+                        segments={segments.map((segment) => ({
+                          id: segment.id,
+                          startsAt: segment.starts_at,
+                          endsAt: segment.ends_at,
+                          mitraName: segment.mitra_id
+                            ? mitraNames.get(segment.mitra_id) ?? null
+                            : null,
+                          status: displayStatusOf(segment),
+                        }))}
+                      />
+                    </div>
+                  ) : null}
                   {segments.length === 0 ? (
                     <div className="mt-4">
                       <EmptyState
@@ -363,11 +379,11 @@ export default async function OrderDetailPage({
                 </section>
 
                 {photos.length > 0 ? (
-                  <section aria-labelledby="foto-judul" className="rounded-card border border-line bg-surface px-5 py-5">
-                    <h2 id="foto-judul" className="text-lg font-bold text-ink">
+                  <section aria-labelledby="foto-judul" className="min-w-0 rounded-card border border-line bg-surface px-5 py-5">
+                    <h2 id="foto-judul" className="text-xl font-extrabold text-ink">
                       Foto bukti pendampingan
                     </h2>
-                    <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <ul className="mt-4 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))]">
                       {photos.map((photo) =>
                         photo.photo_url ? (
                           <li key={photo.id}>
@@ -377,15 +393,15 @@ export default async function OrderDetailPage({
                                 alt={`Foto bukti ${photo.step || "pendampingan"}${photo.created_at ? `, ${formatTanggalJamWib(photo.created_at)}` : ""}`}
                                 width={320}
                                 height={240}
-                                className="h-36 w-full rounded-card border border-line object-cover"
+                                className="h-36 w-full rounded-tile border border-line object-cover"
                                 unoptimized
                               />
                             </a>
-                            <p className="mt-1 text-sm text-muted">
+                            <p className="mt-1 text-base text-muted">
                               {photo.step || "Foto bukti"}
                               {photo.created_at ? ` · ${formatTanggalJamWib(photo.created_at)}` : ""}
                             </p>
-                            {photo.notes ? <p className="text-sm text-muted">{photo.notes}</p> : null}
+                            {photo.notes ? <p className="text-base text-muted">{photo.notes}</p> : null}
                           </li>
                         ) : null,
                       )}
@@ -394,8 +410,8 @@ export default async function OrderDetailPage({
                 ) : null}
 
                 {order.status === "completed" ? (
-                  <section aria-labelledby="ulasan-judul" className="rounded-card border border-line bg-surface px-5 py-5">
-                    <h2 id="ulasan-judul" className="text-lg font-bold text-ink">
+                  <section aria-labelledby="ulasan-judul" className="min-w-0 rounded-card border border-line bg-surface px-5 py-5">
+                    <h2 id="ulasan-judul" className="text-xl font-extrabold text-ink">
                       Ulasan
                     </h2>
                     {review ? (
@@ -410,12 +426,12 @@ export default async function OrderDetailPage({
                         {review.comment ? (
                           <p className="mt-2 text-base leading-relaxed text-ink">{review.comment}</p>
                         ) : null}
-                        <p className="mt-2 text-sm text-muted">
+                        <p className="mt-2 text-base text-muted">
                           Dikirim {formatTanggalWib(review.created_at)}
                         </p>
                         {review.admin_response ? (
-                          <div className="mt-4 rounded-card bg-brand-soft px-4 py-3">
-                            <p className="text-sm font-bold text-brand-strong">Tanggapan Admin</p>
+                          <div className="mt-4 rounded-tile bg-brand-tint px-4 py-3">
+                            <p className="text-base font-extrabold text-brand-strong">Tanggapan Admin</p>
                             <p className="mt-1 text-base leading-relaxed text-ink">{review.admin_response}</p>
                           </div>
                         ) : null}
@@ -429,8 +445,8 @@ export default async function OrderDetailPage({
                 ) : null}
               </div>
 
-              <section aria-labelledby="uang-judul" className="order-3 self-start rounded-card border border-line bg-surface px-5 py-5 xl:order-none">
-                <h2 id="uang-judul" className="text-lg font-bold text-ink">
+              <section aria-labelledby="uang-judul" className="order-3 min-w-0 self-start rounded-card border border-line bg-surface px-5 py-5 xl:order-none">
+                <h2 id="uang-judul" className="text-xl font-extrabold text-ink">
                   Pembayaran dan refund
                 </h2>
                 <dl className="mt-2">
@@ -442,9 +458,9 @@ export default async function OrderDetailPage({
                     <dt className="text-base text-muted">Biaya layanan</dt>
                     <dd className="text-base font-semibold text-ink">Sudah termasuk harga paket</dd>
                   </div>
-                  <div className="mt-1 flex flex-wrap justify-between gap-2 border-t border-line pt-3">
-                    <dt className="text-base font-bold text-ink">Total</dt>
-                    <dd className="text-lg font-bold text-brand-strong">{formatRupiah(totalPrice)}</dd>
+                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2 rounded-tile bg-brand-tint px-3 py-3">
+                    <dt className="text-base font-extrabold text-ink">Total</dt>
+                    <dd className="text-[24px] leading-tight font-extrabold text-brand-strong">{formatRupiah(totalPrice)}</dd>
                   </div>
                 </dl>
                 <div className="mt-4 flex flex-col gap-3">
@@ -471,7 +487,7 @@ export default async function OrderDetailPage({
                     </p>
                   ) : null}
                   {cancellation ? (
-                    <div className="rounded-card bg-page px-4 py-3">
+                    <div className="rounded-tile bg-brand-tint px-4 py-3">
                       <p className="flex flex-wrap items-center gap-2 text-base text-ink">
                         Status refund{" "}
                         <RefundStatusBadge status={cancellation.refund_status} />
@@ -481,7 +497,7 @@ export default async function OrderDetailPage({
                         <strong>{formatRupiah(cancellation.refund_amount)}</strong>
                       </p>
                       {cancellation.cancelled_at ? (
-                        <p className="mt-1 text-sm text-muted">
+                        <p className="mt-1 text-base text-muted">
                           Dibatalkan {formatTanggalJamWib(cancellation.cancelled_at)}
                           {cancellation.refund_processed_at
                             ? `, refund terkirim ${formatTanggalJamWib(cancellation.refund_processed_at)}`
@@ -490,10 +506,10 @@ export default async function OrderDetailPage({
                         </p>
                       ) : null}
                       {cancellation.reason ? (
-                        <p className="mt-1 text-sm text-muted">Alasan: {cancellation.reason}</p>
+                        <p className="mt-1 text-base text-muted">Alasan: {cancellation.reason}</p>
                       ) : null}
                       {cancellation.refund_proof_path ? (
-                        <p className="mt-1 text-sm text-muted break-all">Referensi bukti refund: {cancellation.refund_proof_path}</p>
+                        <p className="mt-1 text-base text-muted break-all">Referensi bukti refund: {cancellation.refund_proof_path}</p>
                       ) : null}
                     </div>
                   ) : order.status === "cancelled" ? (
@@ -505,8 +521,8 @@ export default async function OrderDetailPage({
                 </div>
               </section>
 
-              <section aria-labelledby="tindakan-judul" className="order-1 self-start rounded-card border border-line bg-surface px-5 py-5 xl:order-none">
-                <h2 id="tindakan-judul" className="text-lg font-bold text-ink">
+              <section aria-labelledby="tindakan-judul" className="order-1 min-w-0 self-start rounded-card border border-line bg-surface px-5 py-5 xl:order-none">
+                <h2 id="tindakan-judul" className="text-xl font-extrabold text-ink">
                   Tindakan
                 </h2>
                 <div className="mt-4 flex flex-col gap-3">
@@ -540,7 +556,7 @@ export default async function OrderDetailPage({
                   {order.status === "completed" || order.status === "in_progress" || order.status === "service_done" ? (
                     <ReportProblemButton orderId={order.id} />
                   ) : null}
-                  <p className="text-sm leading-relaxed text-muted">
+                  <p className="text-base leading-relaxed text-muted">
                     Jam layanan dan jam dukungan pelanggan menunggu keputusan pemilik.
                   </p>
                 </div>
@@ -549,7 +565,9 @@ export default async function OrderDetailPage({
           </div>
         </div>
       </main>
-      <Footer />
+      <div className="bg-brand-deep pb-28 lg:pb-0">
+        <Footer />
+      </div>
     </>
   );
 }

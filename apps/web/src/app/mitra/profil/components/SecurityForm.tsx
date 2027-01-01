@@ -36,7 +36,7 @@ export default function SecurityForm({ password, confirmPassword, onPasswordChan
         autoComplete="new-password"
       />
       <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-base text-ink">
-        <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="h-5 w-5 accent-[#0E6B5C]" />
+        <input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} className="h-5 w-5 accent-brand" />
         Tampilkan kata sandi
       </label>
       <Button type="submit" disabled={isSubmitting} className="w-full">

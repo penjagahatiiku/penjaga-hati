@@ -278,10 +278,10 @@ function BookingForm() {
           {created ? (
             <section
               aria-labelledby="terkirim-judul"
-              className="mx-auto max-w-[640px] rounded-card border border-line bg-surface px-5 py-8 sm:px-8"
+              className="mx-auto max-w-[640px] rounded-hero border border-line bg-surface px-5 py-8 sm:px-8"
             >
               <OrderStatusBadge status="verifying_payment" />
-              <h1 id="terkirim-judul" className="mt-4 text-2xl font-bold text-ink">
+              <h1 id="terkirim-judul" className="mt-4 text-[28px] leading-tight font-extrabold text-ink">
                 Pembayaran Sedang Diverifikasi
               </h1>
               <p className="mt-3 text-base leading-relaxed text-muted">
@@ -329,7 +329,7 @@ function BookingForm() {
             <>
               <BookingStepIndicator step={step} />
               <div className="mt-6 flex flex-col gap-6 lg:flex-row">
-                <div className="min-w-0 flex-1 rounded-card border border-line bg-surface px-5 py-6 sm:px-8">
+                <div className="min-w-0 flex-1 rounded-hero border border-line bg-surface px-5 py-6 sm:px-8">
                   {step === 1 ? (
                     <PatientDetailsStep
                       formData={formData}

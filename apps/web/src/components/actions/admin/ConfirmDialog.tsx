@@ -83,7 +83,7 @@ export default function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
-        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-card border border-line bg-white p-6 shadow-xl sm:rounded-card"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-card border border-line bg-surface p-6  sm:rounded-card"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 id={titleId} className="text-lg font-bold text-ink">{title}</h2>
@@ -95,7 +95,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={pending}
-            className="inline-flex min-h-[48px] items-center justify-center rounded-control border border-line bg-surface px-5 text-base font-semibold text-ink hover:bg-brand-soft disabled:opacity-50"
+            className="inline-flex min-h-[48px] items-center justify-center rounded-full border border-line bg-surface px-5 text-base font-semibold text-ink hover:bg-brand-soft disabled:opacity-50"
           >
             Batal
           </button>
@@ -103,7 +103,7 @@ export default function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={pending || confirmDisabled}
-            className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-control px-5 text-base font-semibold text-white disabled:opacity-50 ${
+            className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full px-5 text-base font-semibold text-white disabled:opacity-50 ${
               danger ? "bg-danger hover:bg-danger/90" : "bg-brand hover:bg-brand-strong"
             }`}
           >

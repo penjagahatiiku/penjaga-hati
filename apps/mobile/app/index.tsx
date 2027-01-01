@@ -19,7 +19,7 @@ import ChatScreen from '../src/screens/ChatScreen';
 import RegisterScreen from '../src/screens/RegisterScreen';
 import NotificationSheet from '../src/components/NotificationSheet';
 import PenjagaHatiAssistant from '../src/components/PenjagaHatiAssistant';
-import { colors } from '../src/theme/colors';
+import { colors, theme } from '../src/theme/colors';
 import { officialWhatsAppUrl } from '../src/config/official';
 import { fetchNotifications, AppNotification } from '../src/utils/notifications';
 import { ACTIVE_ORDER_STATUSES } from '@penjaga-hati/utils';
@@ -28,13 +28,12 @@ WebBrowser.maybeCompleteAuthSession();
 
 // Nomor CS resmi dari config; null berarti tombol WhatsApp disembunyikan.
 const WHATSAPP_URL = officialWhatsAppUrl();
-type Tab = 'home' | 'booking' | 'activity' | 'profile';
+type Tab = 'home' | 'booking' | 'activity' | 'directory' | 'profile';
 
 export default function MobileApp() {
   const { session, role, isLoading, signOut } = useAuth();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('home');
-  const [showDirectory, setShowDirectory] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [activeOrder, setActiveOrder] = useState<any>(null);
   const [notifVisible, setNotifVisible] = useState(false);
@@ -88,10 +87,6 @@ export default function MobileApp() {
   if (role === 'mitra') return <View style={styles.app}><MitraMobileScreen userId={session.user.id} onLogout={signOut} /></View>;
   if (role && role !== 'user') return <RoleNotice role={role} onLogout={signOut} />;
 
-  if (showDirectory) {
-    return <View style={styles.app}><MitraDirectoryScreen onBack={() => setShowDirectory(false)} /></View>;
-  }
-
   // Chat hanya relevan bila ada pesanan aktif dengan mitra yang sudah ditugaskan.
   if (showChat && activeOrder?.id) {
     return (
@@ -122,6 +117,8 @@ export default function MobileApp() {
       onOpenChat={activeOrder?.mitra_id || activeOrder?.mitras ? () => setShowChat(true) : undefined}
       onRefresh={loadActiveOrder}
     />
+  ) : tab === 'directory' ? (
+    <MitraDirectoryScreen onBack={() => setTab('home')} />
   ) : tab === 'profile' ? (
     <UserProfileScreen userId={session.user.id} onLogout={signOut} />
   ) : (
@@ -131,15 +128,16 @@ export default function MobileApp() {
       onNavigateToBooking={() => setTab('booking')}
       onNavigateToTracking={() => setTab('activity')}
       onNavigateToWhatsApp={WHATSAPP_URL ? () => Linking.openURL(WHATSAPP_URL) : undefined}
-      onNavigateToDirectory={() => setShowDirectory(true)}
+      onNavigateToDirectory={() => setTab('directory')}
       onNavigateToProfile={() => setTab('profile')}
     />
   );
 
-  const tabs: { key: TabKey; icon: any; label: string }[] = [
+  const tabs: { key: TabKey; icon: any; label: string; center?: boolean; badge?: boolean }[] = [
     { key: 'home', icon: 'home', label: 'Beranda' },
-    { key: 'booking', icon: 'add-circle', label: 'Pesan' },
-    { key: 'activity', icon: 'pulse', label: 'Aktivitas' },
+    { key: 'activity', icon: 'pulse', label: 'Aktivitas', badge: !!activeOrder },
+    { key: 'booking', icon: 'add', label: 'Pesan', center: true },
+    { key: 'directory', icon: 'people', label: 'Mitra' },
     { key: 'profile', icon: 'person', label: 'Profil' },
   ];
 
@@ -147,6 +145,7 @@ export default function MobileApp() {
     home: 'Penjaga Hati',
     booking: 'Buat Pesanan',
     activity: 'Aktivitas Layanan',
+    directory: 'Mitra Pendamping',
     profile: 'Profil Saya',
   };
 
@@ -174,10 +173,7 @@ export default function MobileApp() {
         </View>
       </View>
       <View style={styles.content}>{content}</View>
-      <View>
-        {activeOrder && <View style={styles.activityBadge} />}
-        <BottomNav tabs={tabs} active={tab} onTab={(k) => setTab(k as Tab)} />
-      </View>
+      <BottomNav tabs={tabs} active={tab} onTab={(k) => setTab(k as Tab)} />
 
       <NotificationSheet
         visible={notifVisible}
@@ -281,13 +277,13 @@ function AuthScreen() {
       <View style={styles.authCard}>
         <Text style={styles.cardTitle}>Masuk ke akun</Text>
         <Text style={styles.label}>Alamat email</Text>
-        <View style={styles.inputWrap}><Ionicons name="mail-outline" size={19} color="#71817c" /><TextInput value={email} onChangeText={setEmail} placeholder="nama@email.com" autoCapitalize="none" keyboardType="email-address" style={styles.input} /></View>
+        <View style={styles.inputWrap}><Ionicons name="mail-outline" size={19} color={theme.muted} /><TextInput value={email} onChangeText={setEmail} placeholder="nama@email.com" autoCapitalize="none" keyboardType="email-address" style={styles.input} /></View>
         <Text style={styles.label}>Kata sandi</Text>
-        <View style={styles.inputWrap}><Ionicons name="lock-closed-outline" size={19} color="#71817c" /><TextInput value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry style={styles.input} /></View>
+        <View style={styles.inputWrap}><Ionicons name="lock-closed-outline" size={19} color={theme.muted} /><TextInput value={password} onChangeText={setPassword} placeholder="••••••••" secureTextEntry style={styles.input} /></View>
         <TouchableOpacity style={styles.forgotLink} onPress={() => { setForgotEmail(email); setForgotVisible(true); }}><Text style={styles.forgotText}>Lupa kata sandi?</Text></TouchableOpacity>
-        <TouchableOpacity style={[styles.primaryButton, busy && styles.disabled]} disabled={busy} onPress={login}><Text style={styles.primaryText}>{busy ? 'Mohon tunggu…' : 'Masuk dengan email'}</Text><Ionicons name="arrow-forward" size={18} color="#fff" /></TouchableOpacity>
+        <TouchableOpacity style={[styles.primaryButton, busy && styles.disabled]} disabled={busy} onPress={login}><Text style={styles.primaryText}>{busy ? 'Mohon tunggu…' : 'Masuk dengan email'}</Text><Ionicons name="arrow-forward" size={18} color={theme.surface} /></TouchableOpacity>
         <View style={styles.divider}><View style={styles.line}/><Text style={styles.or}>atau</Text><View style={styles.line}/></View>
-        <TouchableOpacity style={styles.googleButton} disabled={busy} onPress={googleLogin}><Ionicons name="logo-google" size={19} color="#182e2b"/><Text style={styles.googleText}>Lanjutkan dengan Google</Text></TouchableOpacity>
+        <TouchableOpacity style={styles.googleButton} disabled={busy} onPress={googleLogin}><Ionicons name="logo-google" size={19} color={theme.brandDeep}/><Text style={styles.googleText}>Lanjutkan dengan Google</Text></TouchableOpacity>
         <TouchableOpacity style={styles.registerLink} onPress={() => setMode('register')}><Text style={styles.registerText}>Belum punya akun? <Text style={styles.registerTextBold}>Daftar sekarang</Text></Text></TouchableOpacity>
       </View>
       <Text style={styles.privacy}>Dengan masuk, Anda menyetujui Ketentuan Layanan dan Kebijakan Privasi.</Text>
@@ -297,7 +293,7 @@ function AuthScreen() {
           <View style={styles.forgotSheet}>
             <Text style={styles.forgotTitle}>Atur Ulang Kata Sandi</Text>
             <Text style={styles.forgotDesc}>Masukkan email akun Anda. Kami akan mengirim tautan untuk membuat kata sandi baru.</Text>
-            <View style={styles.inputWrap}><Ionicons name="mail-outline" size={19} color="#71817c" /><TextInput value={forgotEmail} onChangeText={setForgotEmail} placeholder="nama@email.com" autoCapitalize="none" keyboardType="email-address" style={styles.input} /></View>
+            <View style={styles.inputWrap}><Ionicons name="mail-outline" size={19} color={theme.muted} /><TextInput value={forgotEmail} onChangeText={setForgotEmail} placeholder="nama@email.com" autoCapitalize="none" keyboardType="email-address" style={styles.input} /></View>
             <TouchableOpacity style={[styles.primaryButton, sendingReset && styles.disabled]} disabled={sendingReset} onPress={sendReset}><Text style={styles.primaryText}>{sendingReset ? 'Mengirim…' : 'Kirim Tautan'}</Text></TouchableOpacity>
             <TouchableOpacity style={styles.forgotCancel} onPress={() => setForgotVisible(false)}><Text style={styles.forgotCancelText}>Batal</Text></TouchableOpacity>
           </View>
@@ -309,7 +305,7 @@ function AuthScreen() {
 
 function RoleNotice({ role, onLogout }: { role: string; onLogout: () => Promise<void> }) {
   return <View style={styles.loading}>
-    <Ionicons name="laptop-outline" size={44} color="#168273" />
+    <Ionicons name="laptop-outline" size={44} color={theme.brand} />
     <Text style={styles.authTitle}>Portal {role}</Text>
     <Text style={styles.authSubtitle}>Akun ini dikelola melalui dashboard web.</Text>
     <TouchableOpacity style={styles.primaryButton} onPress={onLogout}><Text style={styles.primaryText}>Keluar</Text></TouchableOpacity>
@@ -317,49 +313,48 @@ function RoleNotice({ role, onLogout }: { role: string; onLogout: () => Promise<
 }
 
 const styles = StyleSheet.create({
-  app: { flex: 1, backgroundColor: '#f4f7f5' },
+  app: { flex: 1, backgroundColor: theme.page },
   content: { flex: 1 },
-  topBar: { paddingBottom: 12, paddingHorizontal: 18, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e6efeb', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topBar: { paddingBottom: 12, paddingHorizontal: 18, backgroundColor: theme.surface, borderBottomWidth: 1, borderBottomColor: theme.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   topBarLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  topLogoWrap: { width: 36, height: 36, borderRadius: 11, backgroundColor: '#f0f7f4', alignItems: 'center', justifyContent: 'center' },
-  topLogo: { width: 24, height: 24 },
-  topTitle: { fontSize: 17, fontWeight: '900', color: '#173b36', letterSpacing: -0.4 },
+  topLogoWrap: { width: 40, height: 40, borderRadius: 12, backgroundColor: theme.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  topLogo: { width: 26, height: 26 },
+  topTitle: { fontSize: 20, fontWeight: '800', color: theme.ink, letterSpacing: -0.4 },
   topBarActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  topBell: { width: 40, height: 40, borderRadius: 13, backgroundColor: '#f0f7f4', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#e6efeb' },
-  bellBadge: { position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#ef4444', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1.5, borderColor: '#fff' },
-  bellBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
-  activityBadge: { position: 'absolute', top: 12, right: '30%', width: 9, height: 9, borderRadius: 5, backgroundColor: '#ef4444', zIndex: 5 },
-  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: '#f4f7f5' },
-  authPage: { flex: 1, backgroundColor: '#edf5f1' },
-  authScroll: { flexGrow: 1, paddingHorizontal: 22, paddingTop: 72, paddingBottom: 36 },
-  brandMark: { width: 64, height: 64, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', shadowColor: '#086257', shadowOpacity: .18, shadowRadius: 16, elevation: 5 },
+  topBell: { width: 44, height: 44, borderRadius: theme.radiusPill, backgroundColor: theme.brandTint, alignItems: 'center', justifyContent: 'center' },
+  bellBadge: { position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1.5, borderColor: theme.surface },
+  bellBadgeText: { color: theme.surface, fontSize: 11, fontWeight: '800' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: theme.page },
+  authPage: { flex: 1, backgroundColor: theme.page },
+  authScroll: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 64, paddingBottom: 36 },
+  brandMark: { width: 64, height: 64, borderRadius: theme.radiusCard, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' },
   brandLogo: { width: 42, height: 42 },
-  eyebrow: { fontSize: 11, fontWeight: '900', letterSpacing: 2, color: '#168273', marginTop: 22 },
-  authTitle: { fontSize: 32, lineHeight: 39, fontWeight: '900', letterSpacing: -1.1, color: '#173b36', marginTop: 9 },
-  authSubtitle: { fontSize: 14, lineHeight: 21, color: '#647570', marginTop: 12, marginBottom: 24 },
-  authCard: { backgroundColor: '#fff', borderRadius: 25, padding: 20, borderWidth: 1, borderColor: '#dfeae6', shadowColor: '#153b34', shadowOpacity: .08, shadowRadius: 24, elevation: 3 },
-  cardTitle: { fontSize: 18, fontWeight: '800', color: '#173b36', marginBottom: 18 },
-  label: { fontSize: 12, fontWeight: '700', color: '#50645f', marginBottom: 7 },
-  inputWrap: { height: 52, borderWidth: 1, borderColor: '#d9e5e1', borderRadius: 14, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, marginBottom: 15, backgroundColor: '#fbfdfc' },
-  input: { flex: 1, fontSize: 15, color: '#173b36', marginLeft: 10 },
-  primaryButton: { minHeight: 52, borderRadius: 14, backgroundColor: '#168273', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22, marginTop: 4 },
-  primaryText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  eyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 1.6, color: theme.brand, marginTop: 22 },
+  authTitle: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.6, color: theme.ink, marginTop: 9 },
+  authSubtitle: { fontSize: 16, lineHeight: 24, color: theme.muted, marginTop: 12, marginBottom: 24 },
+  authCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 20 },
+  cardTitle: { fontSize: 20, fontWeight: '800', color: theme.ink, marginBottom: 18 },
+  label: { fontSize: 14, fontWeight: '700', color: theme.ink, marginBottom: 7 },
+  inputWrap: { minHeight: 52, borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, marginBottom: 15, backgroundColor: theme.surface },
+  input: { flex: 1, fontSize: 16, color: theme.ink, marginLeft: 10, minHeight: 48 },
+  primaryButton: { minHeight: theme.buttonPrimaryHeight, borderRadius: theme.radiusPill, backgroundColor: theme.brand, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22, marginTop: 4 },
+  primaryText: { color: theme.surface, fontSize: 16, fontWeight: '800' },
   disabled: { opacity: .6 },
   divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 17 },
-  line: { flex: 1, height: 1, backgroundColor: '#e3ebe8' },
-  or: { fontSize: 12, color: '#879590' },
-  googleButton: { height: 52, borderRadius: 14, borderWidth: 1, borderColor: '#d9e5e1', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 },
-  googleText: { fontSize: 14, fontWeight: '700', color: '#233e39' },
-  registerLink: { marginTop: 18, alignItems: 'center' },
-  registerText: { fontSize: 13, color: '#647570' },
-  registerTextBold: { color: '#168273', fontWeight: '800' },
-  privacy: { fontSize: 11, lineHeight: 17, textAlign: 'center', color: '#82908c', marginTop: 18, paddingHorizontal: 16 },
-  forgotLink: { alignSelf: 'flex-end', marginTop: -6, marginBottom: 14 },
-  forgotText: { fontSize: 12, fontWeight: '700', color: '#168273' },
-  forgotOverlay: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
-  forgotSheet: { width: '100%', backgroundColor: '#fff', borderRadius: 22, padding: 22 },
-  forgotTitle: { fontSize: 18, fontWeight: '900', color: '#173b36' },
-  forgotDesc: { fontSize: 13, lineHeight: 19, color: '#647570', marginTop: 8, marginBottom: 18 },
-  forgotCancel: { marginTop: 14, alignItems: 'center' },
-  forgotCancelText: { fontSize: 13, fontWeight: '700', color: '#647570' },
+  line: { flex: 1, height: 1, backgroundColor: theme.line },
+  or: { fontSize: 13, color: theme.muted },
+  googleButton: { minHeight: theme.buttonPrimaryHeight, borderRadius: theme.radiusPill, borderWidth: 1.5, borderColor: theme.line, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 },
+  googleText: { fontSize: 15, fontWeight: '700', color: theme.ink },
+  registerLink: { marginTop: 10, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  registerText: { fontSize: 14, color: theme.muted },
+  registerTextBold: { color: theme.brandStrong, fontWeight: '800' },
+  privacy: { fontSize: 13, lineHeight: 19, textAlign: 'center', color: theme.muted, marginTop: 18, paddingHorizontal: 16 },
+  forgotLink: { alignSelf: 'flex-end', marginTop: -6, marginBottom: 8, minHeight: 44, justifyContent: 'center' },
+  forgotText: { fontSize: 14, fontWeight: '700', color: theme.brandStrong },
+  forgotOverlay: { flex: 1, backgroundColor: 'rgba(6,59,36,0.55)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
+  forgotSheet: { width: '100%', backgroundColor: theme.surface, borderRadius: theme.radiusModal, padding: 22 },
+  forgotTitle: { fontSize: 20, fontWeight: '800', color: theme.ink },
+  forgotDesc: { fontSize: 14, lineHeight: 21, color: theme.muted, marginTop: 8, marginBottom: 18 },
+  forgotCancel: { marginTop: 8, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  forgotCancelText: { fontSize: 14, fontWeight: '700', color: theme.muted },
 });

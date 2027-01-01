@@ -116,22 +116,22 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/owner/pesanan" className="text-sm text-muted hover:text-brand">Kembali ke Daftar Pesanan</Link>
+      <Link href="/owner/pesanan" className="min-h-[44px] inline-flex items-center text-sm text-muted hover:text-brand-strong">Kembali ke Daftar Pesanan</Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-ink tracking-tight">#{order.order_number ?? order.id.slice(0, 8).toUpperCase()}</h1>
+          <h1 className="text-2xl font-extrabold text-ink tracking-tight">#{order.order_number ?? order.id.slice(0, 8).toUpperCase()}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-base text-muted">
             Dibuat {wib(order.created_at)} WIB <OrderStatusBadge status={order.status} />
           </p>
         </div>
         <div className="text-right">
           <div className="text-[13px] uppercase tracking-wider text-muted">Total</div>
-          <div className="text-xl font-black text-ink">{rp(order.total_amount)}</div>
+          <div className="text-xl font-extrabold text-ink">{rp(order.total_amount)}</div>
         </div>
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <section className="rounded-2xl border border-line bg-white p-5 text-sm">
+        <section className="rounded-card border border-line bg-surface p-5 text-sm">
           <h2 className="font-bold text-ink mb-2">Customer dan Pasien</h2>
           <Row k="Customer" v={customer?.full_name ?? "-"} />
           <Row k="Kontak" v={customer?.phone ?? customer?.email ?? "-"} />
@@ -145,7 +145,7 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
           <Row k="Hak mitra tercatat" v={rp(order.mitra_earnings)} />
         </section>
 
-        <section className="rounded-2xl border border-line bg-white p-5 text-sm">
+        <section className="rounded-card border border-line bg-surface p-5 text-sm">
           <h2 className="font-bold text-ink mb-2">Pembayaran</h2>
           {(payments ?? []).length === 0 && <p className="text-muted">Belum ada pembayaran.</p>}
           {(payments ?? []).map((p: PaymentRow) => (
@@ -158,12 +158,12 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
               </div>
               <div className="flex items-center gap-3">
                 <span className="font-semibold">{rp(p.amount)}</span>
-                {p.proof_of_transfer_url && <a className="text-sm font-bold text-brand hover:underline" href={`/api/payments/${p.id}/proof`} target="_blank" rel="noreferrer">Lihat Bukti</a>}
+                {p.proof_of_transfer_url && <a className="min-h-[44px] inline-flex items-center text-sm font-bold text-brand-strong hover:underline" href={`/api/payments/${p.id}/proof`} target="_blank" rel="noreferrer">Lihat Bukti</a>}
               </div>
             </div>
           ))}
           {cancellation && (
-            <div className="mt-4 rounded-xl bg-danger-soft border border-line p-3 text-sm text-danger">
+            <div className="mt-4 rounded-tile bg-danger-soft border border-line p-3 text-sm text-danger">
               Pembatalan: {cancellation.reason} · Refund {cancellation.refund_status === "processed" ? "sudah terkirim" : cancellation.refund_status === "pending" ? "menunggu proses" : "belum tercatat"} sebesar {rp(cancellation.refund_amount)} ({wib(cancellation.cancelled_at)})
               {(cancellation as { refund_proof_path?: string | null }).refund_proof_path ? <div className="mt-1 break-all">Referensi bukti refund: {(cancellation as { refund_proof_path?: string | null }).refund_proof_path}</div> : null}
             </div>
@@ -172,7 +172,7 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
         </section>
       </div>
 
-      <section className="rounded-2xl border border-line bg-white p-5 text-sm">
+      <section className="rounded-card border border-line bg-surface p-5 text-sm">
         <h2 className="font-bold text-ink mb-3">Linimasa</h2>
         {(timeline ?? []).length === 0 && <p className="text-muted">Belum ada peristiwa tercatat.</p>}
         {(timeline ?? []).length > 0 ? (
@@ -206,7 +206,7 @@ export default async function OwnerOrderDetailPage({ params }: { params: Promise
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-line bg-white p-5 text-sm">
+      <section className="rounded-card border border-line bg-surface p-5 text-sm">
         <h2 className="font-bold text-ink mb-3">Sengketa</h2>
         {(disputes ?? []).length === 0 && <p className="text-muted">Tidak ada sengketa pada pesanan ini.</p>}
         {(disputes ?? []).map((d: DisputeRow) => (

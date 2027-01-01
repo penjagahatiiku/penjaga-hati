@@ -1,7 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Animated,
-  Easing,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,7 +9,7 @@ import {
   Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, tone } from '../theme/colors';
+import { colors, theme, tone } from '../theme/colors';
 import { supabase } from '../utils/supabase';
 import { orderStatusLabel } from '@penjaga-hati/utils';
 
@@ -29,12 +27,20 @@ interface UserHomeScreenProps {
 
 
 
-const SERVICES = [
-  { icon: 'bed-outline', title: 'Rawat Inap', desc: 'Pendamping siaga di kamar rawat inap.', tint: tone.tintMint, ink: colors.primaryDark },
-  { icon: 'accessibility-outline', title: 'Pendampingan Lansia', desc: 'Menemani dan membantu kebutuhan harian lansia, nonmedis.', tint: tone.tintBlue, ink: '#1D4ED8' },
-  { icon: 'heart-outline', title: 'Teman di Sisi Pasien', desc: 'Menemani pasien agar tidak merasa sendiri di rumah sakit.', tint: tone.tintPink, ink: '#BE185D' },
-  { icon: 'time-outline', title: 'Shift Bergantian', desc: 'Paket 12 dan 24 jam dipegang mitra bergantian per shift.', tint: tone.tintAmber, ink: '#B45309' },
+/**
+ * Empat ubin layanan Arah B (maksimal 4, tanpa banner): Pesan
+ * 8/12/24 jam dengan harga nyata dari service_packages (sumber
+ * yang sama dengan BookingScreen) plus Bantuan Admin.
+ */
+const PACKAGE_TILES = [
+  { hours: 8, icon: 'time-outline', title: 'Pesan 8 Jam', desc: 'Satu shift, satu mitra.' },
+  { hours: 12, icon: 'people-outline', title: 'Pesan 12 Jam', desc: 'Dua shift bergantian.' },
+  { hours: 24, icon: 'moon-outline', title: 'Pesan 24 Jam', desc: 'Tiga shift bergantian.' },
 ];
+
+function formatRupiah(n: number) {
+  return `Rp${n.toLocaleString('id-ID')}`;
+}
 
 /** Alur pemesanan sesuai proses aplikasi. */
 const STEPS = [
@@ -74,29 +80,6 @@ function greeting() {
   return 'Selamat malam';
 }
 
-/** Titik berdenyut untuk kartu pesanan aktif. */
-function PulseDot() {
-  const anim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(anim, { toValue: 1, duration: 850, easing: Easing.out(Easing.ease), useNativeDriver: true }),
-        Animated.timing(anim, { toValue: 0, duration: 850, easing: Easing.in(Easing.ease), useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [anim]);
-  const scale = anim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] });
-  const opacity = anim.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
-  return (
-    <View style={styles.pulseWrap}>
-      <Animated.View style={[styles.pulseRing, { transform: [{ scale }], opacity }]} />
-      <View style={styles.pulseCore} />
-    </View>
-  );
-}
-
 export default function UserHomeScreen({
   activeOrder,
   userName,
@@ -109,6 +92,7 @@ export default function UserHomeScreen({
   const [testimoni, setTestimoni] = useState<any[]>([]);
   const [profile, setProfile] = useState<{ full_name: string | null; avatar_url: string | null; email: string | null } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [packagePrices, setPackagePrices] = useState<Record<number, number>>({});
 
   const loadProfile = useCallback(async () => {
     const { data: sessionData } = await supabase.auth.getSession();
@@ -147,9 +131,27 @@ export default function UserHomeScreen({
     loadTestimoni();
   }, [loadTestimoni]);
 
+  const loadPackagePrices = useCallback(async () => {
+    const { data } = await supabase
+      .from('service_packages')
+      .select('duration_hours, customer_price')
+      .order('duration_hours');
+    const prices: Record<number, number> = {};
+    for (const row of data ?? []) {
+      const hours = Number(row.duration_hours);
+      const price = Number(row.customer_price);
+      if (hours > 0 && price > 0 && prices[hours] == null) prices[hours] = price;
+    }
+    setPackagePrices(prices);
+  }, []);
+
+  useEffect(() => {
+    loadPackagePrices();
+  }, [loadPackagePrices]);
+
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([loadProfile(), loadTestimoni()]);
+    await Promise.all([loadProfile(), loadTestimoni(), loadPackagePrices()]);
     setRefreshing(false);
   };
 
@@ -199,13 +201,9 @@ export default function UserHomeScreen({
           accessibilityRole="button"
           accessibilityLabel={`Pesanan aktif: ${statusLabel}. Ketuk untuk melacak.`}
         >
-          <View style={styles.liveGlowA} />
-          <View style={styles.liveGlowB} />
-
           <View style={styles.liveTopRow}>
             <View style={styles.liveChip}>
-              <PulseDot />
-              <Text style={styles.liveChipText}>PESANAN BERJALAN</Text>
+              <Text style={styles.liveChipText}>Pesanan berjalan</Text>
             </View>
             <Text style={styles.liveOrderNo}>#{activeOrder.order_number || '—'}</Text>
           </View>
@@ -219,13 +217,13 @@ export default function UserHomeScreen({
 
           <View style={styles.liveMetaRow}>
             <View style={styles.liveMeta}>
-              <Ionicons name="business-outline" size={13} color={tone.mintSoft} />
+              <Ionicons name="business-outline" size={13} color={theme.brandSoft} />
               <Text style={styles.liveMetaText} numberOfLines={1}>
                 {activeOrder.hospitals?.name || 'Rumah sakit'}
               </Text>
             </View>
             <View style={styles.liveMeta}>
-              <Ionicons name="person-outline" size={13} color={tone.mintSoft} />
+              <Ionicons name="person-outline" size={13} color={theme.brandSoft} />
               <Text style={styles.liveMetaText} numberOfLines={1}>
                 {activeOrder.patient_name || 'Pasien'}
               </Text>
@@ -234,17 +232,14 @@ export default function UserHomeScreen({
 
           <View style={styles.liveCta}>
             <Text style={styles.liveCtaText}>Lacak pesanan</Text>
-            <Ionicons name="arrow-forward" size={15} color={tone.heroDeep} />
+            <Ionicons name="arrow-forward" size={15} color={theme.brandDeep} />
           </View>
         </TouchableOpacity>
       ) : (
         <View style={styles.heroCard}>
-          <View style={styles.heroGlowA} />
-          <View style={styles.heroGlowB} />
-
           <View style={styles.heroBadge}>
-            <Ionicons name="shield-checkmark" size={12} color={tone.mintBright} />
-            <Text style={styles.heroBadgeText}>PENDAMPING TERVERIFIKASI</Text>
+            <Ionicons name="shield-checkmark" size={12} color={theme.brandDeep} />
+            <Text style={styles.heroBadgeText}>Pendamping terverifikasi</Text>
           </View>
 
           <Text style={styles.heroTitle}>
@@ -263,31 +258,53 @@ export default function UserHomeScreen({
           >
             <Text style={styles.heroBtnText}>Mulai Pesan</Text>
             <View style={styles.heroBtnIcon}>
-              <Ionicons name="arrow-forward" size={15} color={tone.onDark} />
+              <Ionicons name="arrow-forward" size={17} color={theme.brandDeep} />
             </View>
           </TouchableOpacity>
         </View>
       )}
 
-      {/* ── AKSI CEPAT ─────────────────────────────────── */}
-      <View style={styles.quickRow}>
-        <QuickAction icon="add-circle" label="Pesan Jaga" onPress={onNavigateToBooking} primary />
-        <QuickAction icon="people" label="Cari Mitra" onPress={onNavigateToDirectory} />
-        <QuickAction icon="pulse" label="Aktivitas" onPress={onNavigateToTracking} />
-      </View>
-
-      {/* ── LAYANAN ────────────────────────────────────── */}
-      <SectionHead eyebrow="Layanan" title="Yang bisa kami bantu" />
-      <View style={styles.serviceGrid}>
-        {SERVICES.map((s) => (
-          <View key={s.title} style={styles.serviceCard}>
-            <View style={[styles.serviceIcon, { backgroundColor: s.tint }]}>
-              <Ionicons name={s.icon as any} size={19} color={s.ink} />
+      {/* ── 4 UBIN LAYANAN ─────────────────────────────── */}
+      <SectionHead eyebrow="Layanan" title="Pesan pendamping" />
+      <View style={styles.tileGrid}>
+        {PACKAGE_TILES.map((t) => (
+          <TouchableOpacity
+            key={t.hours}
+            style={styles.tile}
+            onPress={onNavigateToBooking}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.title}${packagePrices[t.hours] ? `, ${formatRupiah(packagePrices[t.hours])}` : ''}`}
+          >
+            <View style={styles.tileIcon}>
+              <Ionicons name={t.icon as any} size={24} color={theme.brandStrong} />
             </View>
-            <Text style={styles.serviceTitle}>{s.title}</Text>
-            <Text style={styles.serviceDesc}>{s.desc}</Text>
-          </View>
+            <Text style={styles.tileTitle}>{t.title}</Text>
+            <Text style={styles.tileDesc}>{t.desc}</Text>
+            <Text style={styles.tilePrice}>
+              {packagePrices[t.hours] ? formatRupiah(packagePrices[t.hours]) : 'Harga tampil saat memesan'}
+            </Text>
+          </TouchableOpacity>
         ))}
+        <TouchableOpacity
+          style={[styles.tile, styles.tileHelp, !onNavigateToWhatsApp && styles.tileDisabled]}
+          onPress={onNavigateToWhatsApp}
+          disabled={!onNavigateToWhatsApp}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel="Bantuan admin lewat WhatsApp"
+          accessibilityState={{ disabled: !onNavigateToWhatsApp }}
+        >
+          <View style={[styles.tileIcon, styles.tileIconHelp]}>
+            <Ionicons name="chatbubbles-outline" size={24} color={theme.brandDeep} />
+          </View>
+          <Text style={[styles.tileTitle, styles.tileTitleHelp]}>Bantuan Admin</Text>
+          <Text style={[styles.tileDesc, styles.tileDescHelp]}>
+            {onNavigateToWhatsApp
+              ? 'Tanya lewat WhatsApp resmi.'
+              : 'Nomor bantuan belum tersedia di aplikasi.'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* ── CARA KERJA ─────────────────────────────────── */}
@@ -361,55 +378,8 @@ export default function UserHomeScreen({
         </>
       )}
 
-      {/* ── BANTUAN: tombol CS, hanya bila nomor resmi terkonfigurasi ──── */}
-      {onNavigateToWhatsApp ? (
-      <TouchableOpacity
-        style={styles.helpCard}
-        onPress={onNavigateToWhatsApp}
-        activeOpacity={0.9}
-        accessibilityRole="button"
-        accessibilityLabel="Hubungi layanan pelanggan lewat WhatsApp"
-      >
-        <View style={styles.helpIcon}>
-          <Ionicons name="logo-whatsapp" size={20} color={colors.primaryDark} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.helpTitle}>Butuh bantuan?</Text>
-          <Text style={styles.helpDesc}>Tim kami siap membantu lewat WhatsApp.</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={17} color={colors.textLight} />
-      </TouchableOpacity>
-      ) : null}
-
       <Text style={styles.footNote}>Penjaga Hati Indonesia</Text>
     </ScrollView>
-  );
-}
-
-function QuickAction({
-  icon,
-  label,
-  onPress,
-  primary,
-}: {
-  icon: any;
-  label: string;
-  onPress: () => void;
-  primary?: boolean;
-}) {
-  return (
-    <TouchableOpacity
-      style={styles.quickItem}
-      onPress={onPress}
-      activeOpacity={0.75}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <View style={[styles.quickIcon, primary && styles.quickIconPrimary]}>
-        <Ionicons name={icon} size={21} color={primary ? tone.onDark : colors.primaryDark} />
-      </View>
-      <Text style={styles.quickLabel}>{label}</Text>
-    </TouchableOpacity>
   );
 }
 
@@ -423,312 +393,206 @@ function SectionHead({ eyebrow, title }: { eyebrow: string; title: string }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 120 },
+  scroll: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 40, backgroundColor: theme.page },
 
   // Sapaan
-  greetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
-  greetSmall: { fontSize: 12.5, color: colors.textLight, fontWeight: '600' },
-  greetName: { fontSize: 21, fontWeight: '900', color: colors.textDark, letterSpacing: -0.6, marginTop: 2 },
+  greetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
+  greetSmall: { fontSize: 16, color: theme.muted, fontWeight: '600' },
+  greetName: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: theme.ink, letterSpacing: -0.6, marginTop: 2 },
   greetAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 15,
-    backgroundColor: colors.primaryLight,
-    borderWidth: 1,
-    borderColor: colors.border,
+    width: 48,
+    height: 48,
+    borderRadius: theme.radiusTile,
+    backgroundColor: theme.brandSoft,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  greetAvatarText: { fontSize: 17, fontWeight: '900', color: colors.primaryDark },
-  greetAvatarImage: { width: '100%', height: '100%', borderRadius: 14, overflow: 'hidden' },
-
-  // Kartu pesanan aktif
-  liveCard: {
-    backgroundColor: tone.heroDeep,
-    borderRadius: 26,
-    padding: 20,
     overflow: 'hidden',
-    shadowColor: tone.heroDeep,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.28,
-    shadowRadius: 22,
-    elevation: 8,
   },
-  liveGlowA: {
-    position: 'absolute',
-    top: -60,
-    right: -40,
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    backgroundColor: colors.primary,
-    opacity: 0.32,
+  greetAvatarText: { fontSize: 20, fontWeight: '800', color: theme.brandDeep },
+  greetAvatarImage: { width: '100%', height: '100%' },
+
+  // Kartu pesanan aktif: satu bidang hijau pekat, tanpa glow/gradien
+  liveCard: {
+    backgroundColor: theme.brandDeep,
+    borderRadius: theme.radiusHero,
+    padding: 20,
   },
-  liveGlowB: {
-    position: 'absolute',
-    bottom: -70,
-    left: -50,
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: tone.mintBright,
-    opacity: 0.1,
-  },
-  liveTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  liveTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   liveChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 999,
-    paddingLeft: 9,
-    paddingRight: 12,
+    backgroundColor: theme.brandSoft,
+    borderRadius: theme.radiusPill,
+    paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  liveChipText: { fontSize: 9.5, fontWeight: '900', color: tone.mintBright, letterSpacing: 1.1 },
-  liveOrderNo: { fontSize: 11, fontWeight: '800', color: tone.onDarkMuted },
-  liveStatus: { fontSize: 22, fontWeight: '900', color: tone.onDark, letterSpacing: -0.7, marginTop: 16 },
-  liveHint: { fontSize: 12.5, color: tone.onDarkMuted, marginTop: 5, lineHeight: 18 },
+  liveChipText: { fontSize: 13, fontWeight: '800', color: theme.brandDeep },
+  liveOrderNo: { fontSize: 13, fontWeight: '700', color: theme.brandSoft },
+  liveStatus: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: theme.surface, letterSpacing: -0.5, marginTop: 16 },
+  liveHint: { fontSize: 15, color: theme.brandSoft, marginTop: 6, lineHeight: 22 },
   liveTrack: {
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255,255,255,0.22)',
     marginTop: 16,
     overflow: 'hidden',
   },
-  liveTrackFill: { height: '100%', borderRadius: 3, backgroundColor: tone.mintBright },
+  liveTrackFill: { height: '100%', borderRadius: 4, backgroundColor: theme.brandSoft },
   liveMetaRow: { flexDirection: 'row', gap: 16, marginTop: 14 },
-  liveMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 },
-  liveMetaText: { fontSize: 11.5, color: tone.mintSoft, fontWeight: '600', flex: 1 },
+  liveMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
+  liveMetaText: { fontSize: 14, color: theme.brandSoft, fontWeight: '600', flex: 1 },
   liveCta: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    backgroundColor: tone.mintBright,
-    borderRadius: 15,
-    paddingVertical: 13,
+    minHeight: theme.buttonPrimaryHeight,
+    backgroundColor: theme.surface,
+    borderRadius: theme.radiusPill,
     marginTop: 18,
   },
-  liveCtaText: { fontSize: 13.5, fontWeight: '900', color: tone.heroDeep, letterSpacing: -0.2 },
+  liveCtaText: { fontSize: 16, fontWeight: '800', color: theme.brandDeep },
 
-  // Hero
+  // Hero ajakan pesan
   heroCard: {
-    backgroundColor: tone.heroDeep,
-    borderRadius: 26,
+    backgroundColor: theme.brandDeep,
+    borderRadius: theme.radiusHero,
     padding: 22,
-    overflow: 'hidden',
-    shadowColor: tone.heroDeep,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.28,
-    shadowRadius: 22,
-    elevation: 8,
-  },
-  heroGlowA: {
-    position: 'absolute',
-    top: -70,
-    right: -50,
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-    backgroundColor: colors.primary,
-    opacity: 0.35,
-  },
-  heroGlowB: {
-    position: 'absolute',
-    bottom: -80,
-    left: -60,
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    backgroundColor: tone.mintBright,
-    opacity: 0.09,
   },
   heroBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 999,
-    paddingHorizontal: 11,
+    backgroundColor: theme.brandSoft,
+    borderRadius: theme.radiusPill,
+    paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  heroBadgeText: { fontSize: 9.5, fontWeight: '900', color: tone.mintBright, letterSpacing: 1.1 },
-  heroTitle: { fontSize: 27, lineHeight: 33, fontWeight: '900', color: tone.onDark, letterSpacing: -1, marginTop: 16 },
-  heroDesc: { fontSize: 13, lineHeight: 20, color: tone.onDarkMuted, marginTop: 10 },
+  heroBadgeText: { fontSize: 13, fontWeight: '800', color: theme.brandDeep },
+  heroTitle: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: theme.surface, letterSpacing: -0.6, marginTop: 16 },
+  heroDesc: { fontSize: 16, lineHeight: 24, color: theme.brandSoft, marginTop: 10 },
+  // Tombol pesan: satu-satunya kuning di beranda.
   heroBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.primary,
-    borderRadius: 16,
-    paddingLeft: 18,
-    paddingRight: 6,
-    paddingVertical: 6,
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: theme.buttonPrimaryHeight,
+    backgroundColor: theme.accent,
+    borderRadius: theme.radiusPill,
+    paddingHorizontal: 22,
     marginTop: 20,
   },
-  heroBtnText: { fontSize: 14, fontWeight: '900', color: tone.onDark, letterSpacing: -0.2 },
-  heroBtnIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Aksi cepat
-  quickRow: { flexDirection: 'row', gap: 10, marginTop: 18 },
-  quickItem: {
-    flex: 1,
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 15,
-    alignItems: 'center',
-    gap: 9,
-  },
-  quickIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 15,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickIconPrimary: { backgroundColor: colors.primary },
-  quickLabel: { fontSize: 11.5, fontWeight: '800', color: colors.textDark },
+  heroBtnText: { fontSize: 16, fontWeight: '800', color: theme.brandDeep },
+  heroBtnIcon: { alignItems: 'center', justifyContent: 'center' },
 
   // Judul seksi
-  sectionHead: { marginTop: 28, marginBottom: 13 },
+  sectionHead: { marginTop: 28, marginBottom: 14 },
   sectionEyebrow: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: colors.primary,
-    letterSpacing: 1.3,
+    fontSize: 13,
+    fontWeight: '800',
+    color: theme.brandStrong,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
-  sectionTitle: { fontSize: 18.5, fontWeight: '900', color: colors.textDark, letterSpacing: -0.5, marginTop: 4 },
+  sectionTitle: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: theme.ink, letterSpacing: -0.4, marginTop: 4 },
 
-  // Layanan
-  serviceGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  serviceCard: {
-    width: '47.6%',
+  // 4 ubin layanan
+  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: {
+    width: '47.8%',
     flexGrow: 1,
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 15,
+    minHeight: 148,
+    backgroundColor: theme.surface,
+    borderRadius: theme.radiusTile,
+    padding: 16,
+    shadowColor: theme.brandDeep,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 1,
   },
-  serviceIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  serviceTitle: { fontSize: 13.5, fontWeight: '900', color: colors.textDark, marginTop: 12 },
-  serviceDesc: { fontSize: 11.5, lineHeight: 17, color: colors.textLight, marginTop: 4 },
+  tileHelp: { backgroundColor: theme.brandDeep },
+  tileDisabled: { opacity: 0.75 },
+  tileIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: theme.radiusTile,
+    backgroundColor: theme.brandSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileIconHelp: { backgroundColor: theme.brandSoft },
+  tileTitle: { fontSize: 17, fontWeight: '800', color: theme.ink, marginTop: 12 },
+  tileTitleHelp: { color: theme.surface },
+  tileDesc: { fontSize: 14, lineHeight: 20, color: theme.muted, marginTop: 4 },
+  tileDescHelp: { color: theme.brandSoft },
+  tilePrice: { fontSize: 18, fontWeight: '800', color: theme.brandDeep, marginTop: 10 },
 
   // Langkah
   stepsCard: {
-    backgroundColor: colors.white,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: theme.surface,
+    borderRadius: theme.radiusCard,
     padding: 18,
   },
   stepRow: { flexDirection: 'row', gap: 13 },
-  stepRail: { alignItems: 'center', width: 28 },
+  stepRail: { alignItems: 'center', width: 32 },
   stepDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 10,
-    backgroundColor: colors.primaryLight,
-    borderWidth: 1,
-    borderColor: colors.primary,
+    width: 32,
+    height: 32,
+    borderRadius: theme.radiusPill,
+    backgroundColor: theme.brandSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepDotText: { fontSize: 12, fontWeight: '900', color: colors.primaryDark },
-  stepLine: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 4 },
+  stepDotText: { fontSize: 14, fontWeight: '800', color: theme.brandDeep },
+  stepLine: { flex: 1, width: 2, backgroundColor: theme.line, marginVertical: 4 },
   stepBody: { flex: 1, paddingBottom: 20 },
   stepTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  stepTitle: { fontSize: 13.5, fontWeight: '900', color: colors.textDark, flex: 1 },
-  stepDesc: { fontSize: 11.5, lineHeight: 17.5, color: colors.textLight, marginTop: 4 },
+  stepTitle: { fontSize: 16, fontWeight: '800', color: theme.ink, flex: 1 },
+  stepDesc: { fontSize: 14, lineHeight: 21, color: theme.muted, marginTop: 4 },
 
   // Keunggulan
   advCard: {
-    backgroundColor: colors.white,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: theme.surface,
+    borderRadius: theme.radiusCard,
     paddingHorizontal: 16,
   },
   advRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 13,
-    paddingVertical: 15,
+    paddingVertical: 16,
     borderBottomWidth: 1,
-    borderBottomColor: colors.gray100,
+    borderBottomColor: theme.line,
   },
   advIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: colors.primaryLight,
+    width: 48,
+    height: 48,
+    borderRadius: theme.radiusTile,
+    backgroundColor: theme.brandSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  advTitle: { fontSize: 13.5, fontWeight: '900', color: colors.textDark },
-  advDesc: { fontSize: 11.5, lineHeight: 17, color: colors.textLight, marginTop: 3 },
+  advTitle: { fontSize: 16, fontWeight: '800', color: theme.ink },
+  advDesc: { fontSize: 14, lineHeight: 21, color: theme.muted, marginTop: 3 },
 
-  // Testimoni
-  testiScroll: { gap: 11, paddingRight: 4 },
+  // Testimoni nyata dari RPC; kosong = seksi disembunyikan
+  testiScroll: { gap: 12, paddingRight: 4 },
   testiCard: {
     width: 270,
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
+    backgroundColor: theme.surface,
+    borderRadius: theme.radiusCard,
+    padding: 18,
   },
   testiStars: { flexDirection: 'row', gap: 2 },
-  testiText: { fontSize: 12.5, lineHeight: 19, color: colors.textDark, marginTop: 10, fontStyle: 'italic' },
-  testiName: { fontSize: 11.5, fontWeight: '800', color: colors.primaryDark, marginTop: 11 },
-
-  // Bantuan
-  helpCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    marginTop: 28,
-  },
-  helpIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  helpTitle: { fontSize: 13.5, fontWeight: '900', color: colors.textDark },
-  helpDesc: { fontSize: 11.5, color: colors.textLight, marginTop: 3 },
+  testiText: { fontSize: 15, lineHeight: 22, color: theme.ink, marginTop: 10 },
+  testiName: { fontSize: 14, fontWeight: '800', color: theme.brandDeep, marginTop: 12 },
 
   footNote: {
-    fontSize: 10.5,
-    color: colors.gray300,
-    fontWeight: '700',
+    fontSize: 13,
+    color: theme.muted,
+    fontWeight: '600',
     textAlign: 'center',
-    marginTop: 26,
-    letterSpacing: 0.5,
+    marginTop: 28,
   },
-
-  // Pulse
-  pulseWrap: { width: 9, height: 9, alignItems: 'center', justifyContent: 'center' },
-  pulseRing: { position: 'absolute', width: 9, height: 9, borderRadius: 5, backgroundColor: tone.mintBright },
-  pulseCore: { width: 7, height: 7, borderRadius: 4, backgroundColor: tone.mintBright },
 });

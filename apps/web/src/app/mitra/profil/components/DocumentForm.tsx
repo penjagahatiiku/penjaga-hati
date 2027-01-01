@@ -112,7 +112,7 @@ export default function DocumentForm({ mitraId, userId, documents, onRefresh }: 
                   href={existing.file_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-control border border-line bg-surface px-5 text-base font-semibold text-ink hover:bg-brand-soft"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-line bg-surface px-5 text-base font-semibold text-ink hover:bg-brand-soft"
                 >
                   Lihat Dokumen
                 </a>

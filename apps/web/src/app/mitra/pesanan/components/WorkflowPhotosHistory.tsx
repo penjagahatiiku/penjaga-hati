@@ -12,12 +12,12 @@ interface WorkflowPhotosHistoryProps {
 }
 
 const STEP_LABELS: Record<string, { label: string; color: string }> = {
-  accepted: { label: "Mitra Menerima", color: "bg-indigo-50 text-indigo-600" },
+  accepted: { label: "Mitra Menerima", color: "bg-brand-tint text-brand-strong" },
   in_transit: { label: "Mitra dalam Perjalanan", color: "bg-warning-soft text-warning" },
   // Data lama sebelum PR-21, hanya dibaca:
   transit: { label: "Mitra dalam Perjalanan", color: "bg-warning-soft text-warning" },
-  arrived: { label: "Saya Tiba di Rumah Sakit", color: "bg-sky-50 text-sky-600" },
-  started: { label: "Mulai Pendampingan", color: "bg-brand-soft text-brand" },
+  arrived: { label: "Saya Tiba di Rumah Sakit", color: "bg-brand-tint text-brand-strong" },
+  started: { label: "Mulai Pendampingan", color: "bg-brand-soft text-brand-strong" },
   completed: { label: "Selesai", color: "bg-success-soft text-success" },
 };
 
@@ -37,17 +37,17 @@ export default function WorkflowPhotosHistory({ orderId, refreshKey }: WorkflowP
   }, [orderId, refreshKey]);
 
   return (
-    <div className="flex flex-col rounded-card bg-white border border-line  overflow-hidden">
+    <div className="flex flex-col rounded-card bg-surface border border-line  overflow-hidden">
       <div className="py-4 px-6 border-b border-line bg-page/50">
         <h2 className="font-bold text-ink text-base flex items-center gap-2">
-          <Camera size={18} className="text-brand" />
+          <Camera size={18} className="text-brand-strong" />
           Foto dan Catatan Langkah Tugas
         </h2>
       </div>
       <div className="p-6">
         {loading ? (
           <div className="flex justify-center py-6">
-            <Loader2 size={22} className="animate-spin text-brand" />
+            <Loader2 size={22} className="animate-spin text-brand-strong" />
           </div>
         ) : photos.length === 0 ? (
           <div className="flex flex-col items-center py-6 text-muted">
@@ -69,7 +69,7 @@ export default function WorkflowPhotosHistory({ orderId, refreshKey }: WorkflowP
                   )}
                   <div className="p-3 flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
-                      <span className={`text-[13px] font-bold uppercase tracking-wider rounded-md px-2 py-0.5 ${meta.color}`}>
+                      <span className={`text-[13px] font-bold uppercase tracking-wider rounded-control px-2 py-0.5 ${meta.color}`}>
                         {meta.label}
                       </span>
                       <span className="text-[13px] text-muted">

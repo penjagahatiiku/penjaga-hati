@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Alert, ScrollView, ActivityIndicator, Linking, RefreshControl, Modal, TextInput, Platform, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 import { fetchOrderDetail, fetchOrderPhotos, confirmCompletion, cancelOrder, CANCELLABLE_STATUSES, subscribeOrderTimeline, subscribeOrderPhotos, subscribeOrderUpdates } from '../utils/orders';
 import { countUnreadMessages, subscribeMessages } from '../utils/messages';
 import ReviewForm from '../components/ReviewForm';
@@ -19,30 +19,30 @@ interface TrackingScreenProps {
 
 // Meta tampilan untuk log aktivitas (per event_type pada order_timeline).
 const EVENT_META: Record<string, { label: string; icon: string; color: string }> = {
-  created: { label: 'Pesanan Dibuat', icon: 'document-text-outline', color: '#475569' },
-  payment_pending: { label: 'Bukti Pembayaran Diunggah', icon: 'card-outline', color: '#B45309' },
-  payment_verified: { label: 'Pembayaran Diverifikasi', icon: 'shield-checkmark-outline', color: '#168273' },
-  payment_rejected: { label: 'Pembayaran Ditolak', icon: 'close-circle-outline', color: '#EF4444' },
-  mitra_assigned: { label: 'Ditawarkan ke Mitra', icon: 'person-add-outline', color: '#1D4ED8' },
-  mitra_offer_expired: { label: 'Tawaran Kedaluwarsa, Mencari Kandidat Berikutnya', icon: 'hourglass-outline', color: '#B45309' },
-  dispatch_exhausted: { label: 'Pencarian Otomatis Habis, Admin Memilih Mitra', icon: 'alert-circle-outline', color: '#B45309' },
-  dispatch_escalated: { label: 'Admin Diberi Tahu Segmen Belum Ada Mitra', icon: 'notifications-outline', color: '#B45309' },
-  handover_checkin: { label: 'Mitra Pengganti Check-in Serah Terima', icon: 'swap-horizontal-outline', color: '#168273' },
-  handover_escalated: { label: 'Admin Dieskalasi Soal Serah Terima', icon: 'alert-circle-outline', color: '#B45309' },
-  mitra_accepted: { label: 'Mitra Menerima Tugas', icon: 'checkmark-circle-outline', color: '#168273' },
-  mitra_rejected: { label: 'Mitra Menolak Tugas', icon: 'close-outline', color: '#EF4444' },
-  in_transit: { label: 'Mitra Menuju Lokasi', icon: 'car-outline', color: '#1D4ED8' },
-  arrived: { label: 'Mitra Tiba di Lokasi', icon: 'location-outline', color: '#1D4ED8' },
-  in_progress: { label: 'Pendampingan Dimulai', icon: 'pulse-outline', color: '#168273' },
-  completed: { label: 'Pendampingan Selesai', icon: 'flag-outline', color: '#168273' },
-  cancelled: { label: 'Pesanan Dibatalkan', icon: 'close-circle-outline', color: '#EF4444' },
-  refund_processed: { label: 'Refund Terkirim', icon: 'cash-outline', color: '#168273' },
-  reviewed: { label: 'Ulasan Dikirim', icon: 'star-outline', color: '#F59E0B' },
+  created: { label: 'Pesanan Dibuat', icon: 'document-text-outline', color: '#4E6155' },
+  payment_pending: { label: 'Bukti Pembayaran Diunggah', icon: 'card-outline', color: '#8A5A00' },
+  payment_verified: { label: 'Pembayaran Diverifikasi', icon: 'shield-checkmark-outline', color: '#0B7A3E' },
+  payment_rejected: { label: 'Pembayaran Ditolak', icon: 'close-circle-outline', color: '#C62828' },
+  mitra_assigned: { label: 'Ditawarkan ke Mitra', icon: 'person-add-outline', color: '#0B7A3E' },
+  mitra_offer_expired: { label: 'Tawaran Kedaluwarsa, Mencari Kandidat Berikutnya', icon: 'hourglass-outline', color: '#8A5A00' },
+  dispatch_exhausted: { label: 'Pencarian Otomatis Habis, Admin Memilih Mitra', icon: 'alert-circle-outline', color: '#8A5A00' },
+  dispatch_escalated: { label: 'Admin Diberi Tahu Segmen Belum Ada Mitra', icon: 'notifications-outline', color: '#8A5A00' },
+  handover_checkin: { label: 'Mitra Pengganti Check-in Serah Terima', icon: 'swap-horizontal-outline', color: '#0B7A3E' },
+  handover_escalated: { label: 'Admin Dieskalasi Soal Serah Terima', icon: 'alert-circle-outline', color: '#8A5A00' },
+  mitra_accepted: { label: 'Mitra Menerima Tugas', icon: 'checkmark-circle-outline', color: '#0B7A3E' },
+  mitra_rejected: { label: 'Mitra Menolak Tugas', icon: 'close-outline', color: '#C62828' },
+  in_transit: { label: 'Mitra Menuju Lokasi', icon: 'car-outline', color: '#0B7A3E' },
+  arrived: { label: 'Mitra Tiba di Lokasi', icon: 'location-outline', color: '#0B7A3E' },
+  in_progress: { label: 'Pendampingan Dimulai', icon: 'pulse-outline', color: '#0B7A3E' },
+  completed: { label: 'Pendampingan Selesai', icon: 'flag-outline', color: '#0B7A3E' },
+  cancelled: { label: 'Pesanan Dibatalkan', icon: 'close-circle-outline', color: '#C62828' },
+  refund_processed: { label: 'Refund Terkirim', icon: 'cash-outline', color: '#0B7A3E' },
+  reviewed: { label: 'Ulasan Dikirim', icon: 'star-outline', color: '#B7791F' },
   // Event hasil trigger DB (session19): event_type = status baru.
-  accepted: { label: 'Mitra Menerima Tugas', icon: 'checkmark-circle-outline', color: '#168273' },
-  waiting_mitra: { label: 'Mencari Mitra', icon: 'hourglass-outline', color: '#B45309' },
-  service_done: { label: 'Menunggu Konfirmasi Selesai', icon: 'flag-outline', color: '#B45309' },
-  pending_payment: { label: 'Menunggu Pembayaran', icon: 'card-outline', color: '#B45309' },
+  accepted: { label: 'Mitra Menerima Tugas', icon: 'checkmark-circle-outline', color: '#0B7A3E' },
+  waiting_mitra: { label: 'Mencari Mitra', icon: 'hourglass-outline', color: '#8A5A00' },
+  service_done: { label: 'Menunggu Konfirmasi Selesai', icon: 'flag-outline', color: '#8A5A00' },
+  pending_payment: { label: 'Menunggu Pembayaran', icon: 'card-outline', color: '#8A5A00' },
 };
 
 const ACTOR_LABEL: Record<string, string> = { user: 'Anda', mitra: 'Mitra', admin: 'Admin', owner: 'Owner', system: 'Sistem' };
@@ -50,7 +50,7 @@ const ACTOR_LABEL: Record<string, string> = { user: 'Anda', mitra: 'Mitra', admi
 /** Ikon/label/warna per event — fallback untuk event tak dikenal. */
 function getEventMeta(ev: any) {
   return EVENT_META[ev.event_type]
-    || { label: ev.status_after ? getStatusLabel(ev.status_after) : 'Update Pesanan', icon: 'ellipse-outline', color: '#168273' };
+    || { label: ev.status_after ? getStatusLabel(ev.status_after) : 'Update Pesanan', icon: 'ellipse-outline', color: '#0B7A3E' };
 }
 
 /** Detail tambahan dari kolom details (jsonb) untuk konteks lebih kaya. */
@@ -271,6 +271,40 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
 
   const fmtRupiah = (n: any) => (n == null ? '-' : `Rp ${Number(n).toLocaleString('id-ID')}`);
 
+  // Bilah segmen shift Arah B: jam dari jadwal mulai + durasi paket
+  // nyata, dibagi per 8 jam (pola shift yang sama dengan penjelasan
+  // paket di Booking). Nama mitra hanya segmen pertama yang datanya
+  // ada di pesanan; segmen lanjutan jujur "Mitra bergantian" sampai
+  // penugasan segmennya tampil, bukan nama karangan.
+  const shiftSegments = (() => {
+    const start = order?.start_datetime || activeOrder.start_datetime;
+    const hours = pkg?.duration_hours ? Number(pkg.duration_hours) : null;
+    if (!start || !hours || status === 'cancelled') return [];
+    const startMs = new Date(start).getTime();
+    if (!Number.isFinite(startMs)) return [];
+    const jam = (ms: number) =>
+      new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
+    const now = Date.now();
+    const cells: { label: string; name: string; state: 'done' | 'active' | 'todo'; stateLabel: string }[] = [];
+    let offset = 0;
+    let index = 0;
+    while (offset < hours) {
+      const span = Math.min(8, hours - offset);
+      const segStart = startMs + offset * 3600 * 1000;
+      const segEnd = segStart + span * 3600 * 1000;
+      const state = isCompleted || now >= segEnd ? 'done' : now >= segStart ? 'active' : 'todo';
+      cells.push({
+        label: `${jam(segStart)}–${jam(segEnd)}`,
+        name: index === 0 ? (mitra ? mitraName : 'Belum ada mitra') : 'Mitra bergantian',
+        state,
+        stateLabel: state === 'done' ? 'Selesai' : state === 'active' ? 'Berlangsung' : 'Berikutnya',
+      });
+      offset += span;
+      index += 1;
+    }
+    return cells;
+  })();
+
   return (
     <ScrollView
       style={styles.flexContainer}
@@ -282,7 +316,6 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
       <View style={styles.statusHero}>
         <View style={styles.statusHeroTop}>
           <View style={styles.statusHeroPill}>
-            <View style={styles.pulseDot} />
             <Text style={styles.statusHeroPillText}>{getStatusLabel(status)}</Text>
           </View>
           <Text style={styles.statusHeroOrderNo}>#{order?.order_number || '...'}</Text>
@@ -306,17 +339,50 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
         </Text>
       </View>
 
+      {shiftSegments.length > 0 && (
+        <View style={styles.segmentCard}>
+          <Text style={styles.segmentTitle}>Segmen shift</Text>
+          <View style={styles.segmentRow}>
+            {shiftSegments.map((seg, i) => (
+              <View
+                key={`${seg.label}-${i}`}
+                style={[
+                  styles.segmentCell,
+                  seg.state === 'active' && styles.segmentCellActive,
+                  seg.state === 'done' && styles.segmentCellDone,
+                ]}
+              >
+                <Text style={[styles.segmentJam, seg.state === 'active' && styles.segmentTextOnBrand]}>{seg.label}</Text>
+                <Text
+                  style={[styles.segmentName, seg.state === 'active' && styles.segmentTextOnBrand]}
+                  numberOfLines={1}
+                >
+                  {seg.name}
+                </Text>
+                <Text style={[styles.segmentState, seg.state === 'active' && styles.segmentTextOnBrand]}>
+                  {seg.stateLabel}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+
       {/* Kartu Mitra */}
       <View style={styles.mitraCard}>
         <View style={styles.avatarPlaceholderLarge}>
-          <Ionicons name="person" size={26} color={colors.primary} />
+          {mitra ? (
+            <Text style={styles.avatarInitial}>{mitraName.charAt(0).toUpperCase()}</Text>
+          ) : (
+            <Ionicons name="person-outline" size={26} color={theme.brandStrong} />
+          )}
         </View>
         <View style={styles.mitraMeta}>
-          <Text style={styles.mitraCardLabel}>MITRA PENDAMPING</Text>
+          <Text style={styles.mitraCardLabel}>Mitra pendamping</Text>
           <Text style={styles.companionName} numberOfLines={1}>{mitraName}</Text>
           <View style={styles.ratingRow}>
-            <Ionicons name="star" size={13} color="#F59E0B" />
-            <Text style={styles.ratingText}> {mitraRating} • Terverifikasi</Text>
+            <Ionicons name="star" size={13} color={theme.focus} />
+            <Text style={styles.ratingText}> {mitra ? `${mitraRating} • Terverifikasi` : 'Admin sedang mencarikan mitra'}</Text>
           </View>
         </View>
       </View>
@@ -346,7 +412,7 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
         </TouchableOpacity>
         {onContactWhatsApp ? (
           <TouchableOpacity style={styles.btnIcon} onPress={onContactWhatsApp} accessibilityLabel="Hubungi lewat WhatsApp">
-            <Ionicons name="logo-whatsapp" size={20} color="#059669" />
+            <Ionicons name="logo-whatsapp" size={20} color={theme.brand} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -496,7 +562,7 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
         <View style={styles.reviewDone}>
           <View style={styles.reviewDoneStars}>
             {[1, 2, 3, 4, 5].map((s) => (
-              <Ionicons key={s} name={s <= review.rating ? 'star' : 'star-outline'} size={18} color="#F59E0B" />
+              <Ionicons key={s} name={s <= review.rating ? 'star' : 'star-outline'} size={18} color={theme.focus} />
             ))}
           </View>
           <Text style={styles.reviewDoneText}>"{review.comment}"</Text>
@@ -544,7 +610,7 @@ export default function TrackingScreen({ activeOrder, userId, onContactWhatsApp,
               value={cancelReason}
               onChangeText={setCancelReason}
               placeholder="Tuliskan alasan pembatalan Anda…"
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={theme.muted}
               multiline
               style={styles.modalTextarea}
             />
@@ -574,65 +640,38 @@ const getStatusLabel = orderStatusLabel;
 const styles = StyleSheet.create({
   flexContainer: { flex: 1, backgroundColor: colors.background },
   emptyContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: colors.background },
-  emptyHero: {
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    paddingVertical: 32,
-    paddingHorizontal: 20,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 20,
-  },
-  emptyTitle: { fontSize: 18, fontWeight: 'bold', color: colors.textDark, marginTop: 16 },
-  emptyDesc: { fontSize: 13, color: colors.textLight, textAlign: 'center', marginTop: 8, lineHeight: 18 },
-  statusHero: {
-    backgroundColor: colors.primaryDark,
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 16,
-    shadowColor: colors.primaryDark,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 14,
-    elevation: 6,
-  },
+  emptyHero: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, paddingVertical: 32, paddingHorizontal: 20, alignItems: 'center', marginBottom: 20 },
+  emptyTitle: { fontSize: 20, fontWeight: '800', color: theme.ink, marginTop: 16, textAlign: 'center' },
+  emptyDesc: { fontSize: 15, color: theme.muted, textAlign: 'center', marginTop: 8, lineHeight: 22 },
+  statusHero: { backgroundColor: theme.brandDeep, borderRadius: theme.radiusHero, padding: 20, marginBottom: 16 },
   statusHeroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  statusHeroPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 20,
-  },
-  statusHeroPillText: { fontSize: 11, fontWeight: '800', color: '#D1FAE5' },
-  statusHeroOrderNo: { fontSize: 11, fontWeight: '700', color: '#A7F3D0' },
-  statusHeroPatient: { fontSize: 20, fontWeight: '900', color: '#FFF', letterSpacing: -0.4 },
-  statusHeroHospital: { fontSize: 12, color: '#A7F3D0', marginTop: 3 },
-  heroProgressTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', marginTop: 16, overflow: 'hidden' },
-  heroProgressFill: { height: '100%', borderRadius: 3, backgroundColor: '#6EE7B7' },
-  heroProgressLabel: { fontSize: 10.5, color: '#A7F3D0', marginTop: 7, fontWeight: '600' },
+  statusHeroPill: { backgroundColor: theme.brandSoft, paddingHorizontal: 12, paddingVertical: 6, borderRadius: theme.radiusPill },
+  statusHeroPillText: { fontSize: 13, fontWeight: '800', color: theme.brandDeep },
+  statusHeroOrderNo: { fontSize: 13, fontWeight: '700', color: theme.brandSoft },
+  statusHeroPatient: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: theme.surface, letterSpacing: -0.5 },
+  statusHeroHospital: { fontSize: 14, color: theme.brandSoft, marginTop: 4 },
+  heroProgressTrack: { height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.22)', marginTop: 16, overflow: 'hidden' },
+  heroProgressFill: { height: '100%', borderRadius: 4, backgroundColor: theme.brandSoft },
+  heroProgressLabel: { fontSize: 13, color: theme.brandSoft, marginTop: 8, fontWeight: '600' },
   orderHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   orderNumber: { fontSize: 12, fontWeight: 'bold', color: colors.primary, letterSpacing: 0.5 },
   orderPatient: { fontSize: 18, fontWeight: '900', color: colors.textDark, marginTop: 2 },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.primaryLight, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
   statusPillText: { fontSize: 11, fontWeight: 'bold', color: colors.primaryDark },
-  pulseDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#34D399' },
-  mitraCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.border },
-  mitraCardLabel: { fontSize: 9.5, fontWeight: '900', color: colors.textLight, letterSpacing: 0.8, marginBottom: 3 },
-  avatarPlaceholderLarge: { width: 52, height: 52, borderRadius: 18, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
-  companionName: { fontSize: 16, fontWeight: 'bold', color: colors.textDark },
+  mitraCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 16 },
+  mitraCardLabel: { fontSize: 13, fontWeight: '800', color: theme.brandStrong, letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 3 },
+  avatarPlaceholderLarge: { width: 56, height: 56, borderRadius: theme.radiusTile, backgroundColor: theme.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  avatarInitial: { fontSize: 24, fontWeight: '800', color: theme.brandDeep },
+  companionName: { fontSize: 18, fontWeight: '800', color: theme.ink },
   mitraMeta: { flex: 1, marginLeft: 12 },
   ratingRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  ratingText: { fontSize: 12, color: '#475569' },
+  ratingText: { fontSize: 14, color: theme.muted },
   actionRow: { flexDirection: 'row', gap: 12, marginTop: 12 },
-  btnHalf: { flex: 1, height: 46, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  btnIcon: { width: 46, height: 46, borderRadius: 12, borderWidth: 1.5, borderColor: '#D1FAE5', backgroundColor: '#F0FDF4', alignItems: 'center', justifyContent: 'center' },
+  btnHalf: { flex: 1, minHeight: theme.buttonPrimaryHeight, borderRadius: theme.radiusPill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  btnIcon: { width: 52, height: 52, borderRadius: theme.radiusPill, backgroundColor: theme.brandSoft, alignItems: 'center', justifyContent: 'center' },
   chatBadge: { position: 'absolute', top: 4, right: 8, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.error, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  chatBadgeText: { color: '#FFF', fontSize: 10, fontWeight: '800' },
-  btnHalfText: { fontSize: 14, fontWeight: 'bold', color: colors.white },
+  chatBadgeText: { color: theme.surface, fontSize: 11, fontWeight: '800' },
+  btnHalfText: { fontSize: 15, fontWeight: '800', color: theme.surface },
   btnOutline: { borderWidth: 1.5, borderColor: colors.primary, backgroundColor: colors.white },
   textPrimary: { color: colors.primary },
   btnPrimary: { backgroundColor: colors.primary },
@@ -641,70 +680,80 @@ const styles = StyleSheet.create({
   tabBtnActive: { backgroundColor: colors.primaryLight },
   tabBtnText: { fontSize: 13, color: colors.textLight, fontWeight: '500' },
   tabBtnTextActive: { color: colors.primaryDark, fontWeight: 'bold' },
-  timelineCard: { backgroundColor: colors.white, borderRadius: 18, padding: 18, marginTop: 16, borderWidth: 1, borderColor: colors.border },
+  timelineCard: { backgroundColor: colors.white, borderRadius: theme.radiusCard, padding: 18, marginTop: 16, borderWidth: 1, borderColor: colors.border },
   timelineRow: { flexDirection: 'row' },
   timelineIconCol: { alignItems: 'center', width: 34 },
-  timelineDot: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
+  timelineDot: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#D7E4D8', alignItems: 'center', justifyContent: 'center' },
   timelineDotDone: { backgroundColor: colors.primary },
-  timelineLine: { width: 2, flex: 1, backgroundColor: '#E2E8F0', minHeight: 24 },
+  timelineLine: { width: 2, flex: 1, backgroundColor: '#D7E4D8', minHeight: 24 },
   timelineLineDone: { backgroundColor: colors.primary },
   timelineContent: { flex: 1, marginLeft: 12, paddingBottom: 22 },
   timelineLabel: { fontSize: 14, fontWeight: '600', color: colors.textLight },
   timelineLabelDone: { color: colors.textDark, fontWeight: 'bold' },
   timelineTime: { fontSize: 11, color: colors.textLight, marginTop: 3 },
-  emptyPhotos: { alignItems: 'center', padding: 30, backgroundColor: colors.white, borderRadius: 18, marginTop: 16, borderWidth: 1, borderColor: colors.border },
+  emptyPhotos: { alignItems: 'center', padding: 30, backgroundColor: colors.white, borderRadius: theme.radiusCard, marginTop: 16, borderWidth: 1, borderColor: colors.border },
   emptyPhotosText: { fontSize: 13, color: colors.textLight, marginTop: 10 },
-  photoCard: { backgroundColor: colors.white, borderRadius: 18, marginTop: 16, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  photoImg: { width: '100%', height: 200, backgroundColor: '#F1F5F9' },
+  photoCard: { backgroundColor: colors.white, borderRadius: theme.radiusCard, marginTop: 16, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  photoImg: { width: '100%', height: 200, backgroundColor: '#D7E4D8' },
   photoMeta: { padding: 14 },
   photoStep: { fontSize: 14, fontWeight: 'bold', color: colors.primaryDark },
-  photoNotes: { fontSize: 13, color: '#475569', marginTop: 4, lineHeight: 18 },
+  photoNotes: { fontSize: 13, color: '#4E6155', marginTop: 4, lineHeight: 18 },
   photoTime: { fontSize: 11, color: colors.textLight, marginTop: 8 },
-  confirmBtn: { marginTop: 20, height: 52, borderRadius: 14, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  confirmBtnText: { color: '#FFF', fontWeight: 'bold', fontSize: 15 },
-  reviewDone: { marginTop: 20, backgroundColor: colors.white, borderRadius: 18, padding: 18, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
+  confirmBtn: { marginTop: 20, minHeight: theme.buttonPrimaryHeight, borderRadius: theme.radiusPill, backgroundColor: theme.brand, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  confirmBtnText: { color: theme.surface, fontWeight: '800', fontSize: 16 },
+  reviewDone: { marginTop: 20, backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 18, alignItems: 'center' },
   reviewDoneStars: { flexDirection: 'row', gap: 4 },
-  reviewDoneText: { fontSize: 14, color: colors.textDark, marginTop: 10, fontStyle: 'italic', textAlign: 'center' },
-  reviewDoneLabel: { fontSize: 12, color: colors.primaryDark, marginTop: 8, fontWeight: '600' },
-  cancelBtn: { marginTop: 14, height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: colors.error, backgroundColor: colors.white, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  cancelBtnText: { color: colors.error, fontWeight: 'bold', fontSize: 14 },
-  cancelInfoCard: { marginTop: 20, backgroundColor: '#FEF2F2', borderRadius: 18, padding: 16, borderWidth: 1, borderColor: '#FECACA' },
+  reviewDoneText: { fontSize: 15, lineHeight: 22, color: theme.ink, marginTop: 10, textAlign: 'center' },
+  reviewDoneLabel: { fontSize: 14, color: theme.brandDeep, marginTop: 8, fontWeight: '700' },
+  cancelBtn: { marginTop: 14, minHeight: theme.buttonPrimaryHeight, borderRadius: theme.radiusPill, borderWidth: 1.5, borderColor: theme.danger, backgroundColor: theme.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  cancelBtnText: { color: theme.danger, fontWeight: '800', fontSize: 15 },
+  cancelInfoCard: { marginTop: 20, backgroundColor: theme.dangerSoft, borderRadius: theme.radiusCard, padding: 16 },
   cancelInfoHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cancelInfoTitle: { fontSize: 14, fontWeight: '800', color: colors.error },
-  cancelInfoReason: { fontSize: 13, color: '#7F1D1D', marginTop: 8, lineHeight: 19 },
-  cancelInfoRefund: { fontSize: 12, fontWeight: '700', color: '#B91C1C', marginTop: 8 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.55)', justifyContent: 'flex-end' },
-  modalSheet: { backgroundColor: colors.white, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 22, paddingBottom: 32 },
+  cancelInfoTitle: { fontSize: 16, fontWeight: '800', color: theme.danger },
+  cancelInfoReason: { fontSize: 14, color: theme.danger, marginTop: 8, lineHeight: 21 },
+  cancelInfoRefund: { fontSize: 14, fontWeight: '700', color: theme.danger, marginTop: 8 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(6, 59, 36, 0.55)', justifyContent: 'flex-end' },
+  modalSheet: { backgroundColor: theme.surface, borderTopLeftRadius: theme.radiusModal, borderTopRightRadius: theme.radiusModal, padding: 22, paddingBottom: 32 },
   modalHandle: { width: 44, height: 5, borderRadius: 3, backgroundColor: colors.gray300, alignSelf: 'center', marginBottom: 16 },
-  modalTitle: { fontSize: 19, fontWeight: '900', color: colors.textDark, marginBottom: 8 },
-  modalDesc: { fontSize: 13, lineHeight: 19, color: colors.textLight, marginBottom: 18 },
-  modalLabel: { fontSize: 12, fontWeight: '700', color: colors.textDark, marginBottom: 8 },
-  modalTextarea: { minHeight: 96, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, fontSize: 14, color: colors.textDark, backgroundColor: '#F8FAFC', textAlignVertical: 'top', marginBottom: 20 },
+  modalTitle: { fontSize: 20, fontWeight: '800', color: theme.ink, marginBottom: 8 },
+  modalDesc: { fontSize: 14, lineHeight: 21, color: theme.muted, marginBottom: 18 },
+  modalLabel: { fontSize: 14, fontWeight: '700', color: theme.ink, marginBottom: 8 },
+  modalTextarea: { minHeight: 96, borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, padding: 14, fontSize: 16, color: theme.ink, backgroundColor: theme.surface, textAlignVertical: 'top', marginBottom: 20 },
   modalBtnRow: { flexDirection: 'row', gap: 12 },
-  modalBtn: { flex: 1, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  modalBtn: { flex: 1, minHeight: theme.buttonPrimaryHeight, borderRadius: theme.radiusPill, alignItems: 'center', justifyContent: 'center' },
   modalBtnOutline: { borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.white },
-  modalBtnOutlineText: { fontSize: 14, fontWeight: '700', color: colors.textDark },
+  modalBtnOutlineText: { fontSize: 15, fontWeight: '700', color: theme.ink },
   modalBtnDanger: { backgroundColor: colors.error, flex: 1 },
-  modalBtnDangerText: { fontSize: 14, fontWeight: '800', color: colors.white },
-  detailCard: { backgroundColor: colors.white, borderRadius: 20, padding: 18, marginTop: 16, borderWidth: 1, borderColor: colors.border },
-  detailTitle: { fontSize: 15, fontWeight: '900', color: colors.textDark, marginBottom: 14, letterSpacing: -0.2 },
+  modalBtnDangerText: { fontSize: 15, fontWeight: '800', color: theme.surface },
+  segmentCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 16, marginBottom: 16 },
+  segmentTitle: { fontSize: 17, fontWeight: '800', color: theme.ink, marginBottom: 12 },
+  segmentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  segmentCell: { flexGrow: 1, flexBasis: 96, minHeight: 72, borderRadius: theme.radiusControl, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, padding: 10 },
+  segmentCellActive: { backgroundColor: theme.brand, borderColor: theme.brand },
+  segmentCellDone: { backgroundColor: theme.brandSoft, borderColor: theme.brandSoft },
+  segmentJam: { fontSize: 15, fontWeight: '800', color: theme.ink },
+  segmentName: { fontSize: 13, fontWeight: '700', color: theme.ink, marginTop: 3 },
+  segmentState: { fontSize: 12, fontWeight: '600', color: theme.muted, marginTop: 2 },
+  segmentTextOnBrand: { color: theme.surface },
+  detailCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 18, marginTop: 16 },
+  detailTitle: { fontSize: 17, fontWeight: '800', color: theme.ink, marginBottom: 14 },
   detailRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 6 },
-  detailLabel: { fontSize: 13, color: colors.textLight, width: 108, fontWeight: '600' },
-  detailValue: { flex: 1, fontSize: 13.5, color: colors.textDark, fontWeight: '600' },
-  detailValueStrong: { fontWeight: '800', fontSize: 14.5 },
+  detailLabel: { fontSize: 14, color: theme.muted, width: 112, fontWeight: '600' },
+  detailValue: { flex: 1, fontSize: 14, color: theme.ink, fontWeight: '600' },
+  detailValueStrong: { fontWeight: '800', fontSize: 16 },
   detailDivider: { height: 1, backgroundColor: colors.border, marginVertical: 10 },
-  logCard: { backgroundColor: colors.white, borderRadius: 20, padding: 18, marginTop: 16, borderWidth: 1, borderColor: colors.border },
+  logCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 18, marginTop: 16 },
   logHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  logCount: { fontSize: 11.5, fontWeight: '700', color: colors.textLight, backgroundColor: colors.gray100, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
-  dayChip: { backgroundColor: colors.primaryLight, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 10, marginTop: 8, marginBottom: 4 },
-  dayChipText: { fontSize: 11, fontWeight: '800', color: colors.primaryDark, letterSpacing: 0.3 },
+  logCount: { fontSize: 13, fontWeight: '700', color: theme.brandDeep, backgroundColor: theme.brandSoft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.radiusPill },
+  dayChip: { backgroundColor: theme.brandSoft, alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 5, borderRadius: theme.radiusPill, marginTop: 8, marginBottom: 4 },
+  dayChipText: { fontSize: 13, fontWeight: '800', color: theme.brandDeep },
   logTimelineCol: { alignItems: 'center', width: 30 },
   logLine: { width: 2, flex: 1, backgroundColor: colors.border, minHeight: 18, marginTop: 2 },
-  logTransition: { fontSize: 12, color: colors.primaryDark, fontWeight: '700', marginTop: 3 },
-  logDetailText: { fontSize: 12.5, color: '#475569', marginTop: 4, lineHeight: 18 },
+  logTransition: { fontSize: 13, color: theme.brandDeep, fontWeight: '700', marginTop: 3 },
+  logDetailText: { fontSize: 14, color: theme.muted, marginTop: 4, lineHeight: 20 },
   logRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 8 },
   logIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   logBody: { flex: 1 },
-  logLabel: { fontSize: 13.5, fontWeight: '700', color: colors.textDark },
-  logMeta: { fontSize: 11.5, color: colors.textLight, marginTop: 2 },
+  logLabel: { fontSize: 15, fontWeight: '700', color: theme.ink },
+  logMeta: { fontSize: 13, color: theme.muted, marginTop: 2 },
 });

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 
 interface InputProps {
   label: string;
@@ -55,7 +55,7 @@ export default function Input({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor="#9DB0AA"
+          placeholderTextColor={theme.muted}
           secureTextEntry={hidden}
           keyboardType={keyboardType}
           multiline={multiline}
@@ -89,16 +89,16 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   label: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: colors.textDark,
     marginBottom: 7,
   },
   inputContainer: {
-    minHeight: 50,
+    minHeight: 52,
     borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: 8,
+    borderRadius: theme.radiusControl,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
@@ -117,8 +117,8 @@ const styles = StyleSheet.create({
     marginRight: 9,
   },
   eye: {
-    marginLeft: 8,
-    padding: 2,
+    marginLeft: 4,
+    padding: 10,
   },
   textInput: {
     flex: 1,
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: colors.error,
-    backgroundColor: '#FDECEA',
+    backgroundColor: theme.dangerSoft,
   },
   errorRow: {
     flexDirection: 'row',

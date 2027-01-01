@@ -126,7 +126,7 @@ export function AvailabilityCard({
       : null;
 
   return (
-    <section aria-label="Status ketersediaan" className="rounded-card border border-line bg-surface p-5">
+    <section aria-label="Status ketersediaan" className="rounded-hero border border-line bg-surface p-5 sm:p-6">
       <h2 className="text-lg font-bold text-ink">Status Ketersediaan</h2>
       <p className="mt-1 text-base text-muted" role="status">
         {available
@@ -189,7 +189,7 @@ export function OfferActions({
   const router = useRouter();
   const refresh = () => router.refresh();
   return (
-    <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+    <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
       <AcceptOrderButton orderId={orderId} mitraId={mitraId} onSuccess={refresh} disabled={acceptDisabled} />
       <RejectOrderButton orderId={orderId} mitraId={mitraId} onSuccess={refresh} />
       <ButtonLink href={`/mitra/pesanan/${orderId}`} variant="secondary">Lihat Detail Tugas</ButtonLink>

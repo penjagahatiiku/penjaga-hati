@@ -5,7 +5,7 @@
  * hitung mundur dan hak segmen, tugas berikutnya, saldo ledger.
  * Terima dan tolak lewat server web agar segmen, timeline, dan
  * strike adil sama persis dengan web. Target sentuh minimum 44px,
- * tombol utama 48px, warna dari token theme.
+ * tombol utama pil 52px, warna token Arah B Segar Superapp.
  *
  * Paritas dengan web: daftar semua tugas aktif/mendatang dan riwayat
  * selesai, rincian hak 85/15 dari snapshot segmen, foto bukti dari
@@ -595,7 +595,7 @@ export default function MitraMobileScreen({ userId, onLogout }: Props) {
           const rincian = rincianHakSegmen(seg.customer_price_share, seg.mitra_earning);
           const expired = seg.offer_expires_at != null && new Date(seg.offer_expires_at).getTime() <= nowTick;
           return (
-            <View key={seg.id} style={styles.card}>
+            <View key={seg.id} style={styles.offerCard}>
               {segmentText(seg)}
               <Text style={styles.countdown}>{formatSisaTawaranMobile(seg.offer_expires_at, now)}</Text>
               <Text style={styles.body}>
@@ -678,29 +678,36 @@ export default function MitraMobileScreen({ userId, onLogout }: Props) {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: theme.page, gap: 12 },
   container: { flexGrow: 1, padding: 16, paddingBottom: 40, backgroundColor: theme.page },
-  eyebrow: { fontSize: 13, fontWeight: '700', color: theme.brandStrong },
-  title: { fontSize: theme.fontTitle, lineHeight: 30, fontWeight: '700', color: theme.ink, marginTop: 4 },
-  sectionTitle: { fontSize: theme.fontSection, fontWeight: '700', color: theme.ink, marginTop: 8, marginBottom: 8 },
+  eyebrow: { fontSize: 13, fontWeight: '800', color: theme.brandStrong, letterSpacing: 0.8, textTransform: 'uppercase' },
+  title: { fontSize: theme.fontTitle, lineHeight: 34, fontWeight: '800', color: theme.ink, letterSpacing: -0.6, marginTop: 4 },
+  sectionTitle: { fontSize: theme.fontSection, lineHeight: 26, fontWeight: '800', color: theme.ink, marginTop: 16, marginBottom: 10 },
   body: { fontSize: theme.fontBase, lineHeight: 24, color: theme.muted, marginTop: 4 },
   card: {
     backgroundColor: theme.surface,
     borderRadius: theme.radiusCard,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: theme.line,
+    padding: 18,
     marginBottom: 12,
   },
-  cardTitle: { fontSize: theme.fontBase, fontWeight: '700', color: theme.ink },
-  earning: { fontSize: theme.fontBase, fontWeight: '700', color: theme.brandStrong, marginTop: 6 },
-  countdown: { fontSize: theme.fontBase, fontWeight: '700', color: theme.warning, marginTop: 8 },
+  // Kartu tawaran besar: satu keputusan, jam dan hak terbaca dulu.
+  offerCard: {
+    backgroundColor: theme.surface,
+    borderRadius: theme.radiusHero,
+    padding: 20,
+    borderWidth: 1.5,
+    borderColor: theme.brand,
+    marginBottom: 12,
+  },
+  cardTitle: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: theme.ink },
+  earning: { fontSize: 18, lineHeight: 25, fontWeight: '800', color: theme.brandDeep, marginTop: 10 },
+  countdown: { fontSize: 15, fontWeight: '800', color: theme.warning, backgroundColor: theme.warningSoft, borderRadius: theme.radiusPill, paddingHorizontal: 12, paddingVertical: 7, marginTop: 12, alignSelf: 'flex-start', overflow: 'hidden' },
   warning: { fontSize: theme.fontBase, lineHeight: 24, color: theme.warning, marginTop: 8 },
   notice: { fontSize: theme.fontBase, lineHeight: 24, color: theme.brandStrong, marginTop: 8 },
-  balance: { fontSize: 28, fontWeight: '700', color: theme.brandStrong, marginTop: 4 },
+  balance: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: theme.brandDeep, marginTop: 4 },
   fullButton: { width: '100%', marginTop: 12, minHeight: theme.buttonPrimaryHeight },
   dangerButton: {
-    minHeight: theme.touchMin,
-    borderRadius: theme.radiusControl,
-    borderWidth: 1,
+    minHeight: theme.buttonPrimaryHeight,
+    borderRadius: theme.radiusPill,
+    borderWidth: 1.5,
     borderColor: theme.danger,
     alignItems: 'center',
     justifyContent: 'center',
@@ -708,14 +715,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     backgroundColor: theme.surface,
   },
-  dangerButtonText: { fontSize: theme.fontBase, fontWeight: '600', color: theme.danger },
+  dangerButtonText: { fontSize: theme.fontBase, fontWeight: '800', color: theme.danger },
   proofPreview: { width: '100%', height: 220, borderRadius: theme.radiusControl, marginTop: 12 },
   noteInput: {
     minHeight: 72,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: theme.line,
     borderRadius: theme.radiusControl,
-    padding: 12,
+    padding: 14,
     marginTop: 12,
     fontSize: theme.fontBase,
     lineHeight: 24,
@@ -723,6 +730,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.surface,
     textAlignVertical: 'top',
   },
-  logoutButton: { minHeight: theme.touchMin, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  logoutText: { fontSize: theme.fontBase, fontWeight: '600', color: theme.muted },
+  logoutButton: { minHeight: theme.buttonPrimaryHeight, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  logoutText: { fontSize: theme.fontBase, fontWeight: '700', color: theme.muted },
 });

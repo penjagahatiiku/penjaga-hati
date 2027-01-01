@@ -27,31 +27,31 @@ const EVENT_META: Record<string, { title: string; icon: string; color: string; m
   payment_verified: {
     title: 'Pembayaran Terverifikasi',
     icon: 'shield-checkmark',
-    color: '#059669',
+    color: '#0B7A3E',
     msg: (o) => `Pembayaran pesanan ${o} telah diverifikasi. Kami segera mencarikan mitra.`,
   },
   payment_rejected: {
     title: 'Pembayaran Ditolak',
     icon: 'close-circle',
-    color: '#EF4444',
+    color: '#C62828',
     msg: (o) => `Pembayaran pesanan ${o} ditolak. Silakan unggah ulang bukti transfer.`,
   },
   mitra_assigned: {
     title: 'Mitra Ditugaskan',
     icon: 'person-add',
-    color: '#3B82F6',
+    color: '#0B7A3E',
     msg: (o) => `Mitra pendamping untuk pesanan ${o} telah ditugaskan.`,
   },
   completed: {
     title: 'Layanan Selesai',
     icon: 'checkmark-done',
-    color: '#086257',
+    color: '#0B7A3E',
     msg: (o) => `Pesanan ${o} telah selesai. Jangan lupa beri ulasan untuk mitra Anda.`,
   },
   cancelled: {
     title: 'Pesanan Dibatalkan',
     icon: 'ban',
-    color: '#EF4444',
+    color: '#C62828',
     msg: (o) => `Pesanan ${o} telah dibatalkan.`,
   },
 };

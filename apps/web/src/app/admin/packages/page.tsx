@@ -146,7 +146,7 @@ export default function AdminPackagesPage() {
         </div>
         <button
           onClick={handleOpenAdd}
-          className="flex items-center gap-2 rounded py-2 px-4 bg-ink text-white font-medium text-sm hover:bg-blue-900 transition-colors  cursor-pointer"
+          className="min-h-[44px] flex items-center gap-2 rounded-full py-2 px-4 bg-brand text-white font-medium text-sm hover:bg-brand-strong transition-colors  cursor-pointer"
         >
           <Plus size={16} />
           <span>Tambah Paket</span>
@@ -157,7 +157,7 @@ export default function AdminPackagesPage() {
       <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar">
         {loading ? (
           <div className="flex items-center justify-center h-full">
-            <Loader2 className="w-8 h-8 animate-spin text-brand" />
+            <Loader2 className="w-8 h-8 animate-spin text-brand-strong" />
           </div>
         ) : packages.length === 0 ? (
           <div className="space-y-8">
@@ -177,7 +177,7 @@ export default function AdminPackagesPage() {
               ].map((pkg, idx) => (
                 <div
                   key={idx}
-                  className="rounded-control p-5 flex flex-col gap-4 group transition-all bg-white border border-line hover:"
+                  className="rounded-control p-5 flex flex-col gap-4 group transition-colors bg-surface border border-line hover:"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -201,7 +201,7 @@ export default function AdminPackagesPage() {
 
                   <button
                     onClick={() => handleAddFromTemplate(pkg)}
-                    className="w-full mt-4 py-2 px-4 rounded font-medium text-sm transition-all cursor-pointer bg-page text-ink border border-line hover:opacity-80"
+                    className="min-h-[44px] w-full mt-4 py-2 px-4 rounded-full font-medium text-sm transition-colors cursor-pointer bg-page text-ink border border-line hover:opacity-80"
                   >
                     + Tambah dari Template
                   </button>
@@ -215,12 +215,12 @@ export default function AdminPackagesPage() {
               return (
                 <div
                   key={pkg.id}
-                  className="bg-white rounded-control border border-line  p-5 flex flex-col gap-4 group hover:border-line transition-all hover: relative overflow-hidden"
+                  className="bg-surface rounded-card border border-line  p-5 flex flex-col gap-4 group hover:border-line transition-colors relative overflow-hidden"
                 >
                   {/* Tier Badge */}
 
                   <div className="flex items-start justify-between">
-                    <div className="w-10 h-10 rounded flex items-center justify-center bg-page border border-line text-ink">
+                    <div className="w-10 h-10 rounded-control flex items-center justify-center bg-page border border-line text-ink">
                       <Package size={20} />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -228,7 +228,7 @@ export default function AdminPackagesPage() {
                         type="button"
                         onClick={() => handleOpenEdit(pkg)}
                         aria-label={`Ubah ${pkg.name ?? "paket"}`}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control border border-line bg-surface px-3 text-base font-semibold text-ink transition-colors cursor-pointer hover:bg-brand-soft"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-base font-semibold text-ink transition-colors cursor-pointer hover:bg-brand-soft"
                       >
                         <Edit size={16} /> Ubah
                       </button>
@@ -236,7 +236,7 @@ export default function AdminPackagesPage() {
                         type="button"
                         onClick={() => setPendingDelete(pkg)}
                         aria-label={`Hapus ${pkg.name ?? "paket"}`}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-control border border-danger bg-surface px-3 text-base font-semibold text-danger transition-colors cursor-pointer hover:bg-danger-soft"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-danger bg-surface px-3 text-base font-semibold text-danger transition-colors cursor-pointer hover:bg-danger-soft"
                       >
                         <Trash2 size={16} /> Hapus
                       </button>
@@ -250,7 +250,7 @@ export default function AdminPackagesPage() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 py-1.5 px-3 rounded bg-page border border-line w-fit">
+                  <div className="flex items-center gap-2 py-1.5 px-3 rounded-control bg-page border border-line w-fit">
                     <Clock size={14} className="text-muted" />
                     <span className="text-sm font-medium text-ink">
                       {formatDuration(pkg.duration_hours ?? 0)}
@@ -280,13 +280,13 @@ export default function AdminPackagesPage() {
       />
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
-          <div className="bg-white rounded-control shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-line">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40  px-4">
+          <div className="bg-surface rounded-modal w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200 border border-line">
             <div className="flex items-center justify-between p-5 border-b border-line bg-page">
               <h2 className="font-bold text-ink text-lg">
                 {editingId ? "Ubah Paket" : "Tambah Paket"}
               </h2>
-              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="text-muted hover:text-muted rounded p-1 hover:bg-line cursor-pointer">
+              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="min-h-[44px] text-muted hover:text-muted rounded-control p-1 hover:bg-brand-soft cursor-pointer min-w-[44px]">
                 <X size={18} />
               </button>
             </div>
@@ -296,7 +296,7 @@ export default function AdminPackagesPage() {
                 <input
                   required type="text" name="name" value={formData.name} onChange={handleChange}
                   placeholder="Misal: Paket 12 Jam"
-                  className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                  className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                 />
               </div>
 
@@ -305,7 +305,7 @@ export default function AdminPackagesPage() {
                 <input
                   required type="text" name="shift_pattern" value={formData.shift_pattern} onChange={handleChange}
                   placeholder="8, 8+4, 8+8+8, 8x7"
-                  className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                  className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                 />
                 <span className="text-sm text-muted">Jumlah jam pola harus sama dengan durasi. 12 jam = 8+4, 24 jam = 8+8+8.</span>
               </div>
@@ -315,19 +315,19 @@ export default function AdminPackagesPage() {
                   <label className="text-sm font-semibold text-muted uppercase tracking-wider">Durasi Layanan (jam) <span className="text-danger">*</span></label>
                   <input
                     required type="number" name="duration_hours" value={formData.duration_hours} onChange={handleChange} min="4"
-                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                    className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-sm font-semibold text-muted uppercase tracking-wider">Harga Customer (rupiah) <span className="text-danger">*</span></label>
                   <input
                     required type="number" name="customer_price" value={formData.customer_price} onChange={handleChange} min="0"
-                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                    className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                   />
                 </div>
               </div>
 
-              <div className="rounded border border-line bg-page p-3 text-sm" aria-live="polite">
+              <div className="rounded-control border border-line bg-page p-3 text-sm" aria-live="polite">
                 <p className="font-semibold text-ink">Pratinjau uang</p>
                 <p>Harga customer: Rp {Number(formData.customer_price || 0).toLocaleString("id-ID")}</p>
                 <p>Hak mitra total (85%): Rp {Math.round(Number(formData.customer_price || 0) * 0.85).toLocaleString("id-ID")}</p>
@@ -340,15 +340,15 @@ export default function AdminPackagesPage() {
                 <textarea
                   required name="description" value={formData.description} onChange={handleChange} rows={3}
                   placeholder="Fasilitas dan penjelasan paket"
-                  className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm resize-none"
+                  className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base resize-none"
                 />
               </div>
 
               <div className="flex items-center gap-3 mt-4 pt-4 border-t border-line">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-2 text-sm font-medium text-ink bg-white border border-line rounded hover:bg-page transition-colors cursor-pointer">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="min-h-[44px] flex-1 py-2 text-sm font-medium text-ink bg-surface border border-line rounded-full hover:bg-page transition-colors cursor-pointer">
                   Batal
                 </button>
-                <button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium text-white bg-ink rounded hover:bg-blue-900 transition-colors disabled:opacity-50 cursor-pointer">
+                <button type="submit" disabled={isSubmitting} className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium text-white bg-brand rounded-full hover:bg-brand-strong transition-colors disabled:opacity-50 cursor-pointer">
                   {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
                   Simpan Paket
                 </button>

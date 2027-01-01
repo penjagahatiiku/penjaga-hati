@@ -78,7 +78,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-3 sm:items-center sm:p-4"
       onClick={onCancel}
     >
       <div
@@ -87,20 +87,20 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="w-full max-w-md rounded-card border border-line bg-surface p-6 shadow-xl"
+        className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-modal border border-line bg-surface p-5 sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id={titleId} className="text-lg font-bold text-ink">
+        <h2 id={titleId} className="text-xl font-extrabold text-ink">
           {title}
         </h2>
         <p id={descriptionId} className="mt-2 text-base leading-relaxed text-muted">
           {description}
         </p>
-        <div className="mt-6 flex flex-wrap justify-end gap-3">
+        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button
             ref={cancelRef}
             type="button"
-            className={buttonClass("secondary")}
+            className={buttonClass("secondary", "min-h-[52px] w-full sm:w-auto")}
             onClick={onCancel}
             disabled={busy}
           >
@@ -108,6 +108,7 @@ export function ConfirmDialog({
           </button>
           <Button
             variant={tone === "danger" ? "danger" : "primary"}
+            className="min-h-[52px] w-full sm:w-auto"
             onClick={onConfirm}
             disabled={busy}
           >

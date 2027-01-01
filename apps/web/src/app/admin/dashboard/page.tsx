@@ -26,7 +26,7 @@ export default async function AdminAntreanPage() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-[28px] font-bold leading-[1.25] text-ink">Antrean</h1>
+        <h1 className="text-[28px] font-extrabold leading-[1.25] text-ink">Antrean</h1>
         <p className="mt-1 text-base text-muted">
           {formatHariIniWib()} (WIB). {totalMendesak > 0
             ? `${totalMendesak} pekerjaan menunggu, urut dari yang menunggu paling lama.`
@@ -42,31 +42,41 @@ export default async function AdminAntreanPage() {
         />
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <ol aria-label="Daftar keputusan" className="flex flex-col gap-3">
         {res.queues.map((queue) => (
-          <Link
-            key={queue.key}
-            href={queue.href}
-            className={`block rounded-card border bg-surface p-5 hover:bg-brand-soft ${
-              queue.count > 0 ? "border-warning" : "border-line"
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="text-lg font-bold text-ink">{queue.label}</h2>
-              <span className={`text-3xl font-bold ${queue.count > 0 ? "text-warning" : "text-muted"}`}>{queue.count}</span>
-            </div>
-            <p className="mt-1 text-base leading-relaxed text-muted">{queue.detail}</p>
-            {queue.count > 0 && queue.oldestAt ? (
-              <p className="mt-2 text-base font-semibold text-warning">
-                Paling lama {formatUmurMenunggu(queue.oldestAt)}, sejak {formatTanggalJamWib(queue.oldestAt)}.
-              </p>
-            ) : (
-              <p className="mt-2 text-base text-muted">Tidak ada yang menunggu.</p>
-            )}
-            <span className="mt-3 inline-block text-base font-semibold text-brand-strong underline">Buka daftar</span>
-          </Link>
+          <li key={queue.key}>
+            <Link
+              href={queue.href}
+              className={`tile-press flex min-h-[76px] items-center gap-4 rounded-card border bg-surface p-4 hover:bg-brand-tint sm:p-5 ${
+                queue.count > 0 ? "border-warning" : "border-line"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-tile text-2xl font-extrabold ${
+                  queue.count > 0 ? "bg-warning-soft text-warning" : "bg-page text-muted"
+                }`}
+              >
+                {queue.count}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-extrabold text-ink">{queue.label}</span>
+                <span className="mt-0.5 block text-base leading-relaxed text-muted">{queue.detail}</span>
+                {queue.count > 0 && queue.oldestAt ? (
+                  <span className="mt-1 block text-base font-bold text-warning">
+                    Paling lama {formatUmurMenunggu(queue.oldestAt)}, sejak {formatTanggalJamWib(queue.oldestAt)}.
+                  </span>
+                ) : (
+                  <span className="mt-1 block text-base text-muted">Tidak ada yang menunggu.</span>
+                )}
+              </span>
+              <span className="hidden shrink-0 rounded-full bg-brand-soft px-4 py-2 text-base font-bold text-brand-strong sm:inline-block">
+                Buka daftar
+              </span>
+            </Link>
+          </li>
         ))}
-      </div>
+      </ol>
 
       <section aria-label="Ringkasan hari ini" className="rounded-card border border-line bg-surface p-5">
         <h2 className="text-lg font-bold text-ink">Ringkasan Hari Ini</h2>

@@ -5,7 +5,9 @@ import Navbar from "@/components/layout/Navbar";
 import { ButtonLink } from "@/components/ui/Button";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { OrderStatusBadge } from "@/components/ui/StatusBadge";
+import { SegmentBar } from "@/components/ui/SegmentBar";
 import CustomerNav from "@/components/user/CustomerNav";
+import { MessageCircle, Wallet } from "lucide-react";
 import { waAdminHref } from "@/config/whatsapp";
 import { formatRupiah, formatTanggalJamWib } from "@/lib/format";
 import { createAdminClient } from "@/utils/supabase/admin";
@@ -76,11 +78,10 @@ function nextStepText(order: DashboardOrder): string {
 }
 
 /**
- * Dashboard customer (PR-29, Bagian 6.2): sapaan, kartu pesanan
- * aktif dengan status kamus, mitra dan segmen berjalan atau
- * berikutnya, jadwal dan RS, tombol sesuai keadaan, ringkasan
- * jumlah pesanan, Pesan Pendamping Baru. Keadaan kosong dan error
- * tampil apa adanya.
+ * Dashboard customer Arah B bento tidak seragam: pesanan aktif
+ * besar (status kamus, bilah segmen shift nama mitra, langkah
+ * berikutnya), ubin kecil pembayaran dan bantuan admin, ringkasan
+ * jumlah pesanan nyata. Keadaan kosong dan error tampil apa adanya.
  */
 export default async function UserDashboard({
   searchParams,
@@ -185,6 +186,24 @@ export default async function UserDashboard({
     }, ${formatTanggalJamWib(focus.starts_at)} sampai ${formatTanggalJamWib(focus.ends_at)}.`;
   }
 
+  function segmentBarItems(order: DashboardOrder) {
+    return segments
+      .filter((segment) => segment.order_id === order.id)
+      .map((segment) => ({
+        id: `${order.id}-${segment.segment_index}`,
+        startsAt: segment.starts_at,
+        endsAt: segment.ends_at,
+        mitraName: segment.mitra_id ? mitraNames.get(segment.mitra_id) ?? null : null,
+        status: deriveSegmentDisplayStatus({
+          segmentStatus: segment.status,
+          orderStatus: order.status,
+          startsAt: segment.starts_at,
+        }),
+      }));
+  }
+
+  const firstActive = activeOrders[0] ?? null;
+
   return (
     <>
       <Navbar />
@@ -194,7 +213,7 @@ export default async function UserDashboard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <h1 className="text-[28px] leading-[1.25] font-bold text-ink">
+                <h1 className="text-[32px] leading-[1.15] font-extrabold text-ink">
                   Halo, {firstName}
                 </h1>
                 <p className="mt-1 text-base text-muted">
@@ -232,74 +251,151 @@ export default async function UserDashboard({
               </div>
             ) : (
               <>
-                <section aria-label="Ringkasan jumlah pesanan" className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  {[
-                    { label: "Pesanan aktif", value: activeOrders.length, note: "Dari seluruh pesanan akun Anda" },
-                    { label: "Total pesanan", value: allOrders.length, note: "Termasuk yang selesai dan dibatalkan" },
-                    { label: "Pesanan selesai", value: completedCount, note: "Sudah dikonfirmasi selesai" },
-                  ].map((card) => (
-                    <div key={card.label} className="rounded-card border border-line bg-surface px-5 py-4">
-                      <p className="text-sm font-semibold text-muted">{card.label}</p>
-                      <p className="mt-1 text-[28px] leading-tight font-bold text-ink">{card.value}</p>
-                      <p className="text-sm text-muted">{card.note}</p>
-                    </div>
-                  ))}
-                </section>
-
-                {activeOrders.length > 0 ? (
-                  <section aria-labelledby="aktif-judul" className="mt-8">
-                    <h2 id="aktif-judul" className="text-lg font-bold text-ink">
+                <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[repeat(3,minmax(0,1fr))]">
+                  <section aria-labelledby="aktif-judul" className="min-w-0 lg:col-span-2">
+                    <h2 id="aktif-judul" className="text-xl font-extrabold text-ink">
                       Pesanan aktif
                     </h2>
-                    <div className="mt-3 flex flex-col gap-4">
-                      {activeOrders.map((order) => (
-                        <article key={order.id} className="rounded-card border border-brand bg-surface px-5 py-5">
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <h3 className="text-lg font-bold text-ink">
-                              Pesanan #{order.order_number} untuk {order.patient_name || "pasien"}
-                            </h3>
-                            <OrderStatusBadge status={displayStatus(order)} />
-                          </div>
-                          <p className="mt-2 text-base leading-relaxed text-muted">
-                            {first(order.hospitals)?.name || "Rumah sakit belum tercatat"}
-                            {order.start_datetime
-                              ? `, mulai ${formatTanggalJamWib(order.start_datetime)}`
-                              : ""}
-                            {first(order.service_packages)?.duration_hours
-                              ? `, paket ${first(order.service_packages)?.duration_hours} jam`
-                              : ""}
-                            .
-                          </p>
-                          {segmentSummary(order) ? (
-                            <p className="mt-1 text-base leading-relaxed text-ink">{segmentSummary(order)}</p>
-                          ) : null}
-                          <p className="mt-2 text-base leading-relaxed text-muted">{nextStepText(order)}</p>
-                          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-                            <ButtonLink href={`/user/orders/${order.order_number}`} className="w-full sm:w-auto">
-                              {displayStatus(order) === "service_done"
-                                ? "Konfirmasi Selesai"
-                                : "Lihat Detail Pesanan"}
-                            </ButtonLink>
-                            <ButtonLink
-                              href={waAdminHref(
-                                `Halo Admin Penjaga Hati, saya bertanya soal pesanan #${order.order_number}.`,
-                              )}
-                              variant="secondary"
-                              external
-                              className="w-full sm:w-auto"
-                            >
-                              Hubungi Admin
-                            </ButtonLink>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
+                    {activeOrders.length > 0 ? (
+                      <div className="mt-3 flex flex-col gap-4">
+                        {activeOrders.map((order) => (
+                          <article key={order.id} className="min-w-0 rounded-hero border-2 border-brand bg-surface px-5 py-6 sm:px-6">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <h3 className="min-w-0 text-xl font-extrabold break-words text-ink">
+                                Pesanan #{order.order_number} untuk {order.patient_name || "pasien"}
+                              </h3>
+                              <OrderStatusBadge status={displayStatus(order)} />
+                            </div>
+                            <p className="mt-2 text-base leading-relaxed text-muted">
+                              {first(order.hospitals)?.name || "Rumah sakit belum tercatat"}
+                              {order.start_datetime
+                                ? `, mulai ${formatTanggalJamWib(order.start_datetime)}`
+                                : ""}
+                              {first(order.service_packages)?.duration_hours
+                                ? `, paket ${first(order.service_packages)?.duration_hours} jam`
+                                : ""}
+                              .
+                            </p>
+                            {segmentBarItems(order).length > 0 ? (
+                              <div className="mt-4">
+                                <SegmentBar segments={segmentBarItems(order)} />
+                              </div>
+                            ) : null}
+                            {segmentSummary(order) ? (
+                              <p className="mt-3 rounded-tile bg-brand-tint px-4 py-3 text-base leading-relaxed font-semibold text-ink">{segmentSummary(order)}</p>
+                            ) : null}
+                            <p className="mt-3 text-base leading-relaxed text-muted">{nextStepText(order)}</p>
+                            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                              <ButtonLink href={`/user/orders/${order.order_number}`} className="w-full sm:w-auto">
+                                {displayStatus(order) === "service_done"
+                                  ? "Konfirmasi Selesai"
+                                  : "Lihat Detail Pesanan"}
+                              </ButtonLink>
+                              <ButtonLink
+                                href={waAdminHref(
+                                  `Halo Admin Penjaga Hati, saya bertanya soal pesanan #${order.order_number}.`,
+                                )}
+                                variant="secondary"
+                                external
+                                className="w-full sm:w-auto"
+                              >
+                                Hubungi Admin
+                              </ButtonLink>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="mt-3 rounded-hero border border-line bg-surface px-5 py-6">
+                        <p className="text-lg font-extrabold text-ink">Tidak ada pesanan aktif</p>
+                        <p className="mt-2 text-base leading-relaxed text-muted">
+                          Pesanan yang sedang berjalan tampil besar di sini beserta nama mitra
+                          dan segmen shiftnya.
+                        </p>
+                        <p className="mt-4">
+                          <ButtonLink href="/booking" className="w-full sm:w-auto">
+                            Pesan Pendamping
+                          </ButtonLink>
+                        </p>
+                      </div>
+                    )}
                   </section>
-                ) : null}
+
+                  <div className="flex min-w-0 flex-col gap-4 lg:mt-9">
+                    <section aria-labelledby="bayar-judul" className="min-w-0 rounded-card border border-line bg-surface px-5 py-5">
+                      <p className="flex h-12 w-12 items-center justify-center rounded-tile bg-brand-soft text-brand-strong">
+                        <Wallet size={24} strokeWidth={2} aria-hidden="true" />
+                      </p>
+                      <h2 id="bayar-judul" className="mt-3 text-lg font-extrabold text-ink">
+                        Pembayaran
+                      </h2>
+                      {firstActive ? (
+                        <>
+                          <p className="mt-2 flex flex-wrap items-center gap-2 text-base text-ink">
+                            Pesanan #{firstActive.order_number}
+                            <OrderStatusBadge status={displayStatus(firstActive)} />
+                          </p>
+                          {firstActive.total_amount ? (
+                            <p className="mt-2 text-[24px] leading-tight font-extrabold text-brand-strong">
+                              {formatRupiah(firstActive.total_amount)}
+                            </p>
+                          ) : null}
+                          <p className="mt-2 text-base leading-relaxed text-muted">
+                            Rincian harga, status pembayaran, dan refund ada di detail pesanan.
+                          </p>
+                          <p className="mt-3">
+                            <ButtonLink
+                              href={`/user/orders/${firstActive.order_number}`}
+                              variant="secondary"
+                              className="w-full"
+                            >
+                              Lihat Pembayaran
+                            </ButtonLink>
+                          </p>
+                        </>
+                      ) : (
+                        <p className="mt-2 text-base leading-relaxed text-muted">
+                          Belum ada pembayaran berjalan. Harga paket tampil utuh sebelum Anda
+                          membayar.
+                        </p>
+                      )}
+                    </section>
+
+                    <a
+                      href={waAdminHref("Halo Admin Penjaga Hati, saya butuh bantuan soal pesanan pendamping.")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="tile-press min-w-0 rounded-card border border-line bg-surface px-5 py-5"
+                    >
+                      <span className="flex h-12 w-12 items-center justify-center rounded-tile bg-accent-soft text-brand-deep">
+                        <MessageCircle size={24} strokeWidth={2} aria-hidden="true" />
+                      </span>
+                      <span className="mt-3 block text-lg font-extrabold text-ink">Bantuan Admin</span>
+                      <span className="mt-1 block text-base leading-relaxed text-muted">
+                        Tanya lewat WhatsApp soal pesanan, pembayaran, atau mitra.
+                      </span>
+                    </a>
+
+                    <section aria-label="Ringkasan jumlah pesanan" className="min-w-0 rounded-card bg-brand-tint px-5 py-5">
+                      <dl className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-3">
+                        {[
+                          { label: "Pesanan aktif", value: activeOrders.length },
+                          { label: "Total pesanan", value: allOrders.length },
+                          { label: "Pesanan selesai", value: completedCount },
+                        ].map((card) => (
+                          <div key={card.label} className="flex min-w-0 flex-col-reverse">
+                            <dt className="text-base leading-snug font-semibold text-muted">{card.label}</dt>
+                            <dd className="text-[28px] leading-tight font-extrabold text-brand-strong">{card.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  </div>
+                </div>
 
                 <section aria-labelledby="pesanan-saya" className="mt-8">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h2 id="pesanan-saya" className="text-lg font-bold text-ink">
+                    <h2 id="pesanan-saya" className="text-xl font-extrabold text-ink">
                       Pesanan Saya
                     </h2>
                     <form method="get" action="/user/dashboard" className="flex gap-2">
@@ -312,11 +408,11 @@ export default async function UserDashboard({
                         type="search"
                         defaultValue={q}
                         placeholder="Cari nomor, pasien, rumah sakit"
-                        className="min-h-[44px] w-full rounded-control border border-line bg-surface px-3 text-base text-ink placeholder:text-muted sm:w-64"
+                        className="min-h-[48px] w-full min-w-0 rounded-control border border-line bg-surface px-3 text-base text-ink placeholder:text-muted sm:w-64"
                       />
                       <button
                         type="submit"
-                        className="min-h-[44px] shrink-0 rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
+                        className="min-h-[48px] shrink-0 rounded-full bg-brand-tint px-5 text-base font-bold text-brand-strong hover:bg-brand-soft"
                       >
                         Cari
                       </button>
@@ -338,9 +434,9 @@ export default async function UserDashboard({
                   ) : (
                     <ul className="mt-4 flex flex-col gap-3">
                       {visibleOrders.map((order) => (
-                        <li key={order.id} className="rounded-card border border-line bg-surface px-5 py-4">
+                        <li key={order.id} className="min-w-0 rounded-tile border border-line bg-surface px-5 py-4">
                           <div className="flex flex-wrap items-center justify-between gap-3">
-                            <p className="text-base font-bold text-ink">
+                            <p className="min-w-0 text-base font-extrabold break-words text-ink">
                               #{order.order_number} · {order.patient_name || "Pasien"}
                               {order.patient_age ? `, ${order.patient_age} tahun` : ""}
                             </p>
@@ -372,7 +468,9 @@ export default async function UserDashboard({
           </div>
         </div>
       </main>
-      <Footer />
+      <div className="bg-brand-deep pb-28 lg:pb-0">
+        <Footer />
+      </div>
     </>
   );
 }
