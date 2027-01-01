@@ -6,8 +6,9 @@ import Link from "next/link";
 
 import { toast } from "@/utils/toast";
 import { registerMitraAction, getMitrasAction } from "./actions";
+import MiniMap from "@/components/ui/MiniMap";
 
-type MitraRow = { id: string; specializations?: string[] | null; average_rating?: number | null; total_reviews?: number | null; is_verified?: boolean | null; verified_effective?: boolean | null; is_available?: boolean | null; users?: { id?: string; full_name?: string | null; phone?: string | null; created_at?: string | null } | { id?: string; full_name?: string | null; phone?: string | null; created_at?: string | null }[] | null };
+type MitraRow = { id: string; specializations?: string[] | null; average_rating?: number | null; total_reviews?: number | null; is_verified?: boolean | null; verified_effective?: boolean | null; is_available?: boolean | null; latitude?: number | null; longitude?: number | null; location_updated_at?: string | null; users?: { id?: string; full_name?: string | null; phone?: string | null; created_at?: string | null } | { id?: string; full_name?: string | null; phone?: string | null; created_at?: string | null }[] | null };
 
 export default function AdminMitraPage() {
   const [mitras, setMitras] = useState<MitraRow[]>([]);
@@ -143,27 +144,28 @@ export default function AdminMitraPage() {
                 <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px] w-32">Ulasan</th>
                 <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px]">Keahlian</th>
                 <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px] w-32">Status</th>
-                <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px] w-48 text-right">Tindakan</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px] w-56">Lokasi Terakhir</th>
+                    <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px] w-48 text-right">Tindakan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line overflow-y-auto">
               {errorMsg ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center">
+                  <td colSpan={6} className="py-12 text-center">
                     <p className="text-sm text-danger">{errorMsg}</p>
                     <button type="button" onClick={fetchMitras} className="min-h-[44px] mt-2 text-sm font-bold text-ink underline">Coba Lagi</button>
                   </td>
                 </tr>
               ) : loading ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center">
+                  <td colSpan={6} className="py-12 text-center">
                     <Loader2 className="w-8 h-8 animate-spin text-brand-strong mx-auto" />
                     <p className="text-sm text-muted mt-2">Memuat daftar mitra</p>
                   </td>
                 </tr>
               ) : filteredMitras.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center">
+                  <td colSpan={6} className="py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <Users size={32} className="text-line" />
                       <p className="text-sm font-medium text-ink">Belum ada mitra yang cocok</p>
@@ -222,6 +224,9 @@ export default function AdminMitraPage() {
                           <span className="font-medium text-warning text-[13px]">Menunggu Verifikasi</span>
                         </div>
                       )}
+                    </td>
+                    <td className="py-3 px-4">
+                      <MiniMap latitude={mitra.latitude} longitude={mitra.longitude} label={user?.full_name ?? "mitra"} heightClass="h-24" />
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center justify-end gap-2">

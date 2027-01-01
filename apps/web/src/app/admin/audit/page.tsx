@@ -18,7 +18,7 @@ const ACTION_LABEL: Record<string, string> = {
   verify_payment: "Memverifikasi pembayaran",
   reject_payment: "Menolak bukti pembayaran",
   assign_mitra: "Menugaskan mitra",
-  resolve_dispute: "Memutuskan sengketa",
+  resolve_dispute: "Memutuskan keluhan",
   update_setting: "Mengubah pengaturan",
 };
 const RESOURCE_LABEL: Record<string, string> = {
@@ -31,7 +31,7 @@ const RESOURCE_LABEL: Record<string, string> = {
   order: "Pesanan",
   payments: "Pembayaran",
   payment: "Pembayaran",
-  disputes: "Sengketa",
+  disputes: "Keluhan",
   system_settings: "Pengaturan",
 };
 

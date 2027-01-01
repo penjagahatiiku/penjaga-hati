@@ -34,7 +34,7 @@ export default function AdminSengketaPage() {
     const res = await getDisputesAction();
     if (!res.success) {
       console.error("fetch disputes:", res.error);
-      setErrorMsg(res.error ?? "Gagal memuat laporan sengketa.");
+      setErrorMsg(res.error ?? "Gagal memuat laporan keluhan.");
     } else {
       setDisputes((res.data || []) as unknown as DisputeRow[]);
     }
@@ -94,7 +94,7 @@ export default function AdminSengketaPage() {
         </div>
       ) : visible.length === 0 ? (
         <div className="rounded-control border border-line bg-surface py-16 text-center text-sm text-muted ">
-          Tidak ada sengketa terbuka. Matikan filter untuk melihat sengketa selesai.
+          Tidak ada keluhan terbuka. Matikan filter untuk melihat keluhan selesai.
         </div>
       ) : (
         <div className="flex flex-col gap-3 overflow-y-auto">
