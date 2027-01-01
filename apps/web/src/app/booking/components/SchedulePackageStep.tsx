@@ -127,7 +127,7 @@ export default function SchedulePackageStep({
           id="startTime"
           name="startTime"
           label="Jam mulai (WIB)"
-          help="Jam layanan yang dapat dilayani diumumkan sesudah keputusan pemilik. Bila jadwal Anda di luar jam layanan, admin menghubungi Anda untuk jam terdekat."
+          help="Pilih jam mulai pendampingan. Bila mitra belum tersedia pada jam tersebut, admin menghubungi Anda untuk jam terdekat."
           required
           type="time"
           value={formData.startTime}

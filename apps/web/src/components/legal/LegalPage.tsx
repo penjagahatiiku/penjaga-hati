@@ -78,7 +78,7 @@ export default function LegalPage({ page }: { page: LegalPageContent }) {
             </ButtonLink>
           </div>
           <p className="mt-3 text-base text-muted">
-            Jam layanan dan jam dukungan pelanggan menunggu keputusan pemilik.
+            Layanan tersedia di rumah sakit wilayah Kabupaten Kudus. Hubungi admin melalui WhatsApp untuk bantuan.
           </p>
         </div>
       </main>

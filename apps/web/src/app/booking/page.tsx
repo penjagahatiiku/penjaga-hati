@@ -382,7 +382,7 @@ function BookingForm() {
                   >
                     Hubungi Admin
                   </a>
-                  . Jam layanan menunggu keputusan pemilik.
+                  . Admin memastikan ketersediaan mitra untuk jadwal Anda.
                 </Notice>
               </div>
             </>

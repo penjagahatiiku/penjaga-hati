@@ -5,8 +5,8 @@ import { waAdminHref } from "@/config/whatsapp";
 /**
  * Footer publik Arah B: bidang hijau pekat solid, identitas PT dan
  * kontak yang sudah berjalan, tautan paket, cara kerja, dan legal.
- * Area layanan dan jam layanan tidak diklaim di sini karena masih
- * menunggu keputusan pemilik.
+ * Area layanan Kabupaten Kudus sesuai daftar rumah sakit yang
+ * tersedia saat pemesanan.
  */
 const FOOTER_GROUPS: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = [
   {
@@ -48,7 +48,7 @@ const FOOTER_GROUPS: { title: string; links: { href: string; label: string; exte
 export default function Footer() {
   return (
     <footer className="bg-brand-deep text-white">
-      <div className="mx-auto w-full max-w-[1120px] px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1120px] px-4 pt-10 pb-28 sm:px-6 lg:px-8">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(5,minmax(0,1fr))]">
           <div className="min-w-0 lg:col-span-2">
             <div className="flex items-center gap-2">
@@ -97,9 +97,8 @@ export default function Footer() {
           ))}
         </div>
         <p className="mt-8 border-t border-white/25 pt-5 text-base leading-relaxed text-brand-soft">
-          © {new Date().getFullYear()} PT Penjaga Hati Indonesia. Area layanan dan jam layanan
-          diumumkan sesudah keputusan pemilik, situs ini tidak menjanjikan area dan jam yang belum
-          sanggup dilayani.
+          © {new Date().getFullYear()} PT Penjaga Hati Indonesia. Layanan tersedia di rumah sakit
+          wilayah Kabupaten Kudus; ketersediaan mitra dipastikan admin untuk setiap pesanan.
         </p>
       </div>
     </footer>

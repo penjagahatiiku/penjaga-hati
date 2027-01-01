@@ -557,7 +557,7 @@ export default async function OrderDetailPage({
                     <ReportProblemButton orderId={order.id} />
                   ) : null}
                   <p className="text-base leading-relaxed text-muted">
-                    Jam layanan dan jam dukungan pelanggan menunggu keputusan pemilik.
+                    Butuh bantuan soal pesanan ini? Hubungi admin melalui WhatsApp.
                   </p>
                 </div>
               </section>

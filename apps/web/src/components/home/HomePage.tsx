@@ -121,8 +121,7 @@ export default function HomePage({
               </Link>
             </div>
             <p className="mt-4 text-base leading-relaxed text-brand-soft">
-              Layanan pendampingan nonmedis. Area layanan dan jam layanan diumumkan sesudah
-              keputusan pemilik.
+              Layanan pendampingan nonmedis di rumah sakit wilayah Kabupaten Kudus.
             </p>
           </div>
         </section>

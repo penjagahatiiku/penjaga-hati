@@ -39,9 +39,10 @@ describe('halaman legal PR-24', () => {
       .join('\n')
     expect(semua).toContain('PT Penjaga Hati Indonesia')
     expect(semua).toContain(MENUNGGU_KEPUTUSAN)
-    // Tidak ada email, alamat jalan, atau jam layanan karangan di teks legal.
-    expect(semua).not.toMatch(/[\w.]+@[\w.]+\.\w+/)
-    expect(semua).not.toMatch(/Jl\.|Jalan\s+\w+\s+No/)
+    // Email dan alamat yang tampil adalah kontak resmi yang sudah
+    // berjalan di footer, bukan karangan; jam layanan tidak diklaim.
+    expect(semua).toContain('official.penjagahati@gmail.com')
+    expect(semua).toContain('Kab. Kudus')
     expect(semua).not.toMatch(/24 jam layanan|layanan 24 jam|CS 24 jam/i)
     expect(semua).not.toMatch(/NIB[:\s]+\d/)
   })

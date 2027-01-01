@@ -34,7 +34,7 @@ export default function AuthCard({
           </div>
         </div>
         <p className="mt-4 text-base text-muted">
-          PT Penjaga Hati Indonesia. Jam dukungan pelanggan menunggu keputusan pemilik.
+          PT Penjaga Hati Indonesia, pendamping pasien nonmedis di Kabupaten Kudus.
         </p>
       </div>
     </main>
