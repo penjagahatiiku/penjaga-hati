@@ -14,11 +14,13 @@ interface Setting {
   min?: number
   max?: number
   help?: string
+  ownerOnly?: boolean
 }
 
 const SETTINGS_CONFIG: Setting[] = [
   {
     key: 'commission_percentage',
+    ownerOnly: true,
     label: 'Komisi Penjaga Hati',
     type: 'number',
     unit: '%',
@@ -28,6 +30,7 @@ const SETTINGS_CONFIG: Setting[] = [
   },
   {
     key: 'min_withdrawal_amount',
+    ownerOnly: true,
     label: 'Minimum Penarikan Saldo Mitra',
     type: 'number',
     unit: 'rupiah',
@@ -35,6 +38,7 @@ const SETTINGS_CONFIG: Setting[] = [
   },
   {
     key: 'max_withdrawal_amount',
+    ownerOnly: true,
     label: 'Maksimum Penarikan per Pengajuan',
     type: 'number',
     unit: 'rupiah',
@@ -49,6 +53,7 @@ const SETTINGS_CONFIG: Setting[] = [
   },
   {
     key: 'cancellation_refund_percentage',
+    ownerOnly: true,
     label: 'Refund Pembatalan',
     type: 'number',
     unit: '%',
@@ -63,6 +68,7 @@ export default function SettingsForm() {
   const [edited, setEdited] = useState<Set<string>>(new Set())
   const [original, setOriginal] = useState<Record<string, string>>({})
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [role, setRole] = useState<string | null>(null)
 
   // Load settings
   useEffect(() => {
@@ -72,6 +78,7 @@ export default function SettingsForm() {
       if (result.success) {
         setSettings(result.data)
         setOriginal(result.data)
+        setRole(result.role ?? null)
       } else {
         toast.error(`Gagal memuat pengaturan: ${result.error || 'Kesalahan database'}`)
       }
@@ -143,6 +150,11 @@ export default function SettingsForm() {
             <div className="flex items-center justify-between mb-2">
               <label className="block text-sm font-semibold text-ink tracking-wide">
                 {config.label}
+                {config.ownerOnly && (
+                  <span className="text-[13px] bg-warning-soft text-warning px-2 py-0.5 rounded-control ml-2 font-medium">
+                    Khusus owner
+                  </span>
+                )}
                 {edited.has(config.key) && (
                   <span className="text-[13px] bg-line text-brand-strong px-2 py-0.5 rounded-control ml-2 font-medium">
                     Diubah
@@ -159,7 +171,7 @@ export default function SettingsForm() {
                 min={config.min}
                 max={config.max}
                 className="min-h-[48px] flex-1 px-3 py-2 border border-line rounded-control text-base focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand disabled:bg-page transition-colors"
-                disabled={saving}
+                disabled={saving || (config.ownerOnly && role !== 'owner')}
               />
               {config.unit && (
                 <span className="text-muted text-sm font-medium whitespace-nowrap">
