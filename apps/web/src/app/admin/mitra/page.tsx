@@ -105,7 +105,7 @@ export default function AdminMitraPage() {
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center justify-center gap-2 rounded py-2 px-4 bg-ink text-white font-medium text-sm hover:bg-blue-900 transition-colors  cursor-pointer w-full sm:w-auto shrink-0"
+          className="min-h-[44px] flex items-center justify-center gap-2 rounded-full py-2 px-4 bg-brand text-white font-medium text-sm hover:bg-brand-strong transition-colors  cursor-pointer w-full sm:w-auto shrink-0"
         >
           <Plus size={16} />
           <span>Undang Mitra</span>
@@ -121,29 +121,29 @@ export default function AdminMitraPage() {
 
       {/* Search Bar */}
       <div className="flex items-center gap-3 shrink-0">
-        <div className="flex items-center flex-1 rounded py-2 px-3 gap-2 bg-white border border-line  focus-within:border-ink focus-within:ring-1 focus-within:ring-ink transition-all">
+        <div className="flex items-center flex-1 rounded-control py-2 px-3 gap-2 bg-surface border border-line  focus-within:border-brand focus-within:ring-1 focus-within:ring-brand transition-colors">
           <Search size={16} className="text-muted" />
           <input
             type="text"
             placeholder="Cari nama atau email mitra..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="bg-transparent outline-none text-sm text-ink placeholder:text-muted w-full"
+            className="min-h-[44px] bg-transparent outline-none text-base text-ink placeholder:text-muted w-full"
           />
         </div>
       </div>
 
       {/* Table Content */}
-      <div className="flex flex-col flex-1 overflow-hidden rounded bg-white border border-line ">
-        <div className="overflow-x-auto flex-1">
+      <div className="flex flex-col flex-1 overflow-hidden rounded-card bg-surface border border-line ">
+        <div className="table-scroll max-w-full flex-1">
           <table className="w-full text-left border-collapse relative min-w-[800px]">
-            <thead className="sticky top-0 bg-page border-b border-line z-10">
+            <thead className="sticky top-0 bg-brand-tint border-b border-line z-10">
               <tr>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px] w-64">Mitra</th>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px] w-32">Ulasan</th>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Keahlian</th>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px] w-32">Status</th>
-                <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px] w-48 text-right">Tindakan</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px] w-64">Mitra</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px] w-32">Ulasan</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px]">Keahlian</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px] w-32">Status</th>
+                <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px] w-48 text-right">Tindakan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line overflow-y-auto">
@@ -151,13 +151,13 @@ export default function AdminMitraPage() {
                 <tr>
                   <td colSpan={5} className="py-12 text-center">
                     <p className="text-sm text-danger">{errorMsg}</p>
-                    <button type="button" onClick={fetchMitras} className="mt-2 text-sm font-bold text-ink underline">Coba Lagi</button>
+                    <button type="button" onClick={fetchMitras} className="min-h-[44px] mt-2 text-sm font-bold text-ink underline">Coba Lagi</button>
                   </td>
                 </tr>
               ) : loading ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center">
-                    <Loader2 className="w-8 h-8 animate-spin text-brand mx-auto" />
+                    <Loader2 className="w-8 h-8 animate-spin text-brand-strong mx-auto" />
                     <p className="text-sm text-muted mt-2">Memuat daftar mitra</p>
                   </td>
                 </tr>
@@ -177,7 +177,7 @@ export default function AdminMitraPage() {
                   <tr key={mitra.id} className={`${mitra.verified_effective ? 'hover:bg-page' : 'bg-warning-soft/30 hover:bg-warning-soft'} transition-colors`}>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded flex items-center justify-center text-white font-bold text-sm  ${mitra.verified_effective ? 'bg-ink' : 'bg-muted'}`}>
+                        <div className={`w-9 h-9 rounded-control flex items-center justify-center text-white font-bold text-sm  ${mitra.verified_effective ? 'bg-ink' : 'bg-muted'}`}>
                           {getInitials(user?.full_name ?? "")}
                         </div>
                         <div className="flex flex-col">
@@ -189,7 +189,7 @@ export default function AdminMitraPage() {
                     <td className="py-3 px-4">
                       {mitra.average_rating ? (
                         <div className="flex items-center gap-1">
-                          <Star size={14} fill="#F59E0B" className="text-warning-soft0" />
+                          <Star size={14} fill="#FFC531" className="text-accent" />
                           <span className="font-bold text-ink text-sm">{mitra.average_rating}</span>
                           <span className="text-muted text-[13px]">({mitra.total_reviews ?? 0} ulasan)</span>
                         </div>
@@ -201,7 +201,7 @@ export default function AdminMitraPage() {
                       <div className="flex flex-wrap gap-1.5">
                         {mitra.specializations && mitra.specializations.length > 0 ? (
                           mitra.specializations.slice(0, 3).map((skill: string, idx: number) => (
-                            <span key={idx} className="rounded-sm py-0.5 px-1.5 bg-line text-muted text-[13px] font-medium border border-line">
+                            <span key={idx} className="rounded-control py-0.5 px-1.5 bg-line text-muted text-[13px] font-medium border border-line">
                               {skill}
                             </span>
                           ))
@@ -212,12 +212,12 @@ export default function AdminMitraPage() {
                     </td>
                     <td className="py-3 px-4">
                       {mitra.verified_effective ? (
-                        <div className="flex items-center w-fit rounded-sm py-0.5 px-2 gap-1.5 bg-green-50 border border-green-200">
-                          <div className="rounded-full bg-green-600 w-1.5 h-1.5" />
-                          <span className="font-medium text-green-700 text-[13px]">Aktif</span>
+                        <div className="flex items-center w-fit rounded-control py-0.5 px-2 gap-1.5 bg-brand-tint border border-line">
+                          <div className="rounded-full bg-brand w-1.5 h-1.5" />
+                          <span className="font-medium text-brand-strong text-[13px]">Aktif</span>
                         </div>
                       ) : (
-                        <div className="flex items-center w-fit rounded-sm py-0.5 px-2 gap-1.5 bg-warning-soft border border-line">
+                        <div className="flex items-center w-fit rounded-control py-0.5 px-2 gap-1.5 bg-warning-soft border border-line">
                           <div className="rounded-full bg-warning w-1.5 h-1.5" />
                           <span className="font-medium text-warning text-[13px]">Menunggu Verifikasi</span>
                         </div>
@@ -225,7 +225,7 @@ export default function AdminMitraPage() {
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center justify-end gap-2">
-                        <Link href={`/admin/mitra/${mitra.id}`} className="rounded py-1.5 px-3 border border-line bg-white text-ink font-medium text-sm hover:bg-page transition-colors  flex items-center gap-1">
+                        <Link href={`/admin/mitra/${mitra.id}`} className="min-h-[44px] rounded-full py-1.5 px-3 border border-line bg-surface text-ink font-medium text-sm hover:bg-page transition-colors  flex items-center gap-1">
                           Lihat Detail
                         </Link>
                       </div>
@@ -240,11 +240,11 @@ export default function AdminMitraPage() {
 
       {/* Modal Undang Mitra */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
-          <div className="bg-white rounded shadow-xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200 border border-line">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40  px-4">
+          <div className="bg-surface rounded-control  w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-200 border border-line">
             <div className="flex items-center justify-between p-5 border-b border-line bg-page">
               <h2 className="font-bold text-ink text-lg">Daftar Mitra</h2>
-              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="text-muted hover:text-muted rounded p-1 hover:bg-line cursor-pointer">
+              <button onClick={() => setIsModalOpen(false)} aria-label="Tutup modal" className="min-h-[44px] text-muted hover:text-muted rounded-control p-1 hover:bg-brand-soft cursor-pointer min-w-[44px]">
                 <X size={18} />
               </button>
             </div>
@@ -255,7 +255,7 @@ export default function AdminMitraPage() {
                   <input
                     required type="text" name="full_name" value={formData.full_name} onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
                     placeholder="Nama lengkap mitra"
-                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                    className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -263,7 +263,7 @@ export default function AdminMitraPage() {
                   <input
                     required type="email" name="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="mitra@email.com"
-                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                    className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -271,14 +271,14 @@ export default function AdminMitraPage() {
                   <input
                     required type="tel" name="phone" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     placeholder="08xxxxxxxxxx"
-                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                    className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="text-sm font-semibold text-muted uppercase tracking-wider">Jenis Kelamin <span className="text-danger">*</span></label>
                   <select
                     required name="gender" value={formData.gender} onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm bg-white"
+                    className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base bg-surface"
                   >
                     <option value="Perempuan">Perempuan</option>
                     <option value="Laki-laki">Laki-laki</option>
@@ -289,7 +289,7 @@ export default function AdminMitraPage() {
                   <input
                     type="text" name="skills" value={formData.skills} onChange={(e) => setFormData({ ...formData, skills: e.target.value })}
                     placeholder="Misal: Lansia, Fisioterapi (pisahkan koma)"
-                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                    className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5 col-span-2 mt-2">
@@ -299,7 +299,7 @@ export default function AdminMitraPage() {
                   <label className="text-sm font-semibold text-muted uppercase tracking-wider">Nama Bank <span className="text-danger">*</span></label>
                   <select
                     required name="bank_name" value={formData.bank_name} onChange={(e) => setFormData({ ...formData, bank_name: e.target.value })}
-                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm bg-white"
+                    className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base bg-surface"
                   >
                     <option value="" disabled>Pilih Bank</option>
                     <option value="BCA">BCA</option>
@@ -313,7 +313,7 @@ export default function AdminMitraPage() {
                   <input
                     required type="text" name="bank_account_number" value={formData.bank_account_number} onChange={(e) => setFormData({ ...formData, bank_account_number: e.target.value })}
                     placeholder="Nomor Rekening"
-                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                    className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5 col-span-2">
@@ -321,16 +321,16 @@ export default function AdminMitraPage() {
                   <input
                     required type="text" name="bank_account_name" value={formData.bank_account_name} onChange={(e) => setFormData({ ...formData, bank_account_name: e.target.value })}
                     placeholder="Atas Nama"
-                    className="w-full rounded py-2 px-3 border border-line focus:border-ink focus:ring-1 focus:ring-ink outline-none text-sm"
+                    className="min-h-[48px] w-full rounded-control py-2 px-3 border border-line focus:border-brand focus:ring-1 focus:ring-brand outline-none text-base"
                   />
                 </div>
               </div>
 
               <div className="flex items-center gap-3 mt-4 pt-4 border-t border-line">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-2 text-sm font-medium text-ink bg-white border border-line rounded hover:bg-page transition-colors cursor-pointer">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="min-h-[44px] flex-1 py-2 text-sm font-medium text-ink bg-surface border border-line rounded-full hover:bg-page transition-colors cursor-pointer">
                   Batal
                 </button>
-                <button type="submit" disabled={isSubmitting} className="flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium text-white bg-ink rounded hover:bg-blue-900 transition-colors disabled:opacity-50 cursor-pointer">
+                <button type="submit" disabled={isSubmitting} className="min-h-[44px] flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium text-white bg-brand rounded-full hover:bg-brand-strong transition-colors disabled:opacity-50 cursor-pointer">
                   {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
                   Daftarkan Mitra
                 </button>

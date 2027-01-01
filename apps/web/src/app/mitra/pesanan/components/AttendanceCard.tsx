@@ -156,13 +156,13 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
   };
 
   return (
-    <div className="flex flex-col rounded-card bg-white border border-line  overflow-hidden">
+    <div className="flex flex-col rounded-card bg-surface border border-line  overflow-hidden">
       <div className="py-4 px-6 border-b border-line bg-brand-soft flex items-center justify-between">
         <h2 className="font-bold text-ink text-base flex items-center gap-2">
-          <Clock size={18} className="text-brand" />
+          <Clock size={18} className="text-brand-strong" />
           Absensi Berkala (6 Jam)
         </h2>
-        <span className="text-sm font-bold text-brand bg-brand-soft rounded-full px-2.5 py-1">
+        <span className="text-sm font-bold text-brand-strong bg-brand-soft rounded-full px-2.5 py-1">
           {attendances.length}x tercatat
         </span>
       </div>
@@ -186,8 +186,8 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
           <div className="flex flex-col gap-3">
             <label
               htmlFor="foto-absensi"
-              className={`flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-control cursor-pointer transition-all overflow-hidden focus-within:ring-2 focus-within:ring-brand focus-within:ring-offset-2 ${
-                preview ? "border-success bg-success-soft/40" : "border-line bg-page hover:bg-line"
+              className={`min-h-[44px] flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-control cursor-pointer transition-colors overflow-hidden focus-within:ring-2 focus-within:ring-brand focus-within:ring-offset-2 ${
+                preview ? "border-success bg-success-soft/40" : "border-line bg-page hover:bg-brand-soft"
               }`}
             >
               {preview ? (
@@ -196,7 +196,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
                 <div className="flex flex-col items-center text-center px-4">
                   <UploadCloud className="w-7 h-7 mb-1.5 text-muted" />
                   <p className="text-sm text-muted">
-                    <span className="font-bold text-brand">Unggah foto</span> absensi
+                    <span className="font-bold text-brand-strong">Unggah foto</span> absensi
                   </p>
                 </div>
               )}
@@ -216,7 +216,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
             <button
               type="button"
               onClick={captureGps}
-              className={`flex items-center justify-center gap-2 py-2.5 rounded-control border text-sm font-bold transition-all ${
+              className={`min-h-[44px] flex items-center justify-center gap-2 py-2.5 rounded-full border text-sm font-bold transition-colors ${
                 gpsStatus === "done"
                   ? "border-line bg-success-soft text-success"
                   : "border-line text-muted hover:bg-page"
@@ -261,7 +261,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
                   href={`https://www.google.com/maps?q=${gps.lat},${gps.lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="self-start text-[13px] font-bold text-success underline hover:text-emerald-800"
+                  className="min-h-[44px] inline-flex items-center self-start text-[13px] font-bold text-success underline hover:text-brand-strong"
                 >
                   Lihat di Google Maps →
                 </a>
@@ -277,13 +277,13 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
               onChange={(e) => setNotes(e.target.value)}
               rows={2}
               placeholder="Catatan kondisi pasien (opsional)..."
-              className="w-full rounded-control py-2.5 px-3 bg-page border border-line focus:ring-2 focus:ring-brand focus:border-brand outline-none transition-all text-sm resize-none"
+              className="min-h-[48px] w-full rounded-control py-2.5 px-3 bg-page border border-line focus:ring-2 focus:ring-brand focus:border-brand outline-none transition-colors text-base resize-none"
             />
 
             <button
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="flex items-center justify-center gap-2 py-3 rounded-control bg-brand hover:bg-brand-strong text-white font-bold text-sm transition-all  disabled:opacity-50"
+              className="min-h-[44px] flex items-center justify-center gap-2 py-3 rounded-full bg-brand hover:bg-brand-strong text-white font-bold text-sm transition-colors  disabled:opacity-50"
             >
               {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
               <span>Catat Kehadiran</span>
@@ -298,7 +298,7 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
           </div>
           {loading ? (
             <div className="flex justify-center py-4">
-              <Loader2 size={20} className="animate-spin text-brand" />
+              <Loader2 size={20} className="animate-spin text-brand-strong" />
             </div>
           ) : loadFailed ? (
             <p className="text-sm text-danger py-2">
@@ -311,10 +311,10 @@ export default function AttendanceCard({ orderId, mitraId }: AttendanceCardProps
               {attendances.map((att) => (
                 <div key={att.id} className="flex items-center gap-3 rounded-control border border-line p-2.5 bg-page/50">
                   {att.photo_url ? (
-                    <Image src={att.photo_url} alt="Absensi" width={44} height={44} className="w-11 h-11 rounded-lg object-cover shrink-0" />
+                    <Image src={att.photo_url} alt="Absensi" width={44} height={44} className="w-11 h-11 rounded-control object-cover shrink-0" />
                   ) : (
-                    <div className="w-11 h-11 rounded-lg bg-brand-soft flex items-center justify-center shrink-0">
-                      <Clock size={18} className="text-brand" />
+                    <div className="w-11 h-11 rounded-control bg-brand-soft flex items-center justify-center shrink-0">
+                      <Clock size={18} className="text-brand-strong" />
                     </div>
                   )}
                   <div className="flex flex-col min-w-0 flex-1">

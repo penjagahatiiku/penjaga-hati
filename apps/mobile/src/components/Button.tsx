@@ -1,12 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  type?: 'primary' | 'secondary' | 'outline' | 'text';
+  type?: 'primary' | 'accent' | 'secondary' | 'outline' | 'text';
   disabled?: boolean;
   loading?: boolean;
   iconName?: string;
@@ -25,6 +25,8 @@ export default function Button({
   const getButtonStyle = () => {
     if (disabled) return styles.disabled;
     switch (type) {
+      case 'accent':
+        return styles.accent;
       case 'secondary':
         return styles.secondary;
       case 'outline':
@@ -39,6 +41,8 @@ export default function Button({
   const getTextStyle = () => {
     if (disabled) return styles.disabledText;
     switch (type) {
+      case 'accent':
+        return styles.accentText;
       case 'outline':
       case 'text':
         return styles.outlineText;
@@ -57,14 +61,14 @@ export default function Button({
       activeOpacity={0.8}
     >
       {loading ? (
-        <ActivityIndicator color={type === 'outline' || type === 'text' ? colors.primary : colors.white} size="small" />
+        <ActivityIndicator color={type === 'accent' ? theme.brandDeep : type === 'outline' || type === 'text' ? colors.primary : colors.white} size="small" />
       ) : (
         <View style={styles.contentRow}>
           {iconName && (
             <Ionicons
               name={iconName as any}
               size={18}
-              color={type === 'outline' || type === 'text' ? colors.primary : colors.white}
+              color={type === 'accent' ? theme.brandDeep : type === 'outline' || type === 'text' ? colors.primary : colors.white}
               style={styles.icon}
             />
           )}
@@ -77,11 +81,11 @@ export default function Button({
 
 const styles = StyleSheet.create({
   baseButton: {
-    minHeight: 48,
-    borderRadius: 8,
+    minHeight: theme.buttonPrimaryHeight,
+    borderRadius: theme.radiusPill,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 18,
+    paddingHorizontal: 22,
     flexDirection: 'row',
   },
   contentRow: {
@@ -94,7 +98,7 @@ const styles = StyleSheet.create({
   },
   baseText: {
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '800',
     letterSpacing: 0.2,
   },
   primary: {
@@ -103,10 +107,15 @@ const styles = StyleSheet.create({
   primaryText: {
     color: colors.white,
   },
+  // Kuning aksen hanya untuk tombol pesan (Arah B), teks hijau pekat.
+  accent: {
+    backgroundColor: theme.accent,
+  },
+  accentText: {
+    color: theme.brandDeep,
+  },
   secondary: {
     backgroundColor: colors.primaryLight,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   secondaryText: {
     color: colors.primaryDark,

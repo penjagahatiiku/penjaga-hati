@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F2F7F5"
+      "backgroundColor": "#F6F8F3"
     },
     "ios": {
       "supportsTablet": true,
@@ -23,7 +23,7 @@
       "package": "com.penjagahati.mobile",
       "edgeToEdgeEnabled": false,
       "adaptiveIcon": {
-        "backgroundColor": "#F2F7F5",
+        "backgroundColor": "#F6F8F3",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -54,7 +54,7 @@
       [
         "expo-notifications",
         {
-          "color": "#10B981"
+          "color": "#0B7A3E"
         }
       ],
       [

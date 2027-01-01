@@ -13,6 +13,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
+import { SegmentBar } from "@/components/ui/SegmentBar";
 import { OfferCountdown } from "@/components/mitra/MitraWidgets";
 import { HakSegmenRincian, rincianHakSegmen } from "@/components/mitra/HakSegmenRincian";
 import AcceptOrderButton from "@/components/actions/mitra/AcceptOrderButton";
@@ -134,7 +135,7 @@ export default function MitraPesananPage() {
         />
       </div>
 
-      <div role="tablist" aria-label="Kelompok tugas" className="flex gap-2 overflow-x-auto border-b border-line pb-px">
+      <div role="tablist" aria-label="Kelompok tugas" className="flex gap-2 table-scroll max-w-full pb-1">
         {TABS.map((item) => {
           const count = orders.filter((order) => item.statuses.includes(order.status)).length;
           const selected = tab === item.id;
@@ -156,8 +157,8 @@ export default function MitraPesananPage() {
                   .querySelectorAll<HTMLButtonElement>('[role="tab"]')
                   [TABS.findIndex((t) => t.id === next.id)]?.focus();
               }}
-              className={`min-h-[44px] shrink-0 border-b-4 px-4 text-base ${
-                selected ? "border-brand font-bold text-brand-strong" : "border-transparent font-medium text-muted hover:text-ink"
+              className={`min-h-[48px] shrink-0 rounded-full px-5 text-base transition-colors ${
+                selected ? "bg-brand font-extrabold text-white" : "bg-surface font-semibold text-muted hover:bg-brand-tint hover:text-ink"
               }`}
             >
               {item.label} ({count})
@@ -194,9 +195,9 @@ export default function MitraPesananPage() {
             );
             const offerSegment = segments.find((seg) => seg.status === "ditawarkan");
             return (
-              <article key={order.id} className="rounded-card border border-line bg-surface p-5">
+              <article key={order.id} className="rounded-hero border border-line bg-surface p-5 sm:p-6">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-ink">{hospital?.name ?? "Rumah sakit belum tercatat"}</h2>
+                  <h2 className="text-xl font-extrabold text-ink">{hospital?.name ?? "Rumah sakit belum tercatat"}</h2>
                   <OrderStatusBadge status={order.status} />
                 </div>
                 <p className="mt-1 text-sm text-muted">
@@ -216,19 +217,32 @@ export default function MitraPesananPage() {
                     <dt className="text-sm font-semibold text-ink">Paket</dt>
                     <dd>{pkg?.name ?? "Paket belum tercatat"}{pkg?.duration_hours ? `, ${pkg.duration_hours} jam` : ""}</dd>
                   </div>
-                  <div>
-                    <dt className="text-sm font-semibold text-ink">Hak Anda, segmen Anda</dt>
-                    <dd className="font-bold text-brand-strong">
+                  <div className="rounded-tile bg-brand-tint p-4">
+                    <dt className="text-sm font-bold text-brand-strong">Hak Anda, segmen Anda</dt>
+                    <dd className="mt-1 text-lg font-extrabold text-brand-strong">
                       {hakSegmen != null
                         ? `${formatRupiah(hakSegmen)} (85% dari harga segmen Anda; rincian per shift di bawah)`
                         : "Hak segmen belum tercatat untuk pesanan ini"}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="text-sm font-semibold text-ink">Mulai layanan</dt>
-                    <dd>{formatTanggalJamWib(order.start_datetime ?? segments[0]?.starts_at)}</dd>
+                  <div className="rounded-tile border border-line p-4">
+                    <dt className="text-sm font-bold text-ink">Mulai layanan</dt>
+                    <dd className="mt-1 text-lg font-extrabold text-ink">{formatTanggalJamWib(order.start_datetime ?? segments[0]?.starts_at)}</dd>
                   </div>
                 </dl>
+                {segments.length ? (
+                  <div className="mt-4">
+                    <SegmentBar
+                      segments={segments.map((seg) => ({
+                        id: seg.id,
+                        startsAt: seg.starts_at,
+                        endsAt: seg.ends_at,
+                        mitraName: "Anda",
+                        status: deriveSegmentDisplayStatus({ segmentStatus: seg.status, orderStatus: order.status, startsAt: seg.starts_at }),
+                      }))}
+                    />
+                  </div>
+                ) : null}
                 {segments.length ? (
                   <ul className="mt-3 flex flex-col gap-2">
                     {segments.map((seg) => (
@@ -247,7 +261,7 @@ export default function MitraPesananPage() {
                 {order.status === "waiting_mitra" && mitraId ? (
                   <div className="mt-4">
                     <p className="text-base"><OfferCountdown expiresAt={offerSegment?.offer_expires_at} /></p>
-                    <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+                    <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                       <AcceptOrderButton
                         orderId={order.id}
                         mitraId={mitraId}

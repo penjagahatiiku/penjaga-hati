@@ -101,7 +101,7 @@ export default function AvailabilityForm({ onSaved }: { onSaved?: () => void }) 
                   type="checkbox"
                   checked={row.is_available}
                   onChange={(e) => update(row.day_of_week, { is_available: e.target.checked })}
-                  className="h-5 w-5 accent-[#0E6B5C]"
+                  className="h-5 w-5 accent-brand"
                 />
                 {DAYS[row.day_of_week]}
               </label>

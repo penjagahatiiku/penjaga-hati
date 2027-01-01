@@ -108,7 +108,7 @@ export default function LoginPage() {
 
       <div className="my-5 flex items-center gap-3" aria-hidden="true">
         <span className="h-px flex-1 bg-line" />
-        <span className="text-sm text-muted">atau</span>
+        <span className="text-base font-bold text-muted">atau</span>
         <span className="h-px flex-1 bg-line" />
       </div>
 

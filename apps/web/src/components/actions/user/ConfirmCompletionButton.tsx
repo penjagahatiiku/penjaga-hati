@@ -58,14 +58,14 @@ export default function ConfirmCompletionButton({
   }
 
   return (
-    <div className="rounded-card border border-line bg-surface px-4 py-4">
+    <div className="min-w-0 rounded-tile border-2 border-brand bg-brand-tint px-4 py-4">
       <p className="text-base leading-relaxed text-ink">
         Konfirmasi bahwa pendampingan sudah selesai dilaksanakan. Sesudah dikonfirmasi, pesanan
         tercatat Selesai dan Anda dapat memberi ulasan. Bila ada masalah, jangan konfirmasi dulu,
         hubungi admin atau ajukan sengketa.
       </p>
       {error ? (
-        <p role="alert" className="mt-3 text-sm font-medium text-danger">
+        <p role="alert" className="mt-3 text-base font-medium text-danger">
           {error}
         </p>
       ) : null}

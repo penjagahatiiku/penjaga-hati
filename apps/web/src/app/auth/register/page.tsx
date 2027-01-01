@@ -101,7 +101,7 @@ export default function RegisterPage() {
             name="consentTerms"
             type="checkbox"
             required
-            className="mt-1 h-6 w-6 shrink-0 accent-[#0e6b5c]"
+            className="mt-1 h-6 w-6 shrink-0 accent-brand"
           />
           <label htmlFor="consentTerms" className="text-base leading-relaxed text-ink">
             Saya menyetujui{" "}
@@ -121,7 +121,7 @@ export default function RegisterPage() {
 
       <div className="my-5 flex items-center gap-3" aria-hidden="true">
         <span className="h-px flex-1 bg-line" />
-        <span className="text-sm text-muted">atau</span>
+        <span className="text-base font-bold text-muted">atau</span>
         <span className="h-px flex-1 bg-line" />
       </div>
 

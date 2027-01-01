@@ -73,14 +73,14 @@ export default function StaffShell({
 
   return (
     <div className="min-h-screen bg-page text-ink">
-      <header className="border-b border-line bg-surface">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
         <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <Link href={homeHref} className="flex min-h-[44px] items-center gap-3">
-            <span className="relative h-10 w-10 shrink-0">
+            <span className="relative h-11 w-11 shrink-0 rounded-tile bg-brand-soft p-1">
               <Image src="/logo.png" alt="" fill className="object-contain" />
             </span>
             <span>
-              <span className="block text-base font-bold leading-tight">Penjaga Hati</span>
+              <span className="block text-base font-extrabold leading-tight">Penjaga Hati</span>
               <span className="block text-[13px] text-muted">{title}</span>
             </span>
           </Link>
@@ -104,7 +104,7 @@ export default function StaffShell({
           </div>
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pt-5 pb-28 sm:px-6 lg:flex-row lg:px-8 lg:pb-8">
         <SideNav items={navItems} ariaLabel={`Navigasi ${title.toLowerCase()}`} />
         <main id="konten-utama" tabIndex={-1} className="min-w-0 flex-1">{children}</main>
       </div>

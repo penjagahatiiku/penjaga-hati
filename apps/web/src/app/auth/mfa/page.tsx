@@ -166,7 +166,7 @@ export default function MfaPage() {
       className="flex flex-col gap-4"
     >
       <div>
-        <label htmlFor="mfa-code" className="mb-1 block text-sm font-semibold text-[#17201D]">
+        <label htmlFor="mfa-code" className="mb-1 block text-base font-bold text-ink">
           Kode 6 angka dari aplikasi autentikator
         </label>
         <input
@@ -183,7 +183,7 @@ export default function MfaPage() {
         />
       </div>
       {error && (
-        <p role="alert" className="rounded-[8px] bg-[#FDECEA] px-4 py-3 text-[15px] text-[#B42318]">
+        <p role="alert" className="rounded-tile bg-danger-soft px-4 py-3 text-base text-danger">
           {error}
         </p>
       )}
@@ -199,14 +199,14 @@ export default function MfaPage() {
       intro="Akun admin dan owner dilindungi kode dari aplikasi autentikator, selain kata sandi."
     >
       {phase === 'memeriksa' && (
-        <p role="status" className="text-[15px] text-[#4B5A55]">
+        <p role="status" className="text-base text-muted">
           Memeriksa status MFA akun Anda...
         </p>
       )}
 
       {phase === 'belum-masuk' && (
         <div className="flex flex-col gap-4">
-          <p className="text-[15px] leading-relaxed text-[#17201D]">
+          <p className="text-base leading-relaxed text-ink">
             Masuk dulu dengan akun staf Anda, lalu halaman ini membuka pengaturan MFA.
           </p>
           <Link href="/auth/login" className={authPrimaryButtonClass}>
@@ -217,7 +217,7 @@ export default function MfaPage() {
 
       {phase === 'tantangan' && factorId && (
         <div className="flex flex-col gap-4">
-          <p className="text-[15px] leading-relaxed text-[#17201D]">
+          <p className="text-base leading-relaxed text-ink">
             Masukkan kode dari aplikasi autentikator untuk membuka area staf.
           </p>
           {codeForm(factorId, 'Verifikasi dan Lanjut')}
@@ -226,12 +226,12 @@ export default function MfaPage() {
 
       {phase === 'daftar' && (
         <div className="flex flex-col gap-4">
-          <p className="text-[15px] leading-relaxed text-[#17201D]">
+          <p className="text-base leading-relaxed text-ink">
             MFA belum aktif di akun ini. Aktifkan sekarang dengan aplikasi autentikator
             seperti Google Authenticator atau Microsoft Authenticator.
           </p>
           {error && (
-            <p role="alert" className="rounded-[8px] bg-[#FDECEA] px-4 py-3 text-[15px] text-[#B42318]">
+            <p role="alert" className="rounded-tile bg-danger-soft px-4 py-3 text-base text-danger">
               {error}
             </p>
           )}
@@ -246,7 +246,7 @@ export default function MfaPage() {
 
       {phase === 'pindai' && enroll && (
         <div className="flex flex-col gap-4">
-          <p className="text-[15px] leading-relaxed text-[#17201D]">
+          <p className="text-base leading-relaxed text-ink">
             Pindai kode QR ini dengan aplikasi autentikator, lalu masukkan kode 6 angka
             yang muncul untuk menyelesaikan pendaftaran.
           </p>
@@ -257,11 +257,11 @@ export default function MfaPage() {
             alt="Kode QR pendaftaran MFA Penjaga Hati"
             width={200}
             height={200}
-            className="mx-auto rounded-[8px] border border-[#D8E0DC]"
+            className="mx-auto rounded-tile border border-line"
           />
-          <p className="text-sm leading-relaxed text-[#4B5A55]">
+          <p className="text-base leading-relaxed text-muted">
             Tidak bisa memindai? Masukkan kunci ini manual di aplikasi autentikator:{' '}
-            <span className="font-mono break-all text-[#17201D]">{enroll.secret}</span>
+            <span className="font-mono break-all text-ink">{enroll.secret}</span>
           </p>
           {codeForm(enroll.factorId, 'Selesaikan Pendaftaran MFA')}
         </div>
@@ -269,7 +269,7 @@ export default function MfaPage() {
 
       {phase === 'aktif' && (
         <div className="flex flex-col gap-4">
-          <p role="status" className="rounded-[8px] bg-[#E7F4EC] px-4 py-3 text-[15px] text-[#146C43]">
+          <p role="status" className="rounded-tile bg-brand-soft px-4 py-3 text-base text-brand-strong">
             MFA aktif di akun ini dan sesi ini sudah terverifikasi dua langkah.
           </p>
           <Link href={nextPath} className={authPrimaryButtonClass}>
@@ -279,7 +279,7 @@ export default function MfaPage() {
             Hapus MFA dari Akun Ini
           </button>
           {error && (
-            <p role="alert" className="rounded-[8px] bg-[#FDECEA] px-4 py-3 text-[15px] text-[#B42318]">
+            <p role="alert" className="rounded-tile bg-danger-soft px-4 py-3 text-base text-danger">
               {error}
             </p>
           )}
@@ -288,7 +288,7 @@ export default function MfaPage() {
 
       {phase === 'tidak-tersedia' && (
         <div className="flex flex-col gap-4">
-          <p role="alert" className="rounded-[8px] bg-[#FFF4E0] px-4 py-3 text-[15px] leading-relaxed text-[#9A5B00]">
+          <p role="alert" className="rounded-tile bg-warning-soft px-4 py-3 text-base leading-relaxed text-warning">
             MFA belum bisa diaktifkan dari halaman ini. Pemilik perlu mengaktifkan
             autentikasi multifaktor TOTP di Supabase Dashboard terlebih dahulu,
             panduannya ada di dokumen keamanan akun di repo.

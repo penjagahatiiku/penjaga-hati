@@ -51,7 +51,7 @@ export default function CancelOrderButton({
       type="button"
       onClick={() => (useDialog ? setConfirmOpen(true) : void handleAction())}
       disabled={isPending || disabled}
-      className="flex items-center justify-center py-3 rounded-control border border-danger-soft text-danger font-bold text-sm hover:bg-danger-soft transition-colors disabled:opacity-50 w-full"
+      className="min-h-[44px] flex items-center justify-center py-3 rounded-full border border-danger-soft text-danger font-bold text-sm hover:bg-danger-soft transition-colors disabled:opacity-50 w-full"
     >
       {isPending && <Loader2 size={16} className="animate-spin mr-2" />}
       <span>Batalkan Pesanan</span>

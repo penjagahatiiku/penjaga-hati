@@ -74,8 +74,8 @@ export default function SecurityTab({
   }
 
   return (
-    <section aria-labelledby="keamanan-judul" className="rounded-card border border-line bg-surface px-5 py-6 sm:px-8">
-      <h2 id="keamanan-judul" className="text-lg font-bold text-ink">
+    <section aria-labelledby="keamanan-judul" className="min-w-0 rounded-hero border border-line bg-surface px-5 py-6 sm:px-8">
+      <h2 id="keamanan-judul" className="text-xl font-extrabold text-ink">
         Keamanan
       </h2>
       <p className="mt-2 text-base leading-relaxed text-muted">

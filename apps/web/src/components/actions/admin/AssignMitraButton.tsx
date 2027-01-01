@@ -68,7 +68,7 @@ export default function AssignMitraButton({
       </p>
 
       <div className="flex flex-col gap-2">
-        <label htmlFor={`assign-mitra-${orderId}`} className="text-[13px] font-black uppercase text-muted tracking-widest">Pilih Mitra</label>
+        <label htmlFor={`assign-mitra-${orderId}`} className="text-[13px] font-extrabold uppercase text-muted tracking-widest">Pilih Mitra</label>
         <select
           id={`assign-mitra-${orderId}`}
           value={selectedMitraId}
@@ -95,7 +95,7 @@ export default function AssignMitraButton({
         type="button"
         onClick={() => setConfirmOpen(true)}
         disabled={isPending || !selectedMitraId || disabled}
-        className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
+        className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
       >
         {isPending ? (
           <Loader2 size={20} className="animate-spin" />

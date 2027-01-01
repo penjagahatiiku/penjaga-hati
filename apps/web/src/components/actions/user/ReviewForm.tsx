@@ -67,7 +67,7 @@ export default function ReviewForm({
         Ulasan Anda membantu keluarga lain memilih pendamping.
       </p>
       <fieldset>
-        <legend className="text-base font-bold text-ink">
+        <legend className="text-lg font-extrabold text-ink">
           Penilaian pendampingan <span className="text-danger">(wajib)</span>
         </legend>
         <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Bintang penilaian">
@@ -79,10 +79,10 @@ export default function ReviewForm({
               aria-checked={rating === star}
               aria-label={`${star} bintang, ${RATING_LABELS[star]}`}
               onClick={() => setRating(star)}
-              className={`flex min-h-[48px] min-w-[48px] items-center justify-center rounded-control border text-2xl ${
+              className={`tile-press flex min-h-[52px] min-w-[52px] items-center justify-center rounded-tile border text-2xl ${
                 star <= rating
                   ? "border-2 border-brand bg-brand-soft text-brand-strong"
-                  : "border-line bg-surface text-muted"
+                  : "border-line bg-surface text-muted hover:bg-brand-tint"
               }`}
             >
               <span aria-hidden="true">{star <= rating ? "★" : "☆"}</span>
@@ -104,7 +104,7 @@ export default function ReviewForm({
       />
 
       {error ? (
-        <p role="alert" className="text-sm font-medium text-danger">
+        <p role="alert" className="text-base font-medium text-danger">
           {error}
         </p>
       ) : null}

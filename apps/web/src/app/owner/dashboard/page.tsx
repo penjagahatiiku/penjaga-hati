@@ -124,7 +124,7 @@ export default async function OwnerDashboardPage() {
     return (
       <div className="flex flex-col gap-6">
         <div>
-          <h1 className="text-3xl font-black text-ink tracking-tight">Ikhtisar</h1>
+          <h1 className="text-3xl font-extrabold text-ink tracking-tight">Ikhtisar</h1>
         </div>
         <ErrorState
           title="Data ikhtisar gagal dimuat"
@@ -239,7 +239,7 @@ export default async function OwnerDashboardPage() {
       value: formatCurrency(totalRevenue),
       desc: "Definisi: pembayaran customer yang sudah terverifikasi, sebelum refund dan sebelum hak mitra",
       icon: TrendingUp,
-      color: "bg-success",
+      color: "bg-brand",
       textColor: "text-white"
     },
     {
@@ -247,7 +247,7 @@ export default async function OwnerDashboardPage() {
       value: formatCurrency(totalCommissions),
       desc: "Tercatat per pesanan saat pembayaran terverifikasi, tidak berubah saat pengaturan berubah",
       icon: Percent,
-      color: "bg-brand",
+      color: "bg-brand-deep",
       textColor: "text-white"
     },
     {
@@ -255,16 +255,16 @@ export default async function OwnerDashboardPage() {
       value: formatCurrency(netProfit),
       desc: "Komisi dikurangi refund yang sudah terkirim",
       icon: CreditCard,
-      color: netProfit >= 0 ? "bg-success" : "bg-danger",
-      textColor: "text-white"
+      color: netProfit >= 0 ? "bg-surface border border-line" : "bg-danger-soft border border-danger",
+      textColor: netProfit >= 0 ? "text-ink" : "text-danger"
     },
     {
       title: "Payout Menunggu Keputusan",
       value: formatCurrency(totalPendingWithdrawalsAmount),
       desc: `${pendingWithdrawals.length} pengajuan penarikan dana`,
       icon: Clock,
-      color: "bg-warning",
-      textColor: "text-white"
+      color: "bg-warning-soft border border-warning",
+      textColor: "text-warning"
     }
   ];
 
@@ -273,13 +273,13 @@ export default async function OwnerDashboardPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black text-ink tracking-tight">Ikhtisar</h1>
+          <h1 className="text-3xl font-extrabold text-ink tracking-tight">Ikhtisar</h1>
           <p className="text-muted text-sm mt-1">Antrean keputusan lebih dulu, lalu omzet dan rasio dengan definisi tertulis.</p>
         </div>
         <div className="flex items-center gap-3">
           <Link 
             href="/owner/keuangan"
-            className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-brand text-white font-bold text-sm shadow-lg shadow-emerald-500/20 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300"
+            className="flex min-h-[52px] items-center gap-2 rounded-full bg-brand px-6 py-3 text-base font-bold text-white transition-colors hover:bg-brand-strong"
           >
             Buka Keuangan dan Payout <ArrowUpRight size={16} />
           </Link>
@@ -289,19 +289,19 @@ export default async function OwnerDashboardPage() {
       {/* Antrean keputusan owner */}
       <section aria-label="Antrean keputusan" className="rounded-card border border-line bg-surface p-5">
         <h2 className="text-lg font-bold text-ink">Antrean Keputusan</h2>
-        <ul className="mt-3 flex flex-col gap-2 text-base">
+        <ul className="mt-3 grid grid-cols-1 gap-2 text-base md:grid-cols-3">
           <li>
-            <Link href="/owner/keuangan" className="font-semibold text-brand hover:underline">
+            <Link href="/owner/keuangan" className="tile-press flex min-h-[56px] items-center rounded-tile bg-warning-soft px-4 py-2 font-bold text-warning">
               Payout menunggu keputusan: {pendingWithdrawals.length} pengajuan, {formatCurrency(totalPendingWithdrawalsAmount)}
             </Link>
           </li>
           <li>
-            <Link href="/owner/mitra" className="font-semibold text-brand hover:underline">
+            <Link href="/owner/mitra" className="tile-press flex min-h-[56px] items-center rounded-tile bg-brand-tint px-4 py-2 font-bold text-brand-strong">
               Mitra menunggu verifikasi: {pendingMitras || 0}
             </Link>
           </li>
           <li>
-            <Link href="/owner/pesanan" className="font-semibold text-brand hover:underline">
+            <Link href="/owner/pesanan" className="tile-press flex min-h-[56px] items-center rounded-tile bg-brand-tint px-4 py-2 font-bold text-brand-strong">
               Pesanan menunggu pembayaran atau mitra: {pendingOrders}
             </Link>
           </li>
@@ -315,25 +315,23 @@ export default async function OwnerDashboardPage() {
       </section>
 
       {/* Kartu angka utama */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6">
         {statsCards.map((card, idx) => (
           <div 
             key={idx}
-            className={`relative overflow-hidden rounded-3xl p-6 ${card.color} text-white shadow-xl flex flex-col justify-between h-44 hover:shadow-2xl hover:scale-[1.02] transition-all duration-300`}
+            className={`flex min-h-[160px] flex-col justify-between rounded-hero p-5 sm:p-6 ${card.color} ${card.textColor} ${["lg:col-span-3", "lg:col-span-3", "lg:col-span-2", "lg:col-span-4"][idx]}`}
           >
-            {/* Background pattern */}
-            <div className="absolute top-0 right-0 -mr-6 -mt-6 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-            
+
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold uppercase tracking-wider opacity-80">{card.title}</span>
-              <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center backdrop-blur-sm">
+              <span className="text-sm font-extrabold uppercase tracking-wider">{card.title}</span>
+              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-tile ${card.textColor === "text-white" ? "bg-brand-strong text-white" : "bg-brand-soft text-brand-strong"}`}>
                 <card.icon size={20} />
               </div>
             </div>
             
             <div className="flex flex-col mt-4">
-              <span className="text-2xl lg:text-3xl font-black tracking-tight">{card.value}</span>
-              <span className="text-[13px] opacity-70 mt-1 font-medium">{card.desc}</span>
+              <span className="break-words text-2xl font-extrabold lg:text-[32px] lg:leading-tight">{card.value}</span>
+              <span className={`mt-1 text-sm font-medium ${card.textColor === "text-white" ? "text-white/85" : "text-muted"}`}>{card.desc}</span>
             </div>
           </div>
         ))}
@@ -347,20 +345,20 @@ export default async function OwnerDashboardPage() {
           { label: "Total Pesanan", value: totalOrders, icon: ShoppingBag, sub: `${activeOrders} aktif berjalan`, link: "/owner/pesanan" },
           { label: "Rasio Sukses", value: successRate === null ? "Belum ada data" : `${successRate}%`, icon: ShieldCheck, sub: `${completedOrders} selesai, ${cancelledOrders} batal/ditolak` }
         ].map((item, i) => (
-          <div key={i} className="bg-white rounded-3xl p-5 border border-line shadow-sm flex flex-col justify-between min-h-[110px] hover:shadow-md transition-shadow">
+          <div key={i} className="bg-surface rounded-hero p-5 border border-line  flex flex-col justify-between min-h-[110px]">
             <div className="flex items-start justify-between">
               <div className="flex flex-col">
                 <span className="text-[13px] font-bold text-muted uppercase tracking-wider">{item.label}</span>
-                <span className="text-2xl font-black text-ink mt-1">{item.value}</span>
+                <span className="text-2xl font-extrabold text-ink mt-1">{item.value}</span>
               </div>
-              <div className="w-8 h-8 rounded-xl bg-page flex items-center justify-center text-muted">
+              <div className="flex h-11 w-11 items-center justify-center rounded-tile bg-brand-soft text-brand-strong">
                 <item.icon size={16} />
               </div>
             </div>
             <div className="flex items-center justify-between mt-2 pt-2 border-t border-line">
               <span className="text-[13px] text-muted font-medium truncate">{item.sub}</span>
               {item.link && (
-                <Link href={item.link} className="text-[13px] font-bold text-brand-evergreen hover:underline flex items-center gap-0.5">
+                <Link href={item.link} className="min-h-[44px] text-[13px] font-bold text-brand-strong hover:underline flex items-center gap-0.5">
                   Detail →
                 </Link>
               )}
@@ -382,9 +380,9 @@ export default async function OwnerDashboardPage() {
           />
 
           {/* Order Status distribution */}
-          <div className="bg-white rounded-3xl p-6 border border-line shadow-sm flex flex-col gap-6">
+          <div className="bg-surface rounded-card p-5 sm:p-6 border border-line flex flex-col gap-6 min-w-0">
             <div>
-              <h3 className="font-black text-ink text-lg">Distribusi Status Pesanan</h3>
+              <h3 className="font-extrabold text-ink text-lg">Distribusi Status Pesanan</h3>
               <p className="text-muted text-sm mt-0.5">Ringkasan kondisi seluruh transaksi yang berjalan dalam platform.</p>
             </div>
             
@@ -392,17 +390,17 @@ export default async function OwnerDashboardPage() {
               {[
                 { status: "Menunggu Pembayaran / Mitra", count: pendingOrders, color: "bg-warning", icon: Clock },
                 { status: "Pesanan Aktif (Berjalan)", count: activeOrders, color: "bg-success", icon: ShieldCheck },
-                { status: "Selesai", count: completedOrders, color: "bg-brand-navy", icon: CheckCircle2 },
+                { status: "Selesai", count: completedOrders, color: "bg-brand-deep", icon: CheckCircle2 },
                 { status: "Dalam Sengketa", count: disputedOrders, color: "bg-danger", icon: XCircle },
-                { status: "Dibatalkan / Ditolak", count: cancelledOrders, color: "bg-rose-500", icon: XCircle }
+                { status: "Dibatalkan / Ditolak", count: cancelledOrders, color: "bg-muted", icon: XCircle }
               ].map((item, idx) => (
-                <div key={idx} className="bg-page rounded-2xl p-4 flex flex-col gap-2">
+                <div key={idx} className="bg-page rounded-card p-4 flex flex-col gap-2">
                   <div className="flex items-center gap-2">
                     <div className={`w-2 h-2 rounded-full ${item.color}`} />
-                    <span className="text-[13px] font-black uppercase text-muted tracking-wider truncate block w-full">{item.status}</span>
+                    <span className="text-[13px] font-extrabold uppercase text-muted tracking-wider truncate block w-full">{item.status}</span>
                   </div>
                   <div className="flex items-baseline gap-1 mt-1">
-                    <span className="text-2xl font-black text-ink">{item.count}</span>
+                    <span className="text-2xl font-extrabold text-ink">{item.count}</span>
                     <span className="text-sm text-muted">pesanan</span>
                   </div>
                 </div>
@@ -417,9 +415,9 @@ export default async function OwnerDashboardPage() {
                   <>
                     <div style={{ width: `${(pendingOrders / totalOrders) * 100}%` }} className="bg-warning h-full" title="Menunggu" />
                     <div style={{ width: `${(activeOrders / totalOrders) * 100}%` }} className="bg-success h-full" title="Aktif" />
-                    <div style={{ width: `${(completedOrders / totalOrders) * 100}%` }} className="bg-brand-navy h-full" title="Selesai" />
+                    <div style={{ width: `${(completedOrders / totalOrders) * 100}%` }} className="bg-brand-deep h-full" title="Selesai" />
                     <div style={{ width: `${(disputedOrders / totalOrders) * 100}%` }} className="bg-danger h-full" title="Sengketa" />
-                    <div style={{ width: `${(cancelledOrders / totalOrders) * 100}%` }} className="bg-rose-500 h-full" title="Batal" />
+                    <div style={{ width: `${(cancelledOrders / totalOrders) * 100}%` }} className="bg-muted h-full" title="Batal" />
                     <div style={{ width: `${(otherOrders / totalOrders) * 100}%` }} className="bg-muted h-full" title="Status lainnya" />
                   </>
                 ) : (
@@ -428,23 +426,23 @@ export default async function OwnerDashboardPage() {
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1">
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-muted">
-                  <div className="w-2.5 h-2.5 rounded bg-warning" /> Menunggu ({totalOrders > 0 ? Math.round((pendingOrders/totalOrders)*100) : 0}%)
+                  <div className="w-2.5 h-2.5 rounded-control bg-warning" /> Menunggu ({totalOrders > 0 ? Math.round((pendingOrders/totalOrders)*100) : 0}%)
                 </div>
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-muted">
-                  <div className="w-2.5 h-2.5 rounded bg-success" /> Aktif ({totalOrders > 0 ? Math.round((activeOrders/totalOrders)*100) : 0}%)
+                  <div className="w-2.5 h-2.5 rounded-control bg-success" /> Aktif ({totalOrders > 0 ? Math.round((activeOrders/totalOrders)*100) : 0}%)
                 </div>
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-muted">
-                  <div className="w-2.5 h-2.5 rounded bg-brand-navy" /> Selesai ({totalOrders > 0 ? Math.round((completedOrders/totalOrders)*100) : 0}%)
+                  <div className="w-2.5 h-2.5 rounded-control bg-brand-deep" /> Selesai ({totalOrders > 0 ? Math.round((completedOrders/totalOrders)*100) : 0}%)
                 </div>
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-muted">
-                  <div className="w-2.5 h-2.5 rounded bg-danger" /> Sengketa ({totalOrders > 0 ? Math.round((disputedOrders/totalOrders)*100) : 0}%)
+                  <div className="w-2.5 h-2.5 rounded-control bg-danger" /> Sengketa ({totalOrders > 0 ? Math.round((disputedOrders/totalOrders)*100) : 0}%)
                 </div>
                 <div className="flex items-center gap-1.5 text-[13px] font-bold text-muted">
-                  <div className="w-2.5 h-2.5 rounded bg-rose-500" /> Batal ({totalOrders > 0 ? Math.round((cancelledOrders/totalOrders)*100) : 0}%)
+                  <div className="w-2.5 h-2.5 rounded-control bg-muted" /> Batal ({totalOrders > 0 ? Math.round((cancelledOrders/totalOrders)*100) : 0}%)
                 </div>
                 {otherOrders > 0 && (
                   <div className="flex items-center gap-1.5 text-[13px] font-bold text-muted">
-                    <div className="w-2.5 h-2.5 rounded bg-muted" /> Status lainnya ({otherOrders} pesanan, perlu diperiksa)
+                    <div className="w-2.5 h-2.5 rounded-control bg-muted" /> Status lainnya ({otherOrders} pesanan, perlu diperiksa)
                   </div>
                 )}
               </div>
@@ -453,13 +451,13 @@ export default async function OwnerDashboardPage() {
         </div>
 
         {/* Right 1 Col: Recent Payments */}
-        <div className="bg-white rounded-3xl p-6 border border-line shadow-sm flex flex-col gap-6">
+        <div className="bg-surface rounded-card p-5 sm:p-6 border border-line flex flex-col gap-6 min-w-0">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="font-black text-ink text-lg">Histori Pembayaran</h3>
+              <h3 className="font-extrabold text-ink text-lg">Histori Pembayaran</h3>
               <p className="text-muted text-sm mt-0.5">Pembayaran pelanggan terbaru (tanggal WIB).</p>
             </div>
-            <Link href="/owner/keuangan" className="text-sm font-bold text-brand-evergreen hover:underline">
+            <Link href="/owner/keuangan" className="min-h-[44px] inline-flex items-center text-sm font-bold text-brand-strong hover:underline">
               Semua →
             </Link>
           </div>
@@ -467,14 +465,14 @@ export default async function OwnerDashboardPage() {
           <div className="flex flex-col gap-4">
             {recentPayments && recentPayments.length > 0 ? (
               recentPayments.map((p, idx) => (
-                <div key={idx} className="flex items-center justify-between p-3 rounded-2xl bg-page border border-line hover:bg-page/50 transition-colors">
+                <div key={idx} className="flex items-center justify-between gap-3 p-3 rounded-tile bg-surface border border-line hover:bg-brand-tint transition-colors">
                   <div className="flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm font-bold ${
+                    <div className={`w-8 h-8 rounded-tile flex items-center justify-center text-sm font-bold ${
                       p.status === 'verified' 
-                        ? 'bg-success/10 text-success' 
+                        ? 'bg-success-soft text-brand-strong' 
                         : p.status === 'pending'
-                        ? 'bg-warning/10 text-warning'
-                        : 'bg-rose-500/10 text-rose-600'
+                        ? 'bg-warning-soft text-warning'
+                        : 'bg-danger-soft text-danger'
                     }`}>
                       {p.method?.substring(0,2)?.toUpperCase() || 'TR'}
                     </div>
@@ -488,7 +486,7 @@ export default async function OwnerDashboardPage() {
                     </div>
                   </div>
                   <div className="flex flex-col items-end">
-                    <span className="font-black text-sm text-ink">{formatCurrency(Number(p.amount))}</span>
+                    <span className="font-extrabold text-sm text-ink">{formatCurrency(Number(p.amount))}</span>
                     <span className="mt-1">
                       <PaymentStatusBadge status={p.status === 'completed' ? 'verified' : p.status} />
                     </span>

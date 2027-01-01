@@ -76,38 +76,38 @@ export default function AdminAuditPage() {
       </div>
 
       {error ? (
-        <div className="flex flex-col items-center justify-center gap-3 rounded border border-line bg-danger-soft p-10 text-center flex-1">
+        <div className="flex flex-col items-center justify-center gap-3 rounded-control border border-line bg-danger-soft p-10 text-center flex-1">
           <AlertCircle size={36} className="text-danger" />
           <p className="font-bold text-danger">{error}</p>
           <button
             onClick={() => void load(page)}
-            className="text-sm font-bold py-2 px-4 rounded-control bg-brand text-white hover:bg-brand/90"
+            className="min-h-[44px] text-sm font-bold py-2 px-4 rounded-full bg-brand text-white hover:bg-brand/90"
           >
             Coba Lagi
           </button>
         </div>
       ) : loading ? (
         <div className="flex flex-col items-center justify-center py-20 flex-1">
-          <Loader2 className="w-8 h-8 animate-spin text-brand" />
+          <Loader2 className="w-8 h-8 animate-spin text-brand-strong" />
           <p className="mt-4 text-muted font-medium">Memuat log aktivitas</p>
         </div>
       ) : logs.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-center bg-white rounded border border-line flex-1">
+        <div className="flex flex-col items-center justify-center py-20 text-center bg-surface rounded-card border border-line flex-1">
           <History size={40} className="text-line mb-3" />
           <p className="font-bold text-ink">Belum ada aktivitas tercatat</p>
           <p className="text-muted text-sm mt-1">Tindakan staf muncul di sini setelah tercatat.</p>
         </div>
       ) : (
-        <div className="flex flex-col rounded bg-white border border-line  overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="flex flex-col rounded-card bg-surface border border-line  overflow-hidden">
+          <div className="table-scroll max-w-full">
             <table className="w-full text-left border-collapse min-w-[900px]">
-              <thead className="bg-page border-b border-line">
+              <thead className="bg-brand-tint border-b border-line">
                 <tr>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Waktu</th>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Admin</th>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Tindakan</th>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Objek</th>
-                  <th className="py-3 px-4 uppercase tracking-wider font-medium text-muted text-[13px]">Rincian Perubahan</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px]">Waktu</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px]">Admin</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px]">Tindakan</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px]">Objek</th>
+                  <th className="py-3 px-4 uppercase tracking-wider font-bold text-muted text-[13px]">Rincian Perubahan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -126,7 +126,7 @@ export default function AdminAuditPage() {
                       </td>
                       <td className="py-3 px-4 text-sm text-ink font-medium">{admin?.full_name || admin?.email || "—"}</td>
                       <td className="py-3 px-4">
-                        <span className="text-[13px] font-bold px-2 py-0.5 rounded bg-line text-ink">{ACTION_LABEL[log.action ?? ""] ?? "Tindakan admin"}</span>
+                        <span className="text-[13px] font-bold px-2 py-0.5 rounded-control bg-line text-ink">{ACTION_LABEL[log.action ?? ""] ?? "Tindakan admin"}</span>
                       </td>
                       <td className="py-3 px-4 text-sm text-muted">
                         {RESOURCE_LABEL[log.resource_type ?? ""] ?? "Objek tercatat"}
@@ -147,14 +147,14 @@ export default function AdminAuditPage() {
               <button
                 disabled={page <= 0}
                 onClick={() => void load(page - 1)}
-                className="inline-flex items-center gap-1 rounded border border-line px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-page"
+                className="min-h-[44px] inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-page"
               >
                 <ChevronLeft size={14} /> Sebelumnya
               </button>
               <button
                 disabled={page >= totalPages - 1}
                 onClick={() => void load(page + 1)}
-                className="inline-flex items-center gap-1 rounded border border-line px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-page"
+                className="min-h-[44px] inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 font-medium disabled:opacity-40 hover:bg-page"
               >
                 Berikutnya <ChevronRight size={14} />
               </button>

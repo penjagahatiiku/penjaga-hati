@@ -53,7 +53,7 @@ export default function VerifyPaymentButton({
       type="button"
       onClick={() => { if (!disabled) setConfirmOpen(true); }}
       disabled={isPending || disabled}
-      className={`flex-[2] flex items-center justify-center rounded-control min-h-[48px] py-3 px-6 gap-2 ${disabled ? 'bg-line text-muted border border-line cursor-not-allowed' : 'bg-brand hover:bg-success text-white  hover:shadow-emerald-900/35 active:scale-95 disabled:opacity-50 disabled:pointer-events-none'} font-semibold text-sm transition-colors disabled:opacity-50 disabled:pointer-events-none motion-reduce:transition-none`}
+      className={`flex-[2] flex items-center justify-center rounded-full min-h-[48px] py-3 px-6 gap-2 ${disabled ? 'bg-line text-muted border border-line cursor-not-allowed' : 'bg-brand hover:bg-brand-strong text-white  active:scale-95 disabled:opacity-50 disabled:pointer-events-none'} font-semibold text-sm transition-colors disabled:opacity-50 disabled:pointer-events-none motion-reduce:transition-none`}
     >
       {isPending ? (
         <Loader2 size={18} className="animate-spin motion-reduce:animate-none" />

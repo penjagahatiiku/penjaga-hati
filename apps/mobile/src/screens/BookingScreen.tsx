@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 import Button from '../components/Button';
 import { supabase } from '../utils/supabase';
 import { createOrderViaServer } from '../utils/mobileApi';
@@ -121,7 +121,7 @@ function Field({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor="#9DB0AA"
+          placeholderTextColor={theme.muted}
           keyboardType={keyboardType}
           multiline={multiline}
           onFocus={() => setFocused(true)}
@@ -403,10 +403,33 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
       >
         {/* Progress Stepper */}
         <View style={styles.stepperContainer}>
-          <Text style={styles.stepperText}>LANGKAH {step} DARI 3</Text>
+          <Text style={styles.stepperText}>Langkah {step} dari 3</Text>
           <Text style={styles.stepperTitle}>{stepTitle}</Text>
-          <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: step === 1 ? '33%' : step === 2 ? '66%' : '100%' }]} />
+          <View style={styles.stepRow} accessibilityLabel={`Langkah ${step} dari 3: ${stepTitle}`}>
+            {['Pasien', 'Mitra & Paket', 'Bayar'].map((label, i) => {
+              const n = (i + 1) as BookingStep;
+              const state = n === step ? 'active' : n < step ? 'done' : 'todo';
+              return (
+                <View
+                  key={label}
+                  style={[
+                    styles.stepSeg,
+                    state === 'active' && styles.stepSegActive,
+                    state === 'done' && styles.stepSegDone,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.stepSegText,
+                      state === 'active' && styles.stepSegTextActive,
+                      state === 'done' && styles.stepSegTextDone,
+                    ]}
+                  >
+                    {n}. {label}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         </View>
 
@@ -436,7 +459,7 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
                 <Text style={styles.fieldLabel}>Rumah Sakit Tujuan <Text style={styles.req}>*</Text></Text>
                 <TouchableOpacity style={styles.dropdown} onPress={() => setShowHospitalDropdown(!showHospitalDropdown)}>
                   <Text style={styles.dropdownText}>{selectedHospital || 'Pilih rumah sakit'}</Text>
-                  <Ionicons name={showHospitalDropdown ? 'chevron-up' : 'chevron-down'} size={18} color="#64748B" />
+                  <Ionicons name={showHospitalDropdown ? 'chevron-up' : 'chevron-down'} size={18} color={theme.muted} />
                 </TouchableOpacity>
                 {showHospitalDropdown && (
                   <View style={styles.dropdownMenu}>
@@ -505,11 +528,7 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
                             <Image source={{ uri: m.avatar_url }} style={styles.mitraTileAvatar} />
                           ) : (
                             <View
-                              style={[
-                                styles.mitraTileAvatar,
-                                styles.avatarFallback,
-                                { backgroundColor: m.gender === 'Perempuan' ? '#EC4899' : '#3B82F6' },
-                              ]}
+                              style={[styles.mitraTileAvatar, styles.avatarFallback]}
                             >
                               <Text style={styles.avatarText}>{m.full_name.charAt(0).toUpperCase()}</Text>
                             </View>
@@ -679,7 +698,7 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
 
             <View style={styles.navRow}>
               <Button title="Kembali" type="outline" onPress={handlePrevStep} style={styles.navBtn} disabled={isSubmitting} />
-              <Button title="Konfirmasi & Bayar" onPress={handleFinalSubmit} loading={isSubmitting} style={styles.navBtn} />
+              <Button title="Konfirmasi & Bayar" type="accent" onPress={handleFinalSubmit} loading={isSubmitting} style={styles.navBtn} />
             </View>
           </View>
         )}
@@ -693,29 +712,35 @@ const styles = StyleSheet.create({
   scrollRoot: { flex: 1, backgroundColor: colors.background },
   scrollContent: { padding: 16, paddingBottom: 48 },
   loaderScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: colors.background },
-  loaderScreenText: { marginTop: 12, color: colors.textLight, fontSize: 13 },
+  loaderScreenText: { marginTop: 12, color: theme.muted, fontSize: 15 },
 
   stepperContainer: { marginBottom: 20 },
-  stepperText: { fontSize: 11, color: colors.primary, fontWeight: 'bold', letterSpacing: 0.5 },
-  stepperTitle: { fontSize: 18, fontWeight: '800', color: colors.textDark, marginTop: 2 },
-  progressBar: { height: 5, backgroundColor: '#E2E8F0', borderRadius: 3, marginTop: 10, overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 3 },
+  stepperText: { fontSize: 13, color: theme.brandStrong, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase' },
+  stepperTitle: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: theme.ink, letterSpacing: -0.5, marginTop: 4 },
+  // Langkah aktif kuning aksen; selesai wadah hijau; belum: permukaan bergaris.
+  stepRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  stepSeg: { flex: 1, minHeight: 44, borderRadius: theme.radiusControl, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  stepSegActive: { backgroundColor: theme.accent, borderColor: theme.accent },
+  stepSegDone: { backgroundColor: theme.brandSoft, borderColor: theme.brandSoft },
+  stepSegText: { fontSize: 13, fontWeight: '700', color: theme.muted, textAlign: 'center' },
+  stepSegTextActive: { color: theme.brandDeep, fontWeight: '800' },
+  stepSegTextDone: { color: theme.brandDeep, fontWeight: '800' },
 
   stepContainer: { gap: 14 },
-  consentRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', minHeight: 44, paddingVertical: 6 },
+  consentRow: { flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 48, paddingVertical: 6 },
   consentText: { flex: 1, fontSize: 14, lineHeight: 21, color: colors.textDark },
-  sectionLabel: { fontSize: 14, fontWeight: 'bold', color: colors.textDark, marginTop: 4 },
+  sectionLabel: { fontSize: 17, fontWeight: '800', color: theme.ink, marginTop: 6 },
 
-  formCard: { backgroundColor: colors.white, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: colors.border },
+  formCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 18 },
 
   // Field
   field: { marginBottom: 14 },
-  fieldLabel: { fontSize: 13, fontWeight: '700', color: '#334155', marginBottom: 7 },
+  fieldLabel: { fontSize: 14, fontWeight: '700', color: theme.ink, marginBottom: 7 },
   req: { color: colors.error },
-  fieldBox: { minHeight: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, backgroundColor: '#FBFDFC', flexDirection: 'row', alignItems: 'center' },
+  fieldBox: { minHeight: 52, borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, paddingHorizontal: 14, backgroundColor: theme.surface, flexDirection: 'row', alignItems: 'center' },
   fieldBoxMultiline: { minHeight: 92, alignItems: 'flex-start', paddingVertical: 10 },
   fieldBoxFocused: { borderColor: colors.primary, backgroundColor: colors.white },
-  fieldInput: { flex: 1, fontSize: 15, color: colors.textDark, paddingVertical: 0 },
+  fieldInput: { flex: 1, fontSize: 16, color: theme.ink, paddingVertical: 12, minHeight: 48 },
   fieldInputMultiline: { minHeight: 72, textAlignVertical: 'top' },
 
   // Responsive rows
@@ -725,20 +750,20 @@ const styles = StyleSheet.create({
 
   // Chips
   chipRow: { flexDirection: 'row', gap: 8 },
-  chip: { flex: 1, height: 48, borderWidth: 1.5, borderColor: colors.border, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC' },
-  chipActive: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
-  chipText: { fontSize: 13, color: colors.textLight, fontWeight: '600' },
-  chipTextActive: { color: colors.primaryDark, fontWeight: 'bold' },
+  chip: { flex: 1, minHeight: 52, borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.surface, paddingHorizontal: 8 },
+  chipActive: { borderColor: theme.brand, backgroundColor: theme.brandSoft },
+  chipText: { fontSize: 14, color: theme.muted, fontWeight: '700', textAlign: 'center' },
+  chipTextActive: { color: theme.brandDeep, fontWeight: '800' },
 
   // Dropdown
-  dropdown: { height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 14, backgroundColor: '#FBFDFC', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dropdownText: { fontSize: 14, color: colors.textDark },
-  dropdownMenu: { backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, borderRadius: 12, marginTop: 6, overflow: 'hidden' },
-  dropdownItem: { paddingVertical: 13, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  dropdownItemText: { fontSize: 14, color: colors.textDark },
+  dropdown: { minHeight: 52, borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, paddingHorizontal: 14, backgroundColor: theme.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dropdownText: { fontSize: 16, color: theme.ink, flex: 1 },
+  dropdownMenu: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, borderRadius: theme.radiusControl, marginTop: 6, overflow: 'hidden' },
+  dropdownItem: { minHeight: 48, justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: theme.line },
+  dropdownItemText: { fontSize: 15, color: theme.ink },
 
   // Cards shared
-  cardActive: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
+  cardActive: { borderColor: theme.brand, backgroundColor: theme.brandTint },
 
   // Mitra
   // Mitra grid (2 kolom, tanpa rating)
@@ -747,10 +772,10 @@ const styles = StyleSheet.create({
     width: '48%',
     flexGrow: 1,
     backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 12,
+    borderRadius: theme.radiusTile,
+    padding: 14,
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: theme.line,
     alignItems: 'center',
   },
   mitraCheck: {
@@ -764,9 +789,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mitraTileAvatar: { width: 54, height: 54, borderRadius: 18, borderWidth: 1, borderColor: colors.border },
-  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#FFF', fontSize: 22, fontWeight: 'bold' },
+  mitraTileAvatar: { width: 56, height: 56, borderRadius: theme.radiusTile, backgroundColor: theme.brandSoft },
+  avatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: theme.brandSoft },
+  avatarText: { color: theme.brandDeep, fontSize: 22, fontWeight: '800' },
   mitraTileName: {
     fontSize: 13,
     fontWeight: '800',
@@ -776,51 +801,51 @@ const styles = StyleSheet.create({
     minHeight: 34,
   },
   mitraTileMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  mitraTileMeta: { fontSize: 10.5, color: colors.textLight, fontWeight: '600' },
+  mitraTileMeta: { fontSize: 13, color: theme.muted, fontWeight: '600' },
   mitraTileSkills: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, justifyContent: 'center', marginTop: 8 },
-  skillBadge: { backgroundColor: colors.primaryLight, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 3, maxWidth: '100%' },
-  skillBadgeText: { fontSize: 9.5, fontWeight: '700', color: colors.primaryDark },
+  skillBadge: { backgroundColor: theme.brandSoft, borderRadius: theme.radiusPill, paddingHorizontal: 9, paddingVertical: 4, maxWidth: '100%' },
+  skillBadgeText: { fontSize: 12, fontWeight: '700', color: theme.brandDeep },
 
-  emptyBox: { padding: 20, backgroundColor: '#F8FAFC', borderRadius: 12, alignItems: 'center' },
-  emptyText: { fontSize: 13, color: colors.textLight, textAlign: 'center' },
+  emptyBox: { padding: 20, backgroundColor: theme.surface, borderRadius: theme.radiusCard, alignItems: 'center' },
+  emptyText: { fontSize: 14, lineHeight: 21, color: theme.muted, textAlign: 'center' },
 
   // Package
   tierLabel: { fontSize: 12, fontWeight: '900', marginBottom: 6, letterSpacing: 0.5 },
-  packageCard: { backgroundColor: colors.white, borderRadius: 16, padding: 14, borderWidth: 1.5, borderColor: colors.border, marginBottom: 8 },
+  packageCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 16, borderWidth: 1.5, borderColor: theme.line, marginBottom: 10 },
   packageHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, gap: 8 },
-  packageName: { fontSize: 14, fontWeight: 'bold', color: colors.textDark, flex: 1 },
-  packagePrice: { fontSize: 14, fontWeight: 'bold', color: colors.primaryDark },
-  packageDesc: { fontSize: 12, color: colors.textLight, lineHeight: 16 },
+  packageName: { fontSize: 16, fontWeight: '800', color: theme.ink, flex: 1 },
+  packagePrice: { fontSize: 20, fontWeight: '800', color: theme.brandDeep },
+  packageDesc: { fontSize: 14, color: theme.muted, lineHeight: 21 },
 
   // Schedule
-  scheduleBox: { height: 52, borderWidth: 1.5, borderColor: colors.border, borderRadius: 12, backgroundColor: colors.white, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 8 },
-  scheduleText: { fontSize: 13, fontWeight: '600', color: colors.textDark, flexShrink: 1 },
+  scheduleBox: { minHeight: 52, borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, backgroundColor: theme.surface, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 8 },
+  scheduleText: { fontSize: 14, fontWeight: '700', color: theme.ink, flexShrink: 1 },
 
   // Invoice
-  invoiceCard: { backgroundColor: colors.white, borderRadius: 20, padding: 18, borderWidth: 1, borderColor: colors.border },
+  invoiceCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 18 },
   invoiceRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10, gap: 12 },
-  invoiceLabel: { fontSize: 13, color: colors.textLight },
-  invoiceValue: { fontSize: 13, fontWeight: 'bold', color: colors.textDark, textAlign: 'right', flex: 1 },
+  invoiceLabel: { fontSize: 14, color: theme.muted },
+  invoiceValue: { fontSize: 14, fontWeight: '700', color: theme.ink, textAlign: 'right', flex: 1 },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 12 },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  totalLabel: { fontSize: 14, fontWeight: 'bold', color: colors.textDark },
-  totalPrice: { fontSize: 18, fontWeight: '900', color: colors.primaryDark },
+  totalLabel: { fontSize: 16, fontWeight: '800', color: theme.ink },
+  totalPrice: { fontSize: 24, fontWeight: '800', color: theme.brandDeep },
 
   // Bank
-  bankCard: { backgroundColor: colors.white, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.border },
+  bankCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 18 },
   bankRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  bankName: { fontSize: 11, fontWeight: 'bold', color: colors.textLight, textTransform: 'uppercase' },
-  bankAccount: { fontSize: 18, fontWeight: '900', color: colors.textDark, marginTop: 4, letterSpacing: 0.5 },
-  bankHolder: { fontSize: 13, color: colors.textDark, marginTop: 2 },
-  bankHint: { fontSize: 13, lineHeight: 19, color: colors.textLight, marginTop: 10 },
+  bankName: { fontSize: 13, fontWeight: '800', color: theme.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
+  bankAccount: { fontSize: 20, fontWeight: '800', color: theme.ink, marginTop: 4, letterSpacing: 0.5 },
+  bankHolder: { fontSize: 14, color: theme.ink, marginTop: 2 },
+  bankHint: { fontSize: 14, lineHeight: 21, color: theme.muted, marginTop: 10 },
 
   // Upload
-  uploadCard: { minHeight: 120, paddingVertical: 16, backgroundColor: colors.white, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.border, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  uploadCard: { minHeight: 128, paddingVertical: 16, backgroundColor: theme.surface, borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.line, borderRadius: theme.radiusCard, alignItems: 'center', justifyContent: 'center' },
   uploadContent: { alignItems: 'center' },
   proofPreview: { width: 160, height: 160, borderRadius: 12, marginBottom: 10 },
-  uploadText: { fontSize: 13, fontWeight: 'bold', color: colors.textDark, marginTop: 8 },
-  uploadTextOk: { fontSize: 13, fontWeight: 'bold', color: colors.primaryDark, marginTop: 8 },
-  uploadSub: { fontSize: 11, color: colors.textLight, marginTop: 3 },
+  uploadText: { fontSize: 15, fontWeight: '800', color: theme.ink, marginTop: 8 },
+  uploadTextOk: { fontSize: 15, fontWeight: '800', color: theme.brandDeep, marginTop: 8 },
+  uploadSub: { fontSize: 13, color: theme.muted, marginTop: 3 },
 
   // Buttons
   fullBtn: { marginTop: 8, width: '100%' },

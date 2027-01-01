@@ -15,6 +15,7 @@ import { getMitraOrderDetailAction } from "../actions";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState, ErrorState, LoadingState, Notice } from "@/components/ui/States";
 import { OrderStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
+import { SegmentBar } from "@/components/ui/SegmentBar";
 import { OfferCountdown } from "@/components/mitra/MitraWidgets";
 import { HakSegmenRincian, rincianHakSegmen } from "@/components/mitra/HakSegmenRincian";
 import MitraNextStepCard from "@/components/actions/mitra/MitraNextStepCard";
@@ -245,6 +246,18 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
         {mySegments.length === 0 ? (
           <p className="mt-2 text-base text-muted">Belum ada segmen atas nama Anda pada pesanan ini.</p>
         ) : (
+          <>
+          <div className="mt-3">
+            <SegmentBar
+              segments={mySegments.map((seg) => ({
+                id: seg.id,
+                startsAt: seg.starts_at,
+                endsAt: seg.ends_at,
+                mitraName: "Anda",
+                status: seg.status,
+              }))}
+            />
+          </div>
           <ul className="mt-3 flex flex-col gap-3">
             {mySegments.map((seg) => (
               <li key={seg.id} className="flex flex-wrap items-center gap-2 text-base text-muted">
@@ -258,6 +271,7 @@ export default function MitraOrderDetailPage({ params: paramsPromise }: { params
               </li>
             ))}
           </ul>
+          </>
         )}
         {segments.length > mySegments.length ? (
           <p className="mt-3 text-base text-muted">

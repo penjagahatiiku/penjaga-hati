@@ -116,9 +116,9 @@ export default function OrderChatPanel({
     new Date(iso).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
 
   return (
-    <div className="flex flex-col rounded-card bg-white border border-line  overflow-hidden">
+    <div className="flex flex-col rounded-card bg-surface border border-line  overflow-hidden">
       <div className="py-4 px-6 border-b border-line bg-page/50 flex items-center gap-2">
-        <MessageSquare size={17} className="text-brand" />
+        <MessageSquare size={17} className="text-brand-strong" />
         <h2 className="font-bold text-ink text-base">Pesan dengan {clientName}</h2>
       </div>
 
@@ -140,7 +140,7 @@ export default function OrderChatPanel({
                   className={`max-w-[78%] rounded-card px-3.5 py-2 text-sm ${
                     mine
                       ? "bg-brand text-white rounded-br-sm"
-                      : "bg-white border border-line text-ink rounded-bl-sm"
+                      : "bg-surface border border-line text-ink rounded-bl-sm"
                   }`}
                 >
                   <p className="whitespace-pre-wrap leading-relaxed">{m.message}</p>
@@ -171,7 +171,7 @@ export default function OrderChatPanel({
           rows={1}
           maxLength={2000}
           placeholder="Tulis pesan… (Enter untuk kirim)"
-          className="flex-1 resize-none rounded-control border border-line bg-page px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand focus:bg-white transition-colors max-h-28"
+          className="min-h-[48px] flex-1 resize-none rounded-control border border-line bg-page px-3.5 py-2.5 text-base text-ink outline-none focus:border-brand focus:bg-surface transition-colors max-h-28"
         />
         <button
           type="submit"

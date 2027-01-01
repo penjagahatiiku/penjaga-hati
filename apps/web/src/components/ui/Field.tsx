@@ -7,7 +7,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTML
  * Error terhubung lewat aria-describedby dan diumumkan pembaca layar.
  */
 export const inputClass =
-  "min-h-[48px] w-full rounded-control border border-line bg-surface px-3 text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-page disabled:text-muted";
+  "min-h-[48px] w-full rounded-control border border-line bg-surface px-4 text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-page disabled:text-muted";
 
 export const inputErrorClass = "border-danger";
 
@@ -28,7 +28,7 @@ function FieldShell({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-semibold text-ink">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-bold text-ink">
         {label}
         {required ? <span className="text-danger"> (wajib)</span> : null}
       </label>
@@ -39,7 +39,7 @@ function FieldShell({
       ) : null}
       {children}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="mt-1 text-sm font-medium text-danger">
+        <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm font-semibold text-danger">
           {error}
         </p>
       ) : null}
@@ -69,7 +69,7 @@ export function TextField({
         required={required}
         aria-invalid={error ? true : undefined}
         aria-describedby={[help ? `${id}-bantuan` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined}
-        className={`${inputClass} ${error ? inputErrorClass : ""}`}
+        className={`min-h-[48px] rounded-control ${inputClass} ${error ? inputErrorClass : ""}`}
         {...rest}
       />
     </FieldShell>
@@ -96,7 +96,7 @@ export function TextAreaField({
         value={value}
         aria-invalid={error ? true : undefined}
         aria-describedby={[help ? `${id}-bantuan` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined}
-        className={`${inputClass} min-h-[96px] py-3 ${error ? inputErrorClass : ""}`}
+        className={`rounded-control ${inputClass} min-h-[96px] py-3 ${error ? inputErrorClass : ""}`}
         {...rest}
       />
       {maxLength ? (
@@ -124,7 +124,7 @@ export function SelectField({
         required={required}
         aria-invalid={error ? true : undefined}
         aria-describedby={[help ? `${id}-bantuan` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined}
-        className={`${inputClass} ${error ? inputErrorClass : ""}`}
+        className={`min-h-[48px] rounded-control ${inputClass} ${error ? inputErrorClass : ""}`}
         {...rest}
       >
         {children}

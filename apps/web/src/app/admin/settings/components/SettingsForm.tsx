@@ -121,7 +121,7 @@ export default function SettingsForm() {
 
   if (loading) {
     return (
-      <div className="bg-white rounded border border-line p-8 text-center ">
+      <div className="bg-surface rounded-control border border-line p-8 text-center ">
         <Loader2 className="animate-spin mx-auto mb-3 text-ink" size={32} />
         <p className="text-muted text-sm">Memuat pengaturan sistem...</p>
       </div>
@@ -129,7 +129,7 @@ export default function SettingsForm() {
   }
 
   return (
-    <div className="bg-white rounded border border-line  p-8">
+    <div className="bg-surface rounded-control border border-line  p-8">
       <h2 className="font-bold text-2xl mb-6 text-ink border-b border-line pb-4">Pengaturan</h2>
 
       <div className="space-y-6 max-w-2xl">
@@ -137,14 +137,14 @@ export default function SettingsForm() {
           <div
             key={config.key}
             className={`pb-6 border-b border-line last:border-b-0 ${
-              edited.has(config.key) ? 'bg-brand-soft/50 p-4 rounded -mx-4 px-4 border border-line' : ''
+              edited.has(config.key) ? 'bg-brand-soft/50 p-4 rounded-control -mx-4 px-4 border border-line' : ''
             }`}
           >
             <div className="flex items-center justify-between mb-2">
               <label className="block text-sm font-semibold text-ink tracking-wide">
                 {config.label}
                 {edited.has(config.key) && (
-                  <span className="text-[13px] bg-line text-brand-strong px-2 py-0.5 rounded-sm ml-2 font-medium">
+                  <span className="text-[13px] bg-line text-brand-strong px-2 py-0.5 rounded-control ml-2 font-medium">
                     Diubah
                   </span>
                 )}
@@ -158,7 +158,7 @@ export default function SettingsForm() {
                 onChange={(e) => handleChange(config.key, e.target.value)}
                 min={config.min}
                 max={config.max}
-                className="flex-1 px-3 py-2 border border-line rounded text-sm focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink disabled:bg-page transition-all"
+                className="min-h-[48px] flex-1 px-3 py-2 border border-line rounded-control text-base focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand disabled:bg-page transition-colors"
                 disabled={saving}
               />
               {config.unit && (
@@ -180,7 +180,7 @@ export default function SettingsForm() {
         <button
           onClick={() => setConfirmOpen(true)}
           disabled={saving || edited.size === 0}
-          className="flex items-center gap-2 px-6 py-2 bg-ink text-white rounded font-medium text-sm hover:bg-blue-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed  cursor-pointer"
+          className="min-h-[44px] flex items-center gap-2 px-6 py-2 bg-brand text-white rounded-full font-medium text-sm hover:bg-brand-strong transition-colors disabled:opacity-50 disabled:cursor-not-allowed  cursor-pointer"
         >
           {saving ? (
             <>
@@ -211,7 +211,7 @@ export default function SettingsForm() {
               fetchSettings()
             }}
             disabled={saving}
-            className="px-6 py-2 bg-white text-ink border border-line rounded font-medium text-sm hover:bg-page transition-colors disabled:opacity-50 cursor-pointer"
+            className="min-h-[44px] px-6 py-2 bg-surface text-ink border border-line rounded-full font-medium text-sm hover:bg-page transition-colors disabled:opacity-50 cursor-pointer"
           >
             Batal
           </button>
@@ -241,8 +241,8 @@ export default function SettingsForm() {
       </ConfirmDialog>
 
       {/* Info Box */}
-      <div className="mt-8 p-4 bg-brand-soft border border-line rounded">
-        <p className="text-sm text-blue-900">
+      <div className="mt-8 p-4 bg-brand-soft border border-line rounded-control">
+        <p className="text-sm text-brand-deep">
           <strong>Catatan:</strong> Semua perubahan pengaturan tercatat di log aktivitas dan dapat dipulihkan jika diperlukan.
         </p>
       </div>

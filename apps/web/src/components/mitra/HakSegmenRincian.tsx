@@ -44,7 +44,7 @@ export function HakSegmenRincian({
   }
   return (
     <span>
-      <span className="font-bold text-brand-strong">{formatRupiah(rincian.hakMitra)}</span>{" "}
+      <span className="text-lg font-extrabold text-brand-strong">{formatRupiah(rincian.hakMitra)}</span>{" "}
       ({rincian.persenMitra}% dari harga segmen {formatRupiah(rincian.hargaSegmen)}; platform{" "}
       {rincian.persenPlatform}% = {formatRupiah(rincian.bagianPlatform)})
       {showTiming ? ". Hak masuk saldo sesudah shift selesai dan pesanan ditutup sesuai alur." : ""}

@@ -23,9 +23,9 @@ export default function LegalPage({ page }: { page: LegalPageContent }) {
       <Navbar />
       <main className="flex-1 bg-page pt-16">
         <div className="mx-auto w-full max-w-[760px] px-4 py-10 sm:px-6">
-          <p className="text-base font-semibold text-brand-strong">PT Penjaga Hati Indonesia</p>
-          <h1 className="mt-2 text-[28px] leading-[1.25] font-bold text-ink">{page.title}</h1>
-          <p className="mt-2 text-sm text-muted">
+          <p className="inline-flex min-h-[32px] items-center rounded-full bg-brand-soft px-3 text-base font-extrabold text-brand-strong">PT Penjaga Hati Indonesia</p>
+          <h1 className="mt-2 text-[32px] leading-[1.15] font-extrabold text-ink">{page.title}</h1>
+          <p className="mt-2 text-base text-muted">
             Versi teks: {LEGAL_DRAFT_VERSION}. Tanggal berlaku menunggu persetujuan tim hukum.
           </p>
 
@@ -38,7 +38,7 @@ export default function LegalPage({ page }: { page: LegalPageContent }) {
           <article className="mt-6 rounded-card border border-line bg-surface px-5 py-6 sm:px-8">
             {page.sections.map((section) => (
               <section key={section.heading} className="mb-8 last:mb-0">
-                <h2 className="text-lg font-bold text-ink">{section.heading}</h2>
+                <h2 className="text-xl font-extrabold text-ink">{section.heading}</h2>
                 {section.paragraphs.map((paragraph) => (
                   <p key={paragraph} className="mt-3 text-base leading-[1.6] text-ink">
                     {paragraph}
@@ -49,13 +49,13 @@ export default function LegalPage({ page }: { page: LegalPageContent }) {
           </article>
 
           <nav aria-label="Halaman legal lain" className="mt-8">
-            <h2 className="text-base font-bold text-ink">Halaman terkait</h2>
+            <h2 className="text-base font-extrabold text-ink">Halaman terkait</h2>
             <ul className="mt-3 flex flex-wrap gap-2">
               {LEGAL_LINKS.filter((link) => link.href !== `/${page.slug}`).map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-brand-strong hover:bg-brand-soft"
+                    className="inline-flex min-h-[48px] items-center rounded-full bg-brand-tint px-5 text-base font-bold text-brand-strong hover:bg-brand-soft"
                   >
                     {link.label}
                   </Link>
@@ -77,7 +77,7 @@ export default function LegalPage({ page }: { page: LegalPageContent }) {
               Hubungi Admin
             </ButtonLink>
           </div>
-          <p className="mt-3 text-sm text-muted">
+          <p className="mt-3 text-base text-muted">
             Jam layanan dan jam dukungan pelanggan menunggu keputusan pemilik.
           </p>
         </div>

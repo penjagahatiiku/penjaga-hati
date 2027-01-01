@@ -2,9 +2,8 @@ import React, { useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { EmptyState, Notice } from "@/components/ui/States";
-import { Timeline } from "@/components/ui/Timeline";
+import { SegmentBar } from "@/components/ui/SegmentBar";
 import { waAdminHref } from "@/config/whatsapp";
-import { formatTanggalJamWib } from "@/lib/format";
 import {
   packageDurationLabel,
   packagePriceLabel,
@@ -99,7 +98,8 @@ export default function SchedulePackageStep({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-ink">Jadwal dan Paket</h1>
+      <h1 className="text-[28px] leading-tight font-extrabold text-ink">Jadwal dan Paket</h1>
+      <p className="mt-1 text-base font-bold text-brand-strong">Langkah 2 dari 3</p>
       <p className="mt-2 text-base leading-relaxed text-muted">
         Pilih kapan pendampingan mulai dan paket yang keluarga butuhkan. Semua jam dalam WIB.
       </p>
@@ -112,7 +112,7 @@ export default function SchedulePackageStep({
         </div>
       ) : null}
 
-      <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[repeat(2,minmax(0,1fr))]">
         <TextField
           id="startDate"
           name="startDate"
@@ -137,22 +137,22 @@ export default function SchedulePackageStep({
       </div>
 
       <fieldset className="mt-8">
-        <legend className="text-base font-bold text-ink">
+        <legend className="text-lg font-extrabold text-ink">
           Pilihan paket <span className="text-danger">(wajib)</span>
         </legend>
         {showErrors && errors.packageId ? (
-          <p role="alert" className="mt-1 text-sm font-medium text-danger">
+          <p role="alert" className="mt-1 text-base font-medium text-danger">
             {errors.packageId}
           </p>
         ) : null}
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
           {sortPackages(packages).map((pkg) => {
             const selected = formData.packageId === pkg.id;
             return (
               <label
                 key={pkg.id}
-                className={`flex min-h-[44px] cursor-pointer gap-3 rounded-card border px-4 py-4 ${
-                  selected ? "border-2 border-brand bg-brand-soft" : "border-line bg-surface hover:bg-brand-soft"
+                className={`flex min-h-[112px] min-w-0 cursor-pointer gap-3 rounded-card border px-5 py-5 ${
+                  selected ? "border-2 border-brand bg-brand-tint" : "border-line bg-surface hover:bg-brand-tint"
                 }`}
               >
                 <input
@@ -161,21 +161,37 @@ export default function SchedulePackageStep({
                   value={pkg.id}
                   checked={selected}
                   onChange={handleChange}
-                  className="mt-1 h-5 w-5 shrink-0 accent-[#0e6b5c]"
+                  className="mt-1 h-6 w-6 shrink-0 accent-brand"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="text-lg font-bold text-ink">
+                  <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span className="text-xl font-extrabold text-ink">
                       Paket {packageDurationLabel(pkg)}
-                      {selected ? <span className="ml-2 text-brand-strong">Terpilih ✓</span> : null}
+                      {selected ? <span className="ml-2 text-base text-brand-strong">Terpilih ✓</span> : null}
                     </span>
-                    <span className="text-lg font-bold text-brand-strong">{packagePriceLabel(pkg)}</span>
+                    <span className="text-[24px] leading-tight font-extrabold text-brand-strong">{packagePriceLabel(pkg)}</span>
+                  </span>
+                  <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {(pkg.shift_pattern ?? "")
+                      .split("+")
+                      .map((part) => Number(part.trim()))
+                      .filter((n) => n > 0)
+                      .map((hours, chipIndex) => (
+                        <span key={chipIndex} className="flex items-center gap-1.5">
+                          {chipIndex > 0 ? (
+                            <span aria-hidden="true" className="font-extrabold text-muted">→</span>
+                          ) : null}
+                          <span className="inline-flex min-h-[32px] items-center rounded-full bg-brand-soft px-2.5 text-base font-extrabold text-brand-strong">
+                            {hours} jam
+                          </span>
+                        </span>
+                      ))}
                   </span>
                   <span className="mt-1 block text-base leading-relaxed text-muted">
                     {packageShiftLabel(pkg)}
                   </span>
                   {pkg.description ? (
-                    <span className="mt-1 block text-sm leading-relaxed text-muted">{pkg.description}</span>
+                    <span className="mt-1 block text-base leading-relaxed text-muted">{pkg.description}</span>
                   ) : null}
                 </span>
               </label>
@@ -185,13 +201,13 @@ export default function SchedulePackageStep({
       </fieldset>
 
       <fieldset className="mt-8">
-        <legend className="text-base font-bold text-ink">Pilihan mitra</legend>
-        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+        <legend className="text-lg font-extrabold text-ink">Pilihan mitra</legend>
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
           <label
-            className={`flex min-h-[44px] cursor-pointer gap-3 rounded-card border px-4 py-4 ${
+            className={`flex min-h-[88px] min-w-0 cursor-pointer gap-3 rounded-card border px-5 py-5 ${
               formData.mitraSelectionMode === "otomatis"
-                ? "border-2 border-brand bg-brand-soft"
-                : "border-line bg-surface hover:bg-brand-soft"
+                ? "border-2 border-brand bg-brand-tint"
+                : "border-line bg-surface hover:bg-brand-tint"
             }`}
           >
             <input
@@ -200,21 +216,21 @@ export default function SchedulePackageStep({
               value="otomatis"
               checked={formData.mitraSelectionMode === "otomatis"}
               onChange={handleChange}
-              className="mt-1 h-5 w-5 shrink-0 accent-[#0e6b5c]"
+              className="mt-1 h-6 w-6 shrink-0 accent-brand"
             />
             <span>
-              <span className="block text-base font-bold text-ink">Otomatis</span>
-              <span className="mt-1 block text-sm leading-relaxed text-muted">
+              <span className="block text-lg font-extrabold text-ink">Otomatis</span>
+              <span className="mt-1 block text-base leading-relaxed text-muted">
                 Sistem menugaskan mitra per shift sesudah pembayaran terverifikasi. Bila tidak
                 ada kandidat, admin yang memilih dan menghubungi Anda.
               </span>
             </span>
           </label>
           <label
-            className={`flex min-h-[44px] cursor-pointer gap-3 rounded-card border px-4 py-4 ${
+            className={`flex min-h-[88px] min-w-0 cursor-pointer gap-3 rounded-card border px-5 py-5 ${
               formData.mitraSelectionMode === "manual"
-                ? "border-2 border-brand bg-brand-soft"
-                : "border-line bg-surface hover:bg-brand-soft"
+                ? "border-2 border-brand bg-brand-tint"
+                : "border-line bg-surface hover:bg-brand-tint"
             }`}
           >
             <input
@@ -223,11 +239,11 @@ export default function SchedulePackageStep({
               value="manual"
               checked={formData.mitraSelectionMode === "manual"}
               onChange={handleChange}
-              className="mt-1 h-5 w-5 shrink-0 accent-[#0e6b5c]"
+              className="mt-1 h-6 w-6 shrink-0 accent-brand"
             />
             <span>
-              <span className="block text-base font-bold text-ink">Pilih sendiri</span>
-              <span className="mt-1 block text-sm leading-relaxed text-muted">
+              <span className="block text-lg font-extrabold text-ink">Pilih sendiri</span>
+              <span className="mt-1 block text-base leading-relaxed text-muted">
                 Mitra pilihan Anda untuk shift pertama bila pembayaran terverifikasi. Shift
                 berikutnya ditugaskan otomatis atau oleh admin. Bila mitra pilihan berhalangan,
                 admin menghubungi Anda.
@@ -239,7 +255,7 @@ export default function SchedulePackageStep({
         {formData.mitraSelectionMode === "manual" ? (
           <div className="mt-4">
             {showErrors && errors.mitraId ? (
-              <p role="alert" className="mb-2 text-sm font-medium text-danger">
+              <p role="alert" className="mb-2 text-base font-medium text-danger">
                 {errors.mitraId}
               </p>
             ) : null}
@@ -249,7 +265,7 @@ export default function SchedulePackageStep({
                 pilihan otomatis, atau hubungi admin agar dibantu.
               </Notice>
             ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
                 {mitras.map((mitra) => {
                   const selected = formData.mitraId === mitra.id;
                   const rating =
@@ -259,10 +275,10 @@ export default function SchedulePackageStep({
                   return (
                     <label
                       key={mitra.id}
-                      className={`flex min-h-[44px] cursor-pointer gap-3 rounded-card border px-4 py-4 ${
+                      className={`flex min-h-[88px] min-w-0 cursor-pointer gap-3 rounded-card border px-5 py-5 ${
                         selected
-                          ? "border-2 border-brand bg-brand-soft"
-                          : "border-line bg-surface hover:bg-brand-soft"
+                          ? "border-2 border-brand bg-brand-tint"
+                          : "border-line bg-surface hover:bg-brand-tint"
                       }`}
                     >
                       <input
@@ -271,14 +287,14 @@ export default function SchedulePackageStep({
                         value={mitra.id}
                         checked={selected}
                         onChange={handleChange}
-                        className="mt-1 h-5 w-5 shrink-0 accent-[#0e6b5c]"
+                        className="mt-1 h-6 w-6 shrink-0 accent-brand"
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-base font-bold text-ink">
+                        <span className="block truncate text-lg font-extrabold text-ink">
                           {mitra.full_name || "Mitra Pendamping"}
                           {selected ? <span className="ml-2 text-brand-strong">Terpilih ✓</span> : null}
                         </span>
-                        <span className="mt-1 block text-sm leading-relaxed text-muted">
+                        <span className="mt-1 block text-base leading-relaxed text-muted">
                           {[
                             mitra.gender || null,
                             mitra.specializations?.length ? mitra.specializations.join(", ") : null,
@@ -294,7 +310,7 @@ export default function SchedulePackageStep({
                             .join(" · ")}
                         </span>
                         {mitra.bio ? (
-                          <span className="mt-1 block text-sm leading-relaxed text-muted">
+                          <span className="mt-1 block text-base leading-relaxed text-muted">
                             {mitra.bio}
                           </span>
                         ) : null}
@@ -310,13 +326,13 @@ export default function SchedulePackageStep({
 
       {formData.mitraSelectionMode === "otomatis" ? (
       <fieldset className="mt-8">
-        <legend className="text-base font-bold text-ink">
+        <legend className="text-lg font-extrabold text-ink">
           Preferensi jenis kelamin mitra (opsional)
         </legend>
-        <p className="mt-1 text-sm text-muted">
+        <p className="mt-1 text-base text-muted">
           Preferensi diteruskan ke admin dan sistem penugasan.
         </p>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))]">
           {[
             { value: "", label: "Tidak ada preferensi" },
             { value: "Laki-laki", label: "Laki-laki" },
@@ -324,10 +340,10 @@ export default function SchedulePackageStep({
           ].map((option) => (
             <label
               key={option.label}
-              className={`flex min-h-[48px] cursor-pointer items-center gap-3 rounded-control border px-4 text-base ${
+              className={`flex min-h-[52px] min-w-0 cursor-pointer items-center gap-3 rounded-full border px-4 text-base ${
                 formData.mitraGender === option.value
-                  ? "border-2 border-brand bg-brand-soft font-bold text-brand-strong"
-                  : "border-line bg-surface text-ink"
+                  ? "border-2 border-brand bg-brand-soft font-extrabold text-brand-strong"
+                  : "border-line bg-surface font-semibold text-ink hover:bg-brand-tint"
               }`}
             >
               <input
@@ -336,7 +352,7 @@ export default function SchedulePackageStep({
                 value={option.value}
                 checked={formData.mitraGender === option.value}
                 onChange={handleChange}
-                className="h-5 w-5 accent-[#0e6b5c]"
+                className="h-6 w-6 shrink-0 accent-brand"
               />
               {option.label}
             </label>
@@ -346,25 +362,29 @@ export default function SchedulePackageStep({
       ) : null}
 
       {segments.length > 0 ? (
-        <section aria-labelledby="segmen-judul" className="mt-8 rounded-card border border-line bg-page px-5 py-5">
-          <h2 id="segmen-judul" className="text-lg font-bold text-ink">
+        <section aria-labelledby="segmen-judul" className="mt-8 rounded-card bg-brand-tint px-5 py-5">
+          <h2 id="segmen-judul" className="text-lg font-extrabold text-ink">
             Segmen shift yang akan terjadi
           </h2>
           <div className="mt-4">
-            <Timeline
-              ariaLabel="Ringkasan segmen shift"
-              steps={segments.map((segment) => ({
+            <SegmentBar
+              segments={segments.map((segment) => ({
                 id: String(segment.index),
-                title: `Shift ${segment.index}`,
-                state: "berikutnya" as const, // pratinjau: belum ada shift berjalan
-                time: `${formatTanggalJamWib(segment.startsAt.toISOString())} sampai ${formatTanggalJamWib(segment.endsAt.toISOString())}`,
-                description:
+                startsAt: segment.startsAt.toISOString(),
+                endsAt: segment.endsAt.toISOString(),
+                mitraName:
                   segment.index === 1 && formData.mitraSelectionMode === "manual"
-                    ? "Mitra pilihan Anda untuk shift ini, berlaku bila pembayaran terverifikasi. Bila berhalangan, admin menghubungi Anda."
-                    : "Mitra ditugaskan sesudah pembayaran terverifikasi.",
+                    ? mitras.find((mitra) => mitra.id === formData.mitraId)?.full_name ?? null
+                    : null,
+                status: "berikutnya",
               }))}
             />
           </div>
+          <p className="mt-3 text-base leading-relaxed text-muted">
+            {formData.mitraSelectionMode === "manual"
+              ? "Mitra pilihan Anda untuk shift pertama, berlaku bila pembayaran terverifikasi. Bila berhalangan, admin menghubungi Anda. Shift berikutnya ditugaskan sesudah pembayaran terverifikasi."
+              : "Mitra tiap segmen ditugaskan sesudah pembayaran terverifikasi."}
+          </p>
         </section>
       ) : null}
 

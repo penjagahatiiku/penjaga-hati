@@ -213,35 +213,37 @@ export default function KeuanganClient({
   return (
     <div className="flex flex-col gap-8">
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6">
         {[
           {
             title: "Total Omzet",
             value: formatCurrency(totalRevenue),
             desc: "Semua pembayaran terverifikasi",
             icon: TrendingUp,
-            color: "bg-success",
+            color: "bg-brand",
           },
           {
             title: "Komisi Platform",
             value: formatCurrency(totalCommissions),
             desc: "Snapshot per order (tetap saat setting berubah)",
             icon: Percent,
-            color: "bg-teal-600",
+            color: "bg-brand-deep",
           },
           {
             title: "Profit Bersih Platform",
             value: formatCurrency(netProfit),
             desc: "Komisi dikurangi refund yang sudah dieksekusi",
             icon: CreditCard,
-            color: netProfit >= 0 ? "bg-success" : "bg-danger",
+            color: netProfit >= 0 ? "bg-surface border border-line" : "bg-danger-soft border border-danger",
+            neutral: true,
           },
           {
             title: "Payout Menunggu Keputusan",
             value: formatCurrency(totalPendingWithdrawals),
             desc: `${pendingWithdrawals.length} pengajuan penarikan aktif`,
             icon: Clock,
-            color: "bg-warning",
+            color: "bg-warning-soft border border-warning",
+            neutral: true,
           },
           {
             title: "Saldo Mitra Tertahan",
@@ -254,25 +256,24 @@ export default function KeuanganClient({
         ].map((card, idx) => (
           <div 
             key={idx}
-            className={`relative overflow-hidden rounded-3xl p-6 ${card.color} ${"neutral" in card && card.neutral ? "text-ink" : "text-white"} shadow-xl flex flex-col justify-between h-44 hover:shadow-2xl hover:scale-[1.02] transition-all duration-300`}
+            className={`flex min-h-[160px] flex-col justify-between rounded-hero p-5 sm:p-6 ${card.color} ${"neutral" in card && card.neutral ? "text-ink" : "text-white"} ${["lg:col-span-3", "lg:col-span-3", "lg:col-span-2", "lg:col-span-2", "lg:col-span-2"][idx]}`}
           >
-            <div className="absolute top-0 right-0 -mr-6 -mt-6 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold uppercase tracking-wider opacity-80">{card.title}</span>
-              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${"neutral" in card && card.neutral ? "bg-brand-soft text-brand-strong" : "bg-white/20 backdrop-blur-sm"}`}>
+              <span className="text-sm font-extrabold uppercase tracking-wider">{card.title}</span>
+              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-tile ${"neutral" in card && card.neutral ? "bg-brand-soft text-brand-strong" : "bg-brand-strong text-white"}`}>
                 <card.icon size={20} />
               </div>
             </div>
             <div className="flex flex-col mt-4">
-              <span className="text-2xl lg:text-3xl font-black tracking-tight">{card.value}</span>
-              <span className={`text-[13px] mt-1 font-medium ${"neutral" in card && card.neutral ? "text-muted" : "opacity-70"}`}>{card.desc}</span>
+              <span className="break-words text-2xl font-extrabold lg:text-[32px] lg:leading-tight">{card.value}</span>
+              <span className={`mt-1 text-sm font-medium ${"neutral" in card && card.neutral ? "text-muted" : "text-white/85"}`}>{card.desc}</span>
             </div>
           </div>
         ))}
       </div>
 
       <div className="flex justify-end shrink-0">
-        <button onClick={handleExportCSV} className="flex items-center gap-2 rounded-xl bg-white border border-line px-4 py-2 text-sm font-bold text-ink shadow-sm hover:bg-page">
+        <button onClick={handleExportCSV} className="min-h-[44px] flex items-center gap-2 rounded-tile bg-surface border border-line px-4 py-2 text-sm font-bold text-ink  hover:bg-page">
           <Download size={16} /> Ekspor CSV
         </button>
       </div>
@@ -281,9 +282,9 @@ export default function KeuanganClient({
       <div className="flex border-b border-line gap-4 shrink-0">
         <button
           onClick={() => { setActiveTab("withdrawals"); setSearchTerm(""); }}
-          className={`pb-4 text-sm font-bold border-b-2 px-2 transition-all cursor-pointer ${
+          className={`min-h-[44px] pb-4 text-sm font-bold border-b-2 px-2 transition-colors cursor-pointer ${
             activeTab === "withdrawals"
-              ? "border-brand-evergreen text-ink"
+              ? "border-brand text-ink"
               : "border-transparent text-muted hover:text-muted"
           }`}
         >
@@ -291,9 +292,9 @@ export default function KeuanganClient({
         </button>
         <button
           onClick={() => { setActiveTab("payments"); setSearchTerm(""); }}
-          className={`pb-4 text-sm font-bold border-b-2 px-2 transition-all cursor-pointer ${
+          className={`min-h-[44px] pb-4 text-sm font-bold border-b-2 px-2 transition-colors cursor-pointer ${
             activeTab === "payments"
-              ? "border-brand-evergreen text-ink"
+              ? "border-brand text-ink"
               : "border-transparent text-muted hover:text-muted"
           }`}
         >
@@ -302,9 +303,9 @@ export default function KeuanganClient({
       </div>
 
       {/* Toolbar / Search & Filter */}
-      <div className="bg-white rounded-3xl p-5 border border-line shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-surface rounded-hero p-5 border border-line  flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Search */}
-        <div className="flex items-center gap-2 w-full md:max-w-md bg-page border border-line/80 rounded-2xl px-4 py-2.5 focus-within:border-brand-evergreen focus-within:ring-2 focus-within:ring-brand-evergreen/10 transition-all">
+        <div className="flex items-center gap-2 w-full md:max-w-md bg-page border border-line/80 rounded-card px-4 py-2.5 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/10 transition-colors">
           <Search size={18} className="text-muted shrink-0" />
           <input
             type="text"
@@ -315,13 +316,13 @@ export default function KeuanganClient({
             }
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="bg-transparent outline-none text-sm text-ink placeholder:text-muted w-full"
+            className="min-h-[44px] bg-transparent outline-none text-base text-ink placeholder:text-muted w-full"
           />
         </div>
 
         {/* Filter Quick Switcher (Only for Withdrawals) */}
         {activeTab === "withdrawals" && (
-          <div className="flex items-center gap-1 bg-page p-1 rounded-2xl border border-line/50 self-start md:self-auto">
+          <div className="flex items-center gap-1 bg-page p-1 rounded-card border border-line/50 self-start md:self-auto">
             {[
               { label: "Semua", value: "all" },
               { label: "Menunggu Persetujuan", value: "pending" },
@@ -331,9 +332,9 @@ export default function KeuanganClient({
               <button
                 key={item.value}
                 onClick={() => setWithdrawalFilter(item.value)}
-                className={`px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+                className={`min-h-[44px] px-4 py-2 rounded-tile text-sm font-bold transition-colors cursor-pointer ${
                   withdrawalFilter === item.value
-                    ? "bg-white text-ink shadow-sm"
+                    ? "bg-brand text-white"
                     : "text-muted hover:text-ink"
                 }`}
               >
@@ -346,11 +347,11 @@ export default function KeuanganClient({
 
       {/* Main Content Listings */}
       {activeTab === "withdrawals" ? (
-        <div className="bg-white rounded-3xl border border-line shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-surface rounded-card border border-line overflow-hidden">
+          <div className="table-scroll max-w-full">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-line bg-page/50 text-[13px] font-black uppercase tracking-wider text-muted">
+                <tr className="border-b border-line bg-page/50 text-[13px] font-extrabold uppercase tracking-wider text-muted">
                   <th className="px-6 py-4">Nama Mitra</th>
                   <th className="px-6 py-4">Rekening Tujuan</th>
                   <th className="px-6 py-4">Nominal Penarikan</th>
@@ -359,7 +360,7 @@ export default function KeuanganClient({
                   <th className="px-6 py-4 text-right">Tindakan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-line text-sm">
                 {filteredWithdrawals.length > 0 ? (
                   filteredWithdrawals.map((w) => {
                     const user = w.mitras?.[0]?.users?.[0];
@@ -397,7 +398,7 @@ export default function KeuanganClient({
 
                         {/* Amount */}
                         <td className="px-6 py-4">
-                          <span className="font-black text-ink text-[13px]">
+                          <span className="font-extrabold text-ink text-[13px]">
                             {formatCurrency(Number(w.amount))}
                           </span>
                         </td>
@@ -432,14 +433,14 @@ export default function KeuanganClient({
                               <button
                                 onClick={() => setApprovingWithdrawal(w)}
                                 disabled={isProcessing}
-                                className="px-3 py-1.5 rounded-xl bg-brand-evergreen hover:bg-success disabled:opacity-50 text-white font-bold text-sm shadow-md shadow-emerald-500/10 cursor-pointer"
+                                className="min-h-[44px] px-3 py-1.5 rounded-tile bg-brand hover:bg-brand-strong disabled:opacity-50 text-white font-bold text-sm   cursor-pointer"
                               >
                                 Setujui dan Tandai Terkirim
                               </button>
                               <button
                                 onClick={() => handleOpenRejectModal(w.id)}
                                 disabled={isProcessing}
-                                className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-600 border border-rose-200/50 font-bold text-sm cursor-pointer"
+                                className="min-h-[44px] px-3 py-1.5 rounded-tile bg-danger-soft hover:bg-danger-soft disabled:opacity-50 text-danger border border-danger font-bold text-sm cursor-pointer"
                               >
                                 Tolak Penarikan
                               </button>
@@ -464,11 +465,11 @@ export default function KeuanganClient({
         </div>
       ) : (
         /* Payments Tab content */
-        <div className="bg-white rounded-3xl border border-line shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-surface rounded-card border border-line overflow-hidden">
+          <div className="table-scroll max-w-full">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-line bg-page/50 text-[13px] font-black uppercase tracking-wider text-muted">
+                <tr className="border-b border-line bg-page/50 text-[13px] font-extrabold uppercase tracking-wider text-muted">
                   <th className="px-6 py-4">Nomor Transaksi</th>
                   <th className="px-6 py-4">Pembayar</th>
                   <th className="px-6 py-4">Metode & Waktu</th>
@@ -476,12 +477,12 @@ export default function KeuanganClient({
                   <th className="px-6 py-4">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-line text-sm">
                 {filteredPayments.length > 0 ? (
                   filteredPayments.map((p) => {
                     return (
                       <tr key={p.id} className="hover:bg-page/30 transition-colors">
-                        <td className="px-6 py-4 font-bold text-brand-evergreen">
+                        <td className="px-6 py-4 font-bold text-brand-strong">
                           #{p.id.slice(0, 8).toUpperCase()}
                         </td>
                         <td className="px-6 py-4">
@@ -499,7 +500,7 @@ export default function KeuanganClient({
                             </span>
                           </div>
                         </td>
-                        <td className="px-6 py-4 font-black text-ink text-[13px]">
+                        <td className="px-6 py-4 font-extrabold text-ink text-[13px]">
                           {formatCurrency(Number(p.amount))}
                         </td>
                         <td className="px-6 py-4">
@@ -523,23 +524,23 @@ export default function KeuanganClient({
 
       {/* Rejection Reason Modal */}
       {rejectingWithdrawalId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-all duration-300" onClick={() => setRejectingWithdrawalId(null)}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60  transition-colors duration-300" onClick={() => setRejectingWithdrawalId(null)}>
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="tolak-penarikan-judul"
-            className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl border border-line p-6 flex flex-col gap-4"
+            className="relative w-full max-w-md bg-surface rounded-hero  border border-line p-6 flex flex-col gap-4"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex justify-between items-start">
-              <div className="flex items-center gap-2 text-rose-500 font-bold">
+              <div className="flex items-center gap-2 text-danger font-bold">
                 <AlertTriangle size={20} />
-                <h3 id="tolak-penarikan-judul" className="text-base font-black text-ink">Tolak Penarikan</h3>
+                <h3 id="tolak-penarikan-judul" className="text-base font-extrabold text-ink">Tolak Penarikan</h3>
               </div>
               <button
                 onClick={() => setRejectingWithdrawalId(null)}
                 aria-label="Tutup dialog tolak penarikan"
-                className="p-1 rounded-lg text-muted hover:bg-page transition-colors cursor-pointer"
+                className="min-h-[44px] p-1 rounded-control text-muted hover:bg-page transition-colors cursor-pointer min-w-[44px]"
               >
                 <X size={18} />
               </button>
@@ -550,7 +551,7 @@ export default function KeuanganClient({
             </p>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="alasan-penolakan" className="text-[13px] font-black uppercase text-muted tracking-wider">
+              <label htmlFor="alasan-penolakan" className="text-[13px] font-extrabold uppercase text-muted tracking-wider">
                 Alasan Penolakan
               </label>
               <textarea
@@ -560,21 +561,21 @@ export default function KeuanganClient({
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="Contoh: Nomor rekening tidak cocok, saldo tidak mencukupi, dll."
                 rows={3}
-                className="w-full bg-page border border-line rounded-xl p-3 text-sm outline-none focus:ring-2 focus:ring-brand-evergreen/20"
+                className="min-h-[48px] w-full bg-page border border-line rounded-tile p-3 text-base outline-none focus:ring-2 focus:ring-brand/20"
               />
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 onClick={() => setRejectingWithdrawalId(null)}
-                className="px-4 py-2 rounded-xl text-sm font-bold text-muted hover:bg-page transition-all cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-tile text-sm font-bold text-muted hover:bg-page transition-colors cursor-pointer"
               >
                 Batal
               </button>
               <button
                 onClick={handleRejectSubmit}
                 disabled={!rejectionReason.trim()}
-                className="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-rose-500 hover:bg-rose-600 disabled:opacity-50 shadow-md shadow-rose-500/10 transition-all cursor-pointer"
+                className="min-h-[44px] px-5 py-2.5 rounded-tile text-sm font-bold text-white bg-danger hover:bg-danger disabled:opacity-50   transition-colors cursor-pointer"
               >
                 Tolak Penarikan
               </button>

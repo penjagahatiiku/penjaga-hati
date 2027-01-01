@@ -343,7 +343,7 @@ export default function MitraProfilPage() {
 
       {modal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={MODAL_TITLE[modal]}>
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-modal bg-surface p-6 shadow-xl">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-modal bg-surface p-6 ">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-bold text-ink">{MODAL_TITLE[modal]}</h2>
               <Button variant="secondary" onClick={() => setModal(null)} disabled={submitting}>Tutup</Button>

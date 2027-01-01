@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 import { normalizeOrderStatus } from '@penjaga-hati/utils';
 
 /**
@@ -320,20 +320,8 @@ export default function OrderTrackingFlow({ status, mitraName, timeline, photos 
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: colors.textDark,
-    marginBottom: 16,
-    letterSpacing: -0.2,
-  },
+  card: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 18 },
+  cardTitle: { fontSize: 17, fontWeight: '800', color: theme.ink, marginBottom: 16 },
   phaseRow: { flexDirection: 'row' },
   nodeCol: { alignItems: 'center', width: 40 },
   nodeWrap: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
@@ -360,13 +348,13 @@ const styles = StyleSheet.create({
   connectorFill: { width: '100%', backgroundColor: colors.primary, borderRadius: 2 },
   phaseBody: { flex: 1, marginLeft: 12, paddingBottom: 20 },
   phaseHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  phaseTitle: { fontSize: 14.5, fontWeight: '800', color: colors.textDark, flex: 1 },
+  phaseTitle: { fontSize: 15, fontWeight: '800', color: theme.ink, flex: 1 },
   phaseTitlePending: { color: colors.textLight, fontWeight: '600' },
-  phaseTime: { fontSize: 11, color: colors.textLight, fontWeight: '600', marginTop: 2 },
-  phaseHint: { fontSize: 12.5, color: colors.primaryDark, marginTop: 4, lineHeight: 18, fontWeight: '600' },
+  phaseTime: { fontSize: 12, color: theme.muted, fontWeight: '600', marginTop: 2 },
+  phaseHint: { fontSize: 14, color: theme.brandDeep, marginTop: 4, lineHeight: 20, fontWeight: '600' },
   photoStrip: { gap: 8, marginTop: 10, paddingVertical: 2 },
   thumbWrap: { position: 'relative' },
-  thumb: { width: 60, height: 60, borderRadius: 12, backgroundColor: colors.gray100 },
+  thumb: { width: 60, height: 60, borderRadius: theme.radiusControl, backgroundColor: theme.page },
   thumbBadge: {
     position: 'absolute',
     right: 4,
@@ -374,30 +362,21 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: 'rgba(6,45,40,0.75)',
+    backgroundColor: 'rgba(6,59,36,0.75)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   previewOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(6,45,40,0.85)',
+    backgroundColor: 'rgba(6,59,36,0.85)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
-  previewCard: { backgroundColor: colors.white, borderRadius: 22, padding: 16, width: '100%', maxWidth: 420 },
-  previewImg: { width: '100%', height: 340, borderRadius: 14, backgroundColor: colors.gray100 },
-  previewNotes: { fontSize: 14, color: colors.textDark, marginTop: 14, lineHeight: 20 },
-  previewTime: { fontSize: 12, color: colors.textLight, marginTop: 8, fontWeight: '600' },
-  previewClose: {
-    marginTop: 16,
-    height: 46,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  previewCloseText: { color: '#FFF', fontWeight: '800', fontSize: 14 },
+  previewCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 16, width: '100%', maxWidth: 420 },
+  previewImg: { width: '100%', height: 340, borderRadius: theme.radiusControl, backgroundColor: theme.page },
+  previewNotes: { fontSize: 15, color: theme.ink, marginTop: 14, lineHeight: 22 },
+  previewTime: { fontSize: 13, color: theme.muted, marginTop: 8, fontWeight: '600' },
+  previewClose: { marginTop: 16, minHeight: theme.buttonPrimaryHeight, borderRadius: theme.radiusPill, backgroundColor: theme.brand, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  previewCloseText: { color: theme.surface, fontWeight: '800', fontSize: 15 },
 });
