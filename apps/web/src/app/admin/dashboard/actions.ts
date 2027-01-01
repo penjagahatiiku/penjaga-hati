@@ -29,8 +29,21 @@ function awalHariWib(now: Date): string {
   return new Date(`${parts}T00:00:00+07:00`).toISOString()
 }
 
+export type AdminDashboardStats = {
+  totalOrders: number
+  activeOrders: number
+  completedOrders: number
+  cancelledOrders: number
+  mitraSiap: number
+  mitraTotal: number
+  hospitals: number
+  omzetBulanIni: number
+  pesanan7Hari: { label: string; count: number }[]
+}
+
 export async function getAdminQueueAction(): Promise<
-  { success: true; queues: AdminQueue[]; todayOrders: number } | { success: false; error: string }
+  | { success: true; queues: AdminQueue[]; todayOrders: number; stats: AdminDashboardStats }
+  | { success: false; error: string }
 > {
   try {
     const supabase = await createClient()
@@ -45,7 +58,12 @@ export async function getAdminQueueAction(): Promise<
       return { success: false, error: 'Halaman ini khusus admin.' }
     }
 
-    const [segments, payments, refunds, documents, disputes, today] = await Promise.all([
+    const tujuhHariLalu = new Date(Date.now() - 6 * 24 * 60 * 60 * 1000)
+    const awalBulan = new Date(
+      `${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit' }).format(new Date())}-01T00:00:00+07:00`,
+    ).toISOString()
+    const [segments, payments, refunds, documents, disputes, today, allOrders, mitras, hospitals, omzet] =
+      await Promise.all([
       admin
         .from('order_segments')
         .select('id, created_at, dispatch_exhausted_at, starts_at')
@@ -81,6 +99,15 @@ export async function getAdminQueueAction(): Promise<
         .from('orders')
         .select('id', { count: 'exact', head: true })
         .gte('created_at', awalHariWib(new Date())),
+      admin.from('orders').select('status, created_at').order('created_at', { ascending: false }).limit(1000),
+      admin.from('mitras').select('is_verified, is_available').limit(500),
+      admin.from('hospitals').select('id', { count: 'exact', head: true }),
+      admin
+        .from('payments')
+        .select('amount')
+        .in('status', ['verified', 'completed'])
+        .gte('created_at', awalBulan)
+        .limit(1000),
     ])
 
     const segRows = segments.data ?? []
@@ -124,11 +151,11 @@ export async function getAdminQueueAction(): Promise<
       },
       {
         key: 'sengketa',
-        label: 'Sengketa Terbuka',
+        label: 'Keluhan Terbuka',
         count: disputes.data?.length ?? 0,
         oldestAt: disputes.data?.[0]?.created_at ?? null,
         href: '/admin/sengketa',
-        detail: 'Pesanan dalam sengketa menunggu keputusan refund penuh, sebagian, atau ditolak.',
+        detail: 'Keluhan customer atau mitra menunggu keputusan admin, termasuk refund penuh, sebagian, atau ditolak.',
       },
     ]
 
@@ -142,8 +169,34 @@ export async function getAdminQueueAction(): Promise<
       return aTime - bTime
     })
 
-    return { success: true, queues, todayOrders: today.count ?? 0 }
+    const orderRows = allOrders.data ?? []
+    const hariLabel = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'short' })
+    const pesanan7Hari = Array.from({ length: 7 }, (_, i) => {
+      const hari = new Date(tujuhHariLalu.getTime() + i * 24 * 60 * 60 * 1000)
+      const kunci = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(hari)
+      return {
+        label: hariLabel.format(hari),
+        count: orderRows.filter(
+          (row) =>
+            new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date(row.created_at)) === kunci,
+        ).length,
+      }
+    })
+    const stats: AdminDashboardStats = {
+      totalOrders: orderRows.length,
+      activeOrders: orderRows.filter((row) =>
+        ['pending', 'pending_payment', 'confirmed', 'in_progress', 'disputed'].includes(row.status),
+      ).length,
+      completedOrders: orderRows.filter((row) => row.status === 'completed').length,
+      cancelledOrders: orderRows.filter((row) => row.status === 'cancelled').length,
+      mitraSiap: (mitras.data ?? []).filter((row) => row.is_verified && row.is_available).length,
+      mitraTotal: mitras.data?.length ?? 0,
+      hospitals: hospitals.count ?? 0,
+      omzetBulanIni: (omzet.data ?? []).reduce((sum, row) => sum + Number(row.amount ?? 0), 0),
+      pesanan7Hari,
+    }
+    return { success: true, queues, todayOrders: today.count ?? 0, stats }
   } catch {
-    return { success: false, error: 'Antrean admin gagal dimuat. Coba lagi beberapa saat.' }
+    return { success: false, error: 'Dashboard admin gagal dimuat. Coba lagi beberapa saat.' }
   }
 }
