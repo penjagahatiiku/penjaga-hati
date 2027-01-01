@@ -34,10 +34,10 @@ const identitasPerusahaan: LegalSection = {
   heading: 'Identitas perusahaan',
   paragraphs: [
     'Layanan Penjaga Hati diselenggarakan oleh PT Penjaga Hati Indonesia.',
-    `Alamat perusahaan: ${MENUNGGU_KEPUTUSAN}.`,
+    'Alamat perusahaan: Jl. Yos Sudarso, Gg. 2 0486C RT 02 / Rw 04, Desa Burikan, Kec. Kota, Kab. Kudus.',
     `Nomor Induk Berusaha (NIB): ${MENUNGGU_KEPUTUSAN}.`,
-    `Email resmi perusahaan: ${MENUNGGU_KEPUTUSAN}.`,
-    `Jam layanan dan jam dukungan pelanggan: ${MENUNGGU_KEPUTUSAN}.`,
+    'Email resmi perusahaan: official.penjagahati@gmail.com.',
+    'Area layanan: rumah sakit wilayah Kabupaten Kudus. Dukungan pelanggan melalui WhatsApp +62 811 2889 959.',
   ],
 }
 
@@ -217,7 +217,7 @@ export const LEGAL_PAGES: Record<string, LegalPageContent> = {
       {
         heading: 'Area dan jam layanan di mana saja?',
         paragraphs: [
-          `Area layanan dan jam layanan: ${MENUNGGU_KEPUTUSAN}. Halaman ini akan diperbarui begitu keputusan itu diambil, dan situs hanya menjanjikan area serta jam yang sanggup dilayani.`,
+          'Layanan tersedia di rumah sakit wilayah Kabupaten Kudus yang tercantum saat pemesanan. Jam mulai pendampingan Anda pilih sendiri; admin memastikan ketersediaan mitra untuk jadwal tersebut.',
         ],
       },
       {
@@ -282,7 +282,7 @@ export const LEGAL_PAGES: Record<string, LegalPageContent> = {
       {
         heading: 'Hubungi kami',
         paragraphs: [
-          `Email resmi dan jam dukungan pelanggan: ${MENUNGGU_KEPUTUSAN}. Kanal kontak yang sudah berjalan tercantum pada bagian bawah situs ini.`,
+          'Email official.penjagahati@gmail.com dan WhatsApp +62 811 2889 959. Kanal kontak yang sama tercantum pada bagian bawah situs ini.',
         ],
       },
     ],
