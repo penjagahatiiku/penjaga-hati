@@ -178,6 +178,7 @@ export default function BookingScreen({ userId, onSubmit }: BookingScreenProps) 
           supabase
             .from('service_packages')
             .select('id, name, duration_hours, customer_price, shift_pattern, description')
+            .eq('is_active', true)
             .order('duration_hours'),
           supabase.from('hospitals').select('id, name').order('name'),
           supabase.rpc('get_available_mitras'),
