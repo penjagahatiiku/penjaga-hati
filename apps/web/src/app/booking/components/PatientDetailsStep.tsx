@@ -108,7 +108,7 @@ export default function PatientDetailsStep({
             name="patientAge"
             label="Umur pasien (tahun)"
             required
-            type="number"
+            type="text" pattern="[0-9]*"
             min={0}
             max={120}
             inputMode="numeric"

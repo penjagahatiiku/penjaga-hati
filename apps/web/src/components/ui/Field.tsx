@@ -7,7 +7,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTML
  * Error terhubung lewat aria-describedby dan diumumkan pembaca layar.
  */
 export const inputClass =
-  "min-h-[48px] w-full rounded-control border border-line bg-surface px-4 text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-page disabled:text-muted";
+  "min-h-[48px] w-full rounded-control border border-[#7d9484] bg-surface px-4 text-base text-ink placeholder:text-muted focus:border-brand disabled:bg-page disabled:text-muted";
 
 export const inputErrorClass = "border-danger";
 
@@ -28,18 +28,18 @@ function FieldShell({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-bold text-ink">
+      <label htmlFor={id} className="mb-1.5 block text-base font-bold text-ink">
         {label}
         {required ? <span className="text-danger"> (wajib)</span> : null}
       </label>
       {help ? (
-        <p id={`${id}-bantuan`} className="mb-1 text-sm text-muted">
+        <p id={`${id}-bantuan`} className="mb-1 text-base text-muted">
           {help}
         </p>
       ) : null}
       {children}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="mt-1.5 text-sm font-semibold text-danger">
+        <p id={`${id}-error`} role="alert" className="mt-1.5 text-base font-semibold text-danger">
           {error}
         </p>
       ) : null}

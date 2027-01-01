@@ -395,7 +395,7 @@ export default async function UserDashboard({
 
                 <section aria-labelledby="pesanan-saya" className="mt-8">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h2 id="pesanan-saya" className="text-xl font-extrabold text-ink">
+                    <h2 id="pesanan-saya" className="scroll-mt-24 text-xl font-extrabold text-ink">
                       Pesanan Saya
                     </h2>
                     <form method="get" action="/user/dashboard" className="flex gap-2">
@@ -405,7 +405,7 @@ export default async function UserDashboard({
                       <input
                         id="cari-pesanan"
                         name="q"
-                        type="search"
+                        type="search" enterKeyHint="search" autoComplete="off"
                         defaultValue={q}
                         placeholder="Cari nomor, pasien, rumah sakit"
                         className="min-h-[48px] w-full min-w-0 rounded-control border border-line bg-surface px-3 text-base text-ink placeholder:text-muted sm:w-64"
@@ -468,7 +468,7 @@ export default async function UserDashboard({
           </div>
         </div>
       </main>
-      <div className="bg-brand-deep pb-28 lg:pb-0">
+      <div className="bg-brand-deep">
         <Footer />
       </div>
     </>

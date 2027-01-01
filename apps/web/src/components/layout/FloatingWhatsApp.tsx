@@ -19,7 +19,7 @@ export default function FloatingWhatsApp() {
       href={waAdminHref("Halo Admin Penjaga Hati, saya ingin bertanya tentang layanan pendamping pasien.")}
       target="_blank"
       rel="noopener noreferrer"
-      className="fixed right-4 bottom-4 z-40 inline-flex min-h-[48px] items-center rounded-control border border-brand bg-surface px-5 text-base font-semibold text-brand-strong shadow-lg hover:bg-brand-soft"
+      className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 inline-flex min-h-[48px] items-center rounded-control border border-brand bg-surface px-5 text-base font-semibold text-brand-strong shadow-lg hover:bg-brand-soft"
     >
       Hubungi Admin
     </a>
