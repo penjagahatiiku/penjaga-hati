@@ -4,6 +4,16 @@ import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { requireAdmin } from '@/utils/auth/admin'
 
+/** Pengaturan uang: hanya owner yang boleh mengubah. Admin melihat saja. */
+const OWNER_ONLY_KEYS = new Set([
+  'commission_percentage',
+  'min_withdrawal_amount',
+  'max_withdrawal_amount',
+  'cancellation_refund_percentage',
+  'min_order_amount',
+  'max_order_amount',
+])
+
 /**
  * Get all active system settings
  */
@@ -28,7 +38,7 @@ export async function getSystemSettingsAction() {
       settings[s.setting_key] = s.setting_value
     })
 
-    return { success: true, data: settings, raw: data }
+    return { success: true, data: settings, raw: data, role: auth.role ?? null }
   } catch (err) {
     console.error('Get System Settings Error:', err)
     return { success: false, error: (err instanceof Error ? err.message : "Terjadi kesalahan."), data: {} }
@@ -57,6 +67,9 @@ export async function updateSystemSettingAction(settingKey: string, settingValue
 
     if (adminUser?.role !== 'admin' && adminUser?.role !== 'owner') {
       return { success: false, error: 'Unauthorized - admin or owner only' }
+    }
+    if (OWNER_ONLY_KEYS.has(settingKey) && adminUser.role !== 'owner') {
+      return { success: false, error: 'Pengaturan uang ini khusus owner.' }
     }
 
     // Validate based on key
