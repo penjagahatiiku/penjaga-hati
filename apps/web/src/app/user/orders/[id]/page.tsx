@@ -565,7 +565,7 @@ export default async function OrderDetailPage({
           </div>
         </div>
       </main>
-      <div className="bg-brand-deep pb-28 lg:pb-0">
+      <div className="bg-brand-deep">
         <Footer />
       </div>
     </>

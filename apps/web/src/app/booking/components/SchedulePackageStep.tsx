@@ -119,6 +119,7 @@ export default function SchedulePackageStep({
           label="Tanggal mulai"
           required
           type="date"
+          min={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date())}
           value={formData.startDate}
           onChange={handleChange}
           error={showErrors ? errors.startDate || undefined : undefined}

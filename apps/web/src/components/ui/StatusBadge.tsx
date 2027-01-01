@@ -26,7 +26,7 @@ const TONE_CLASS: Record<StatusTone, string> = {
 export function StatusBadge({ label, tone }: { label: string; tone: StatusTone }) {
   return (
     <span
-      className={`inline-flex min-h-[28px] max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-left text-[13px] leading-tight font-bold ${TONE_CLASS[tone]}`}
+      className={`inline-flex min-h-[28px] max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-left text-sm leading-tight font-bold ${TONE_CLASS[tone]}`}
     >
       <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-current" />
       {label}

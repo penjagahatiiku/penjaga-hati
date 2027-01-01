@@ -245,7 +245,7 @@ export default function HomePage({
 
           <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[repeat(2,minmax(0,1fr))]">
             <Notice>
-              <strong>Mitra terverifikasi dokumen.</strong> Mitra hanya dapat menerima tugas
+              <strong>Dokumen mitra diperiksa admin.</strong> Mitra hanya dapat menerima tugas
               sesudah dokumen wajibnya diperiksa dan disetujui admin. Nama mitra yang bertugas
               tampil pada detail pesanan Anda.
             </Notice>

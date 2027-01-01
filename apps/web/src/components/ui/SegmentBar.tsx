@@ -65,7 +65,7 @@ export function SegmentBar({ segments }: { segments: SegmentBarItem[] }) {
           <p className="truncate text-sm font-semibold">
             {seg.mitraName?.trim() ? seg.mitraName : "Belum ada mitra"}
           </p>
-          <p className="text-[13px] font-medium opacity-90">
+          <p className="text-sm font-medium opacity-90">
             {segmentStatusLabel(seg.status)}
           </p>
         </li>

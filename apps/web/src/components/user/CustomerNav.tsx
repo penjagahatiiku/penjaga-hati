@@ -44,7 +44,7 @@ export default function CustomerNav() {
   return (
     <nav
       aria-label="Menu customer"
-      className="fixed inset-x-3 bottom-3 z-40 shrink-0 lg:static lg:w-60"
+      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 shrink-0 lg:static lg:w-60"
     >
       <ul className="grid grid-cols-[repeat(5,minmax(0,1fr))] items-end gap-1 rounded-hero border border-line bg-surface p-1.5 shadow-[0_2px_12px_rgb(6_59_36/0.14)] lg:flex lg:flex-col lg:items-stretch lg:gap-1 lg:rounded-card lg:p-3 lg:shadow-none">
         <li className="min-w-0 lg:order-1">
