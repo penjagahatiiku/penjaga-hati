@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, KeyboardAvoidingView, Platform, ScrollView, Alert } from 'react-native';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import { LoginSchema } from '@penjaga-hati/utils';
@@ -12,8 +12,8 @@ interface LoginScreenProps {
 }
 
 export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }: LoginScreenProps) {
-  const [email, setEmail] = useState('budi@test.com'); // Default seed user for easy testing
-  const [password, setPassword] = useState('password123'); // Default password
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -72,7 +72,7 @@ export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }: Lo
 
       // Jika keduanya gagal
       setIsLoading(false);
-      Alert.alert('Gagal Masuk', 'Alamat email atau kata sandi salah. Gunakan budi@test.com atau mitra1@test.com.');
+      Alert.alert('Gagal Masuk', 'Alamat email atau kata sandi salah. Periksa kembali lalu coba lagi.');
     } catch (err: any) {
       setIsLoading(false);
       Alert.alert('Kesalahan Sistem', err.message || 'Tidak dapat terhubung ke server.');
@@ -87,7 +87,7 @@ export default function LoginScreen({ onLoginSuccess, onNavigateToRegister }: Lo
       <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
         <View style={styles.headerSection}>
           <Text style={styles.title}>Selamat Datang</Text>
-          <Text style={styles.subtitle}>Koneksi Supabase Real-time Aktif</Text>
+          <Text style={styles.subtitle}>Masuk untuk memesan dan memantau pendampingan.</Text>
         </View>
 
         <View style={styles.form}>
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   scrollContainer: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 24,
+    padding: 20,
   },
   headerSection: {
     alignItems: 'center',
@@ -148,30 +148,27 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: '900',
-    color: colors.textDark,
-    letterSpacing: -0.5,
+    lineHeight: 34,
+    fontWeight: '800',
+    color: theme.ink,
+    letterSpacing: -0.6,
+    textAlign: 'center',
   },
   subtitle: {
-    fontSize: 14,
-    color: colors.textLight,
+    fontSize: 15,
+    lineHeight: 22,
+    color: theme.muted,
     marginTop: 8,
+    textAlign: 'center',
   },
   form: {
-    backgroundColor: colors.white,
-    borderRadius: 24,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: colors.textDark,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.03,
-    shadowRadius: 12,
-    elevation: 2,
+    backgroundColor: theme.surface,
+    borderRadius: theme.radiusCard,
+    padding: 20,
   },
   submitBtn: {
     marginTop: 8,
-    height: 50,
+    minHeight: theme.buttonPrimaryHeight,
   },
   footerRow: {
     flexDirection: 'row',
@@ -180,7 +177,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   footerText: {
-    fontSize: 13,
-    color: colors.textLight,
+    fontSize: 14,
+    color: theme.muted,
   },
 });

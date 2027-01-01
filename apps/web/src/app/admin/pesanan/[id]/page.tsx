@@ -27,6 +27,7 @@ import CancelOrderButton from "@/components/actions/admin/CancelOrderButton";
 import type { AssignMitraButtonProps } from "@/components/actions/admin/AssignMitraButton";
 import { OrderStatusBadge, PaymentStatusBadge, SegmentStatusBadge } from "@/components/ui/StatusBadge";
 import { Timeline } from "@/components/ui/Timeline";
+import { SegmentBar } from "@/components/ui/SegmentBar";
 import { LoadingState, ErrorState } from "@/components/ui/States";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
@@ -173,7 +174,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
     return (
       <div className="flex flex-col gap-4">
         <ErrorState title="Pesanan tidak ditemukan" description="Pesanan mungkin sudah dihapus atau tautan salah." onRetry={fetchOrderDetail} />
-        <Link href="/admin/pesanan" className="inline-flex min-h-[44px] items-center font-semibold text-brand hover:underline">Kembali ke Daftar Pesanan</Link>
+        <Link href="/admin/pesanan" className="inline-flex min-h-[44px] items-center font-semibold text-brand-strong hover:underline">Kembali ke Daftar Pesanan</Link>
       </div>
     );
   }
@@ -199,7 +200,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
     <div className="flex flex-col gap-6">
       {/* Top Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href="/admin/pesanan" className="flex items-center gap-2 text-muted hover:text-ink transition-colors font-medium">
+        <Link href="/admin/pesanan" className="min-h-[44px] flex items-center gap-2 text-muted hover:text-ink transition-colors font-medium">
           <ArrowLeft size={18} />
           <span>Daftar Pesanan</span>
         </Link>
@@ -210,15 +211,15 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
         {/* Left Column: Order & Patient Details */}
         <div className="xl:col-span-8 flex flex-col gap-6 sm:gap-8">
           {/* Main Info Card */}
-          <div className="bg-white rounded-card border border-line  overflow-hidden">
+          <div className="bg-surface rounded-card border border-line  overflow-hidden">
             <div className="p-5 sm:p-8 border-b border-line bg-page">
               <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
                 <div className="flex flex-col gap-2">
                   <span className="text-[13px] font-bold uppercase tracking-wide text-muted">Nomor Pesanan</span>
-                  <h1 className="whitespace-nowrap text-xl sm:text-2xl font-bold text-ink">{order.order_number ?? `#${order.id.slice(0, 8).toUpperCase()}`}</h1>
+                  <h1 className="break-all text-xl sm:text-2xl font-extrabold text-ink">{order.order_number ?? `#${order.id.slice(0, 8).toUpperCase()}`}</h1>
                 </div>
                 <div className="sm:text-right">
-                   <span className="text-[13px] font-black uppercase tracking-widest text-muted">Tanggal Pesan</span>
+                   <span className="text-[13px] font-extrabold uppercase tracking-widest text-muted">Tanggal Pesan</span>
                    <p className="font-bold text-ink">{formatTanggalWib(order.created_at)}</p>
                 </div>
               </div>
@@ -228,7 +229,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
               {/* Patient Info */}
               <div className="flex flex-col gap-6">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-control bg-success-soft flex items-center justify-center text-brand">
+                  <div className="w-10 h-10 rounded-control bg-success-soft flex items-center justify-center text-brand-strong">
                     <User size={20} />
                   </div>
                   <h3 className="font-bold text-ink">Informasi Pasien</h3>
@@ -248,7 +249,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
               {/* Service Details */}
               <div className="flex flex-col gap-6">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-control bg-success-soft flex items-center justify-center text-brand">
+                  <div className="w-10 h-10 rounded-control bg-success-soft flex items-center justify-center text-brand-strong">
                     <HospitalIcon size={20} />
                   </div>
                   <h3 className="font-bold text-ink">Rincian Layanan</h3>
@@ -284,7 +285,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
           </div>
 
           {/* User Info Card */}
-          <div className="bg-white rounded-card border border-line p-5 sm:p-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8">
+          <div className="bg-surface rounded-card border border-line p-5 sm:p-8 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-8">
             <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 rounded-card bg-page flex items-center justify-center text-ink border border-line">
                <User size={32} />
             </div>
@@ -309,9 +310,23 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
             {(order.segments ?? []).length === 0 ? (
               <p className="mt-2 text-base text-muted">Belum ada segmen tercatat untuk pesanan ini.</p>
             ) : (
+              <>
+              <div className="mt-4">
+                <SegmentBar
+                  segments={(order.segments ?? [])
+                    .filter((seg) => seg.starts_at && seg.ends_at)
+                    .map((seg) => ({
+                      id: seg.id,
+                      startsAt: seg.starts_at as string,
+                      endsAt: seg.ends_at as string,
+                      mitraName: seg.mitras?.users?.full_name ?? null,
+                      status: deriveSegmentDisplayStatus({ segmentStatus: seg.status, orderStatus: order.status, startsAt: seg.starts_at }),
+                    }))}
+                />
+              </div>
               <ul className="mt-4 flex flex-col gap-3">
                 {(order.segments ?? []).map((seg) => (
-                  <li key={seg.id} className="rounded-control border border-line bg-page p-4">
+                  <li key={seg.id} className="rounded-card border border-line bg-page p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-base font-bold text-ink">Segmen {seg.segment_index}</span>
                       <SegmentStatusBadge status={deriveSegmentDisplayStatus({ segmentStatus: seg.status, orderStatus: order.status, startsAt: seg.starts_at })} />
@@ -337,6 +352,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                   </li>
                 ))}
               </ul>
+              </>
             )}
           </section>
 
@@ -489,10 +505,10 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
         {/* Kolom tindakan */}
         <div className="xl:col-span-4 flex flex-col gap-6 sm:gap-8">
           {/* Payment Card */}
-          <div className="bg-white rounded-card border border-line  p-6 flex flex-col gap-4">
+          <div className="bg-surface rounded-card border border-line  p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <CreditCard size={18} className="text-brand" />
+                <CreditCard size={18} className="text-brand-strong" />
                 <h3 className="font-bold text-ink text-sm">Pembayaran</h3>
               </div>
               <PaymentStatusBadge status={payment ? (payment.status === "completed" ? "verified" : payment.status) : null} />
@@ -505,7 +521,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
 
             {payment && (payment.bank_name_from || payment.bank_account_name_from || payment.reference_number) && (
               <div className="bg-success-soft/50 border border-line/50 rounded-card p-4 flex flex-col gap-2.5 text-sm text-ink">
-                <span className="text-[13px] font-bold tracking-wide text-brand uppercase block leading-none">Rincian Transfer</span>
+                <span className="text-[13px] font-bold tracking-wide text-brand-strong uppercase block leading-none">Rincian Transfer</span>
                 <div className="space-y-1.5">
                   {payment.bank_name_from && (
                     <div className="flex justify-between">
@@ -530,7 +546,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
             )}
             
             {(payment?.status === 'pending' || payment?.status === 'submitted') && (
-              <Link href={`/admin/verifikasi?payment=${payment.id}`} className="inline-flex min-h-[48px] w-full items-center justify-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong">
+              <Link href={`/admin/verifikasi?payment=${payment.id}`} className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong">
                 Lihat Bukti Pembayaran
               </Link>
             )}
@@ -541,7 +557,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
             
             
             <div className="flex items-center gap-3 relative z-10">
-              <div className="flex h-10 w-10 items-center justify-center rounded-control bg-brand-soft text-brand">
+              <div className="flex h-10 w-10 items-center justify-center rounded-control bg-brand-soft text-brand-strong">
                 <ShieldCheck size={20} />
               </div>
               <h3 className="text-lg font-bold text-ink">Penugasan Mitra</h3>
@@ -550,7 +566,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
             {order.mitras && !isReassigning ? (
               <div className="flex flex-col gap-6 relative z-10">
                 <div className="flex items-center gap-4 rounded-card border border-line bg-page p-4">
-                  <div className="w-12 h-12 rounded-full bg-brand flex items-center justify-center font-black">
+                  <div className="w-12 h-12 rounded-full bg-brand flex items-center justify-center font-extrabold">
                     {order.mitras.users?.full_name?.charAt(0)}
                   </div>
                   <div className="flex flex-col">
@@ -559,13 +575,13 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                   </div>
                 </div>
                 <div className="rounded-card border border-line bg-page p-4 flex flex-col gap-1">
-                  <span className="text-sm font-bold uppercase tracking-wide text-brand">Posisi Mitra</span>
+                  <span className="text-sm font-bold uppercase tracking-wide text-brand-strong">Posisi Mitra</span>
                   <span className="text-sm font-semibold">{mitraLocation.headline}</span>
                   {mitraLocation.detail && <span className={`text-sm ${mitraLocation.stale ? 'font-bold text-warning' : 'text-muted'}`}>{mitraLocation.detail}</span>}
                   {mitraLocation.radiusFlag && <span className="text-sm text-muted">{mitraLocation.radiusFlag}</span>}
                   {journey.length > 0 && (
                     <span className="mt-2 flex flex-col gap-1 border-t border-line pt-2">
-                      <span className="text-sm font-bold uppercase tracking-wide text-brand">Perjalanan Shift</span>
+                      <span className="text-sm font-bold uppercase tracking-wide text-brand-strong">Perjalanan Shift</span>
                       {journey.map((seg) => (
                         <span key={seg.segmentIndex} className="text-sm text-ink">
                           Segmen {seg.segmentIndex}: {seg.label}{seg.lastEvent ? ` — ${seg.lastEvent}` : ''}
@@ -578,7 +594,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                 {!['completed', 'service_done', 'cancelled'].includes(order.status) && (
                   <button 
                     onClick={() => setIsReassigning(true)}
-                    className="inline-flex min-h-[44px] items-center self-start rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
+                    className="inline-flex min-h-[44px] items-center self-start rounded-full border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
                   >
                     Ganti Mitra
                   </button>
@@ -601,7 +617,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
                 {order.mitras && (
                   <button
                     onClick={() => setIsReassigning(false)}
-                    className="inline-flex min-h-[44px] items-center self-start rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
+                    className="inline-flex min-h-[44px] items-center self-start rounded-full border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
                   >
                     Batal Ganti Mitra
                   </button>
@@ -611,7 +627,7 @@ export default function OrderDetailPage({ params: paramsPromise }: { params: Pro
           </div>
 
           {/* Quick Actions Card */}
-          <div className="bg-white rounded-card border border-line  p-6 flex flex-col gap-4">
+          <div className="bg-surface rounded-card border border-line  p-6 flex flex-col gap-4">
              <h3 className="text-base font-bold text-ink">Tindakan Pesanan</h3>
              <div className="flex flex-col gap-2">
                 {order.status === 'service_done' && (

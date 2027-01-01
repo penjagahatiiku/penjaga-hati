@@ -193,7 +193,7 @@ export default function AdminsManagementClient({
             setInviteName(""); setInviteEmail("");
             router.refresh();
           }}
-          className="mt-4 inline-flex min-h-[48px] items-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
+          className="mt-4 inline-flex min-h-[48px] items-center rounded-full bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
         >
           {inviting ? "Mengirim undangan" : "Kirim Undangan Admin"}
         </button>
@@ -208,7 +208,7 @@ export default function AdminsManagementClient({
           return (
             <div 
               key={admin.id} 
-              className="bg-white rounded-3xl p-6 border border-line shadow-sm flex flex-col justify-between relative overflow-hidden"
+              className="bg-surface rounded-hero p-6 border border-line  flex flex-col justify-between relative overflow-hidden"
             >
               {/* Decorative side accent */}
               <div className={`absolute top-0 left-0 w-1.5 h-full ${isAdmin1 ? "bg-brand" : "bg-success"}`} />
@@ -218,7 +218,7 @@ export default function AdminsManagementClient({
                   <span className="text-[13px] font-extrabold uppercase tracking-wider text-muted">
                     {adminTitle}
                   </span>
-                  <h3 className="text-xl font-black text-ink truncate max-w-[220px]">
+                  <h3 className="text-xl font-extrabold text-ink truncate max-w-[220px]">
                     {admin.full_name || "Belum diatur"}
                   </h3>
                   <span className="text-sm text-muted font-medium italic">{admin.email}</span>
@@ -234,7 +234,7 @@ export default function AdminsManagementClient({
               <div className="grid grid-cols-2 gap-4 mt-6 pt-4 border-t border-line">
                 <div className="flex flex-col">
                   <span className="text-[13px] font-bold text-muted uppercase tracking-wider">Aktivitas Tercatat</span>
-                  <span className="text-2xl font-black text-ink mt-1 flex items-baseline gap-1.5">
+                  <span className="text-2xl font-extrabold text-ink mt-1 flex items-baseline gap-1.5">
                     {totalActivity}
                     <span className="text-[13px] text-muted font-medium">tindakan</span>
                   </span>
@@ -243,7 +243,7 @@ export default function AdminsManagementClient({
                 <div className="flex flex-col justify-end items-end">
                   <button
                     onClick={() => startEdit(admin)}
-                    className="px-4 py-2 rounded-xl border border-line hover:border-brand-navy hover:bg-page text-sm font-bold text-muted hover:text-ink transition-all duration-300"
+                    className="min-h-[44px] px-4 py-2 rounded-tile border border-line hover:border-brand-deep hover:bg-page text-sm font-bold text-muted hover:text-ink transition-colors duration-300"
                   >
                     Edit Profil
                   </button>
@@ -256,17 +256,17 @@ export default function AdminsManagementClient({
 
       {/* Edit Form Panel (if editing) */}
       {editingAdminId && (
-        <div className="bg-white rounded-3xl p-6 border border-line shadow-md animate-in fade-in slide-in-from-top-4 duration-300">
+        <div className="bg-surface rounded-hero p-6 border border-line  animate-in fade-in slide-in-from-top-4 duration-300">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h3 className="font-black text-ink text-lg">
+              <h3 className="font-extrabold text-ink text-lg">
                 Edit Profil Admin: {admins.find(a => a.id === editingAdminId)?.email}
               </h3>
               <p className="text-muted text-sm mt-0.5">Perbarui nama, nomor telepon, dan status otorisasi sistem.</p>
             </div>
             <button
               onClick={() => setEditingAdminId(null)}
-              className="text-sm font-bold text-muted hover:text-muted"
+              className="min-h-[44px] text-sm font-bold text-muted hover:text-muted"
             >
               Batal
             </button>
@@ -284,7 +284,7 @@ export default function AdminsManagementClient({
                   value={editForm.full_name}
                   onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
                   placeholder="Nama Lengkap Admin"
-                  className="w-full pl-10 pr-4 py-3 bg-page border border-line rounded-2xl text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20 focus:border-brand-evergreen transition-all"
+                  className="min-h-[48px] w-full pl-10 pr-4 py-3 bg-page border border-line rounded-card text-base font-bold text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-colors"
                 />
               </div>
             </div>
@@ -300,28 +300,28 @@ export default function AdminsManagementClient({
                   value={editForm.phone}
                   onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
                   placeholder="0812xxxxxxxx"
-                  className="w-full pl-10 pr-4 py-3 bg-page border border-line rounded-2xl text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20 focus:border-brand-evergreen transition-all"
+                  className="min-h-[48px] w-full pl-10 pr-4 py-3 bg-page border border-line rounded-card text-base font-bold text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-colors"
                 />
               </div>
             </div>
 
             <div className="flex flex-col gap-2 justify-end">
-              <div className="flex items-center justify-between bg-page border border-line rounded-2xl px-4 py-3">
+              <div className="flex items-center justify-between bg-page border border-line rounded-card px-4 py-3">
                 <span className="text-sm font-bold text-muted uppercase tracking-wider">Status Akun Aktif</span>
-                <label className="relative inline-flex items-center cursor-pointer">
+                <label className="min-h-[44px] relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
                     checked={editForm.is_active}
                     onChange={(e) => setEditForm({ ...editForm, is_active: e.target.checked })}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-page peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-success" />
+                  <div className="w-11 h-6 bg-page peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface after:border-line after:border after:rounded-full after:h-5 after:w-5 after:transition-colors peer-checked:bg-success" />
                 </label>
               </div>
             </div>
 
             {message && (
-              <div className={`md:col-span-3 p-4 rounded-2xl text-sm font-bold ${
+              <div className={`md:col-span-3 p-4 rounded-card text-sm font-bold ${
                 message.type === "success" ? "bg-success-soft text-success" : "bg-danger-soft text-danger"
               }`}>
                 {message.text}
@@ -332,14 +332,14 @@ export default function AdminsManagementClient({
               <button
                 type="button"
                 onClick={() => setEditingAdminId(null)}
-                className="px-5 py-3 rounded-2xl border border-line text-sm font-bold text-muted hover:bg-page transition-colors"
+                className="min-h-[44px] px-5 py-3 rounded-card border border-line text-sm font-bold text-muted hover:bg-page transition-colors"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={isPending}
-                className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-brand-evergreen text-white font-bold text-sm shadow-lg shadow-emerald-500/20 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 transition-all duration-300"
+                className="min-h-[44px] flex items-center gap-2 px-5 py-3 rounded-card bg-brand text-white font-bold text-sm    active:translate-y-0 disabled:opacity-50 transition-colors duration-300"
               >
                 {isPending ? (
                   <>
@@ -357,26 +357,26 @@ export default function AdminsManagementClient({
       )}
 
       {/* Activity Log Audit Section */}
-      <div className="bg-white rounded-3xl p-6 border border-line shadow-sm flex flex-col gap-6">
+      <div className="bg-surface rounded-hero p-6 border border-line  flex flex-col gap-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-page flex items-center justify-center text-muted">
+              <div className="w-8 h-8 rounded-tile bg-page flex items-center justify-center text-muted">
                 <Activity size={18} />
               </div>
-              <h3 className="font-black text-ink text-lg">Log Aktivitas Staf</h3>
+              <h3 className="font-extrabold text-ink text-lg">Log Aktivitas Staf</h3>
             </div>
             <p className="text-muted text-sm mt-0.5">Rincian seluruh tindakan administratif yang direkam oleh sistem.</p>
           </div>
 
           {/* Filter dropdown */}
-          <div className="flex items-center gap-2 bg-page border border-line p-2 rounded-2xl shadow-sm text-sm font-bold text-muted">
+          <div className="flex items-center gap-2 bg-page border border-line p-2 rounded-card  text-sm font-bold text-muted">
             <ListFilter size={14} className="text-muted" />
             <span>Filter Admin:</span>
             <select
               value={selectedAdminId}
               onChange={(e) => setSelectedAdminId(e.target.value)}
-              className="bg-transparent border-none text-ink font-black focus:outline-none cursor-pointer"
+              className="min-h-[44px] bg-transparent border-none text-ink font-extrabold focus:outline-none cursor-pointer"
             >
               <option value="all">Semua Admin</option>
               {admins.map(a => (
@@ -388,18 +388,18 @@ export default function AdminsManagementClient({
 
         <div className="flex flex-col gap-4">
           {filteredLogs.length > 0 ? (
-            <div className="overflow-x-auto">
+            <div className="table-scroll max-w-full">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-line">
-                    <th className="pb-3 text-[13px] font-black text-muted uppercase tracking-wider">Waktu</th>
-                    <th className="pb-3 text-[13px] font-black text-muted uppercase tracking-wider">Admin</th>
-                    <th className="pb-3 text-[13px] font-black text-muted uppercase tracking-wider">Tindakan</th>
-                    <th className="pb-3 text-[13px] font-black text-muted uppercase tracking-wider">Objek</th>
-                    <th className="pb-3 text-[13px] font-black text-muted uppercase tracking-wider">Nomor Objek</th>
+                    <th className="pb-3 text-[13px] font-extrabold text-muted uppercase tracking-wider">Waktu</th>
+                    <th className="pb-3 text-[13px] font-extrabold text-muted uppercase tracking-wider">Admin</th>
+                    <th className="pb-3 text-[13px] font-extrabold text-muted uppercase tracking-wider">Tindakan</th>
+                    <th className="pb-3 text-[13px] font-extrabold text-muted uppercase tracking-wider">Objek</th>
+                    <th className="pb-3 text-[13px] font-extrabold text-muted uppercase tracking-wider">Nomor Objek</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-50">
+                <tbody className="divide-y divide-line">
                   {filteredLogs.map((log) => {
                     const logTime = new Date(log.created_at).toLocaleString("id-ID", {
                       day: "numeric",
@@ -426,7 +426,7 @@ export default function AdminsManagementClient({
                           </div>
                         </td>
                         <td className="py-4">
-                          <span className={`text-[13px] font-bold border px-2 py-0.5 rounded-md ${getActionBadgeColor(log.action)}`}>
+                          <span className={`text-[13px] font-bold border px-2 py-0.5 rounded-control ${getActionBadgeColor(log.action)}`}>
                             {getActionLabel(log.action)}
                           </span>
                         </td>
@@ -443,7 +443,7 @@ export default function AdminsManagementClient({
               </table>
             </div>
           ) : (
-            <div className="text-center py-10 border-2 border-dashed border-line rounded-2xl text-muted text-sm flex flex-col items-center gap-2">
+            <div className="text-center py-10 border-2 border-dashed border-line rounded-card text-muted text-sm flex flex-col items-center gap-2">
               <Shield size={24} className="text-muted" />
               Belum ada riwayat aktivitas yang terekam untuk pilihan admin ini.
             </div>

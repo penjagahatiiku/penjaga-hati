@@ -1,8 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Animated,
-  Easing,
   FlatList,
   Modal,
   StyleSheet,
@@ -14,7 +12,7 @@ import {
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, tone } from '../theme/colors';
+import { colors, theme, tone } from '../theme/colors';
 import { askPenjagaHatiAssistant, ChatMessage } from '../utils/ai';
 
 interface Bubble extends ChatMessage {
@@ -46,22 +44,6 @@ export default function PenjagaHatiAssistant() {
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const listRef = useRef<FlatList<Bubble>>(null);
-
-  // Denyut halus pada tombol mengambang untuk menarik perhatian.
-  const glow = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const anim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(glow, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(glow, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      ]),
-    );
-    anim.start();
-    return () => anim.stop();
-  }, [glow]);
-
-  const ringScale = glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.55] });
-  const ringOpacity = glow.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] });
 
   const scrollToEnd = useCallback(() => {
     requestAnimationFrame(() => listRef.current?.scrollToEnd({ animated: true }));
@@ -105,7 +87,7 @@ export default function PenjagaHatiAssistant() {
       <View style={[styles.row, mine ? styles.rowMine : styles.rowAi]}>
         {!mine && (
           <View style={[styles.aiAvatar, item.failed && { backgroundColor: colors.error }]}>
-            <Ionicons name={item.failed ? 'alert' : 'sparkles'} size={13} color="#FFF" />
+            <Ionicons name={item.failed ? 'alert' : 'chatbubbles'} size={13} color="#FFF" />
           </View>
         )}
         <View
@@ -115,7 +97,7 @@ export default function PenjagaHatiAssistant() {
             item.failed && styles.bubbleFail,
           ]}
         >
-          <Text style={[styles.bubbleText, mine && { color: '#FFF' }, item.failed && { color: '#991B1B' }]}>
+          <Text style={[styles.bubbleText, mine && { color: '#FFF' }, item.failed && { color: '#C62828' }]}>
             {item.content}
           </Text>
         </View>
@@ -127,10 +109,6 @@ export default function PenjagaHatiAssistant() {
     <>
       {/* Tombol mengambang */}
       <View style={styles.fabWrap} pointerEvents="box-none">
-        <Animated.View
-          style={[styles.fabRing, { transform: [{ scale: ringScale }], opacity: ringOpacity }]}
-          pointerEvents="none"
-        />
         <TouchableOpacity
           style={styles.fab}
           onPress={() => setOpen(true)}
@@ -138,7 +116,7 @@ export default function PenjagaHatiAssistant() {
           accessibilityRole="button"
           accessibilityLabel="Buka Asisten Penjaga Hati, asisten kesehatan"
         >
-          <Ionicons name="sparkles" size={21} color="#FFF" />
+          <Ionicons name="chatbubbles" size={21} color="#FFF" />
         </TouchableOpacity>
       </View>
 
@@ -157,7 +135,7 @@ export default function PenjagaHatiAssistant() {
             {/* Header */}
             <View style={styles.header}>
               <View style={styles.headerAvatar}>
-                <Ionicons name="sparkles" size={17} color={tone.mintBright} />
+                <Ionicons name="chatbubbles" size={17} color={theme.brandDeep} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.headerTitle}>Asisten Penjaga Hati</Text>
@@ -205,7 +183,7 @@ export default function PenjagaHatiAssistant() {
                   thinking ? (
                     <View style={[styles.row, styles.rowAi]}>
                       <View style={styles.aiAvatar}>
-                        <Ionicons name="sparkles" size={13} color="#FFF" />
+                        <Ionicons name="chatbubbles" size={13} color="#FFF" />
                       </View>
                       <View style={[styles.bubble, styles.bubbleAi, styles.typing]}>
                         <ActivityIndicator size="small" color={colors.primary} />
@@ -249,23 +227,8 @@ export default function PenjagaHatiAssistant() {
 
 const styles = StyleSheet.create({
   // FAB
-  fabWrap: { position: 'absolute', right: 18, bottom: 92, alignItems: 'center', justifyContent: 'center' },
-  fabRing: { position: 'absolute', width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primary },
-  fab: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.primaryDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.primaryDark,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 14,
-    elevation: 10,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.25)',
-  },
+  fabWrap: { position: 'absolute', right: 16, bottom: 104, alignItems: 'center', justifyContent: 'center' },
+  fab: { width: 56, height: 56, borderRadius: theme.radiusPill, backgroundColor: theme.brand, alignItems: 'center', justifyContent: 'center', shadowColor: theme.brandDeep, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.18, shadowRadius: 6, elevation: 4 },
 
   // Panel
   overlay: { flex: 1, justifyContent: 'flex-end' },
@@ -275,15 +238,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(6,45,40,0.55)',
+    backgroundColor: 'rgba(6,59,36,0.55)',
   },
-  panel: {
-    height: '88%',
-    backgroundColor: colors.background,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    overflow: 'hidden',
-  },
+  panel: { height: '88%', backgroundColor: theme.page, borderTopLeftRadius: theme.radiusModal, borderTopRightRadius: theme.radiusModal, overflow: 'hidden' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -293,24 +250,10 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     backgroundColor: tone.heroDeep,
   },
-  headerAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: { fontSize: 16, fontWeight: '900', color: tone.onDark, letterSpacing: -0.3 },
-  headerSub: { fontSize: 11, color: tone.onDarkMuted, marginTop: 2, fontWeight: '600' },
-  headerClose: {
-    width: 32,
-    height: 32,
-    borderRadius: 11,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  headerAvatar: { width: 44, height: 44, borderRadius: theme.radiusTile, backgroundColor: theme.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 17, fontWeight: '800', color: tone.onDark },
+  headerSub: { fontSize: 13, color: tone.onDarkMuted, marginTop: 2, fontWeight: '600' },
+  headerClose: { width: 44, height: 44, borderRadius: theme.radiusPill, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
 
   disclaimer: {
     flexDirection: 'row',
@@ -320,59 +263,28 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     backgroundColor: colors.primaryLight,
   },
-  disclaimerText: { flex: 1, fontSize: 10.5, color: colors.primaryDark, fontWeight: '700', lineHeight: 15 },
+  disclaimerText: { flex: 1, fontSize: 12.5, color: theme.brandDeep, fontWeight: '700', lineHeight: 18 },
 
   // Welcome / saran
   welcomeWrap: { flex: 1, paddingHorizontal: 18, paddingTop: 18 },
-  welcomeText: { fontSize: 13.5, lineHeight: 21, color: colors.textDark },
-  suggestLabel: {
-    fontSize: 10.5,
-    fontWeight: '900',
-    color: colors.textLight,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginTop: 20,
-    marginBottom: 9,
-  },
-  suggestChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    backgroundColor: colors.white,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
-    marginBottom: 8,
-  },
-  suggestText: { flex: 1, fontSize: 12.5, color: colors.textDark, fontWeight: '600', lineHeight: 18 },
+  welcomeText: { fontSize: 15, lineHeight: 23, color: theme.ink },
+  suggestLabel: { fontSize: 12, fontWeight: '800', color: theme.muted, letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 20, marginBottom: 10 },
+  suggestChip: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 52, backgroundColor: theme.surface, borderRadius: theme.radiusTile, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 },
+  suggestText: { flex: 1, fontSize: 14, color: theme.ink, fontWeight: '600', lineHeight: 20 },
 
   // Percakapan
   listContent: { padding: 16, gap: 10 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'flex-end' },
   rowMine: { justifyContent: 'flex-end' },
   rowAi: { justifyContent: 'flex-start' },
-  aiAvatar: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bubble: { maxWidth: '82%', borderRadius: 17, paddingHorizontal: 14, paddingVertical: 11 },
+  aiAvatar: { width: 28, height: 28, borderRadius: theme.radiusPill, backgroundColor: theme.brand, alignItems: 'center', justifyContent: 'center' },
+  bubble: { maxWidth: '82%', borderRadius: theme.radiusTile, paddingHorizontal: 14, paddingVertical: 11 },
   bubbleMine: { backgroundColor: colors.primary, borderBottomRightRadius: 5 },
-  bubbleAi: {
-    backgroundColor: colors.white,
-    borderBottomLeftRadius: 5,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  bubbleFail: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
-  bubbleText: { fontSize: 13.5, lineHeight: 20, color: colors.textDark },
+  bubbleAi: { backgroundColor: theme.surface, borderBottomLeftRadius: 4 },
+  bubbleFail: { backgroundColor: theme.dangerSoft },
+  bubbleText: { fontSize: 15, lineHeight: 22, color: theme.ink },
   typing: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  typingText: { fontSize: 12, color: colors.textLight, fontWeight: '600' },
+  typingText: { fontSize: 13, color: theme.muted, fontWeight: '600' },
 
   // Input
   inputBar: {
@@ -386,25 +298,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  input: {
-    flex: 1,
-    minHeight: 46,
-    maxHeight: 120,
-    backgroundColor: colors.gray100,
-    borderRadius: 15,
-    paddingHorizontal: 15,
-    paddingTop: 13,
-    paddingBottom: 13,
-    fontSize: 13.5,
-    color: colors.textDark,
-  },
-  sendBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 15,
-    backgroundColor: colors.primaryDark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendDisabled: { backgroundColor: colors.gray300 },
+  input: { flex: 1, minHeight: 52, maxHeight: 120, backgroundColor: theme.page, borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, paddingHorizontal: 14, paddingTop: 13, paddingBottom: 13, fontSize: 16, color: theme.ink },
+  sendBtn: { width: 52, height: 52, borderRadius: theme.radiusPill, backgroundColor: theme.brand, alignItems: 'center', justifyContent: 'center' },
+  sendDisabled: { backgroundColor: theme.line },
 });

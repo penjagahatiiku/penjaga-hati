@@ -89,7 +89,7 @@ function ProofImage({ payment, onFailedChange }: { payment: PaymentRow; onFailed
         <ImageIcon size={26} />
         <span>Bukti tidak dapat dimuat.</span>
         <span className="text-sm font-semibold">Verifikasi dinonaktifkan sampai bukti dapat dibuka dan diperiksa.</span>
-        <a href={path} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold underline">Coba buka ulang</a>
+        <a href={path} target="_blank" rel="noopener noreferrer" className="min-h-[44px] inline-flex items-center text-sm font-semibold underline">Coba buka ulang</a>
       </div>
     );
   }
@@ -235,14 +235,14 @@ export default function AdminVerifikasiPage() {
           <p className="mt-1 text-sm text-muted">Periksa bukti transfer urut menunggu paling lama, lalu verifikasi atau tolak dengan alasan.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="rounded border border-line bg-warning-soft px-2.5 py-1 font-medium text-warning">{counts.pending} menunggu</span>
-          <span className="rounded border border-line bg-white px-2.5 py-1 font-medium text-muted">{counts.history} riwayat</span>
+          <span className="rounded-control border border-line bg-warning-soft px-2.5 py-1 font-medium text-warning">{counts.pending} menunggu</span>
+          <span className="rounded-control border border-line bg-surface px-2.5 py-1 font-medium text-muted">{counts.history} riwayat</span>
           <button
             type="button"
             onClick={() => void load()}
             disabled={loading}
             aria-label="Muat ulang pembayaran"
-            className="inline-flex items-center gap-1.5 rounded border border-line bg-white px-2.5 py-1 font-medium text-muted hover:bg-page disabled:opacity-50"
+            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 font-medium text-muted hover:bg-page disabled:opacity-50"
           >
             <RefreshCw size={13} className={loading ? "animate-spin motion-reduce:animate-none" : ""} />
             Muat ulang
@@ -251,16 +251,16 @@ export default function AdminVerifikasiPage() {
       </header>
 
       {error && (
-        <div className="flex flex-col gap-3 rounded-control border border-line bg-danger-soft p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between" role="alert">
+        <div className="flex flex-col gap-3 rounded-card border border-line bg-danger-soft p-4 text-sm text-danger sm:flex-row sm:items-center sm:justify-between" role="alert">
           <span className="flex items-center gap-2"><AlertCircle size={16} /> {error}</span>
-          <button type="button" onClick={() => void load()} className="self-start rounded border border-danger bg-white px-3 py-1.5 font-semibold hover:bg-line">Coba lagi</button>
+          <button type="button" onClick={() => void load()} className="min-h-[44px] self-start rounded-full border border-danger bg-surface px-3 py-1.5 font-semibold hover:bg-brand-soft">Coba lagi</button>
         </div>
       )}
 
       <div className="grid min-h-[65vh] grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)]">
-        <section className="flex min-h-[280px] flex-col overflow-hidden rounded-control border border-line bg-white " aria-label="Daftar pembayaran">
+        <section className="flex min-h-[280px] flex-col overflow-hidden rounded-control border border-line bg-surface " aria-label="Daftar pembayaran">
           <div className="flex flex-col gap-3 border-b border-line bg-page p-4">
-            <div className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink">
+            <div className="flex items-center gap-2 rounded-control border border-line bg-surface px-3 py-2 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
               <Search size={16} className="shrink-0 text-muted" />
               <input
                 type="search"
@@ -268,10 +268,10 @@ export default function AdminVerifikasiPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari nomor pesanan, nama, atau nominal"
                 aria-label="Cari pembayaran"
-                className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted"
+                className="min-h-[44px] w-full bg-transparent text-base text-ink outline-none placeholder:text-muted"
               />
             </div>
-            <div className="flex gap-1 rounded-lg bg-line/70 p-1" role="tablist" aria-label="Filter pembayaran">
+            <div className="flex gap-1 rounded-control bg-line/70 p-1" role="tablist" aria-label="Filter pembayaran">
               {([
                 ["pending", `Menunggu Verifikasi (${counts.pending})`],
                 ["history", `Riwayat (${counts.history})`],
@@ -283,7 +283,7 @@ export default function AdminVerifikasiPage() {
                   role="tab"
                   aria-selected={filter === value}
                   onClick={() => setFilter(value)}
-                  className={`flex-1 rounded-md px-2 py-1.5 text-[13px] font-semibold transition-colors motion-reduce:transition-none ${filter === value ? "bg-white text-ink " : "text-muted hover:text-ink"}`}
+                  className={`min-h-[44px] flex-1 rounded-full px-2 py-1.5 text-[13px] font-semibold transition-colors motion-reduce:transition-none ${filter === value ? "bg-brand text-white" : "text-muted hover:text-ink"}`}
                 >
                   {label}
                 </button>
@@ -294,7 +294,7 @@ export default function AdminVerifikasiPage() {
           <div className="custom-scrollbar max-h-[55vh] flex-1 overflow-y-auto lg:max-h-none">
             {loading ? (
               <div className="flex items-center justify-center gap-2 p-8 text-sm text-muted">
-                <Loader2 size={18} className="animate-spin text-brand motion-reduce:animate-none" /> Memuat...
+                <Loader2 size={18} className="animate-spin text-brand-strong motion-reduce:animate-none" /> Memuat...
               </div>
             ) : visible.length === 0 ? (
               <div className="flex flex-col items-center gap-2 p-8 text-center">
@@ -312,7 +312,7 @@ export default function AdminVerifikasiPage() {
                         type="button"
                         onClick={() => handleSelect(p.id)}
                         aria-current={active ? "true" : undefined}
-                        className={`flex w-full items-start gap-3 border-l-4 p-4 text-left transition-colors motion-reduce:transition-none ${active ? "border-ink bg-page" : "border-transparent hover:bg-page"}`}
+                        className={`min-h-[44px] flex w-full items-start gap-3 border-l-4 p-4 text-left transition-colors motion-reduce:transition-none ${active ? "border-ink bg-page" : "border-transparent hover:bg-page"}`}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
@@ -326,7 +326,7 @@ export default function AdminVerifikasiPage() {
                           {isPending(p) ? (
                             <p className="mt-0.5 text-[13px] font-semibold text-warning">{formatUmurMenunggu(p.created_at, now)}</p>
                           ) : null}
-                          {p.duplicate_flag && <span className="mt-1 inline-flex items-center gap-1 rounded border border-line bg-danger-soft px-1.5 py-0.5 text-[13px] font-bold text-danger"><AlertTriangle size={10} /> Bukti/nominal sama</span>}
+                          {p.duplicate_flag && <span className="mt-1 inline-flex items-center gap-1 rounded-control border border-line bg-danger-soft px-1.5 py-0.5 text-[13px] font-bold text-danger"><AlertTriangle size={10} /> Bukti/nominal sama</span>}
                         </div>
                       </button>
                     </li>
@@ -337,7 +337,7 @@ export default function AdminVerifikasiPage() {
           </div>
         </section>
 
-        <section id="verifikasi-detail" className="custom-scrollbar flex min-h-[420px] flex-col overflow-y-auto rounded-control border border-line bg-white p-5  sm:p-7" aria-label="Detail pembayaran">
+        <section id="verifikasi-detail" className="custom-scrollbar flex min-h-[420px] flex-col overflow-y-auto rounded-card border border-line bg-surface p-5  sm:p-7" aria-label="Detail pembayaran">
           {!selected ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted">
               <FileCheck2 size={44} className="opacity-40" />
@@ -392,7 +392,7 @@ export default function AdminVerifikasiPage() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-[13px] font-bold uppercase tracking-wider text-muted">Bukti Pembayaran</h3>
                   {selected.proof_of_transfer_url ? (
-                    <a href={`/api/payments/${selected.id}/proof`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-brand hover:underline">Lihat Bukti</a>
+                    <a href={`/api/payments/${selected.id}/proof`} target="_blank" rel="noopener noreferrer" className="min-h-[44px] inline-flex items-center text-sm font-semibold text-brand-strong hover:underline">Lihat Bukti</a>
                   ) : (
                     <span className="text-sm font-semibold text-danger">Bukti belum diunggah</span>
                   )}
@@ -403,7 +403,7 @@ export default function AdminVerifikasiPage() {
                   onFailedChange={(failed) => setProofFailedId(failed ? selected.id : null)}
                 />
                 {selected.duplicate_flag && (
-                  <p className="flex items-center gap-2 rounded-lg border border-line bg-danger-soft p-3 text-sm font-semibold text-danger" role="alert">
+                  <p className="flex items-center gap-2 rounded-control border border-line bg-danger-soft p-3 text-sm font-semibold text-danger" role="alert">
                     <AlertTriangle size={16} /> Kemungkinan bukti duplikat: referensi/bukti atau nominal+pengirim yang sama dipakai pembayaran lain. Cek mutasi bank sebelum menyetujui.
                   </p>
                 )}
@@ -437,7 +437,7 @@ export default function AdminVerifikasiPage() {
                   </div>
                 </div>
               ) : (
-                <div className="mt-auto flex items-center gap-2 rounded-lg border border-line bg-page p-3 text-sm text-muted">
+                <div className="mt-auto flex items-center gap-2 rounded-control border border-line bg-page p-3 text-sm text-muted">
                   <Check size={16} /> Pembayaran sudah diproses. Perubahan status tidak tersedia.
                 </div>
               )}

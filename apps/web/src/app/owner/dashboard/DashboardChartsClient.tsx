@@ -71,21 +71,21 @@ export default function DashboardChartsClient({
     : "";
 
   return (
-    <div className="bg-white rounded-3xl p-6 border border-line shadow-sm flex flex-col gap-6">
+    <div className="bg-surface rounded-hero p-6 border border-line  flex flex-col gap-6">
       {/* Title and Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-success/10 flex items-center justify-center text-brand-evergreen">
+            <div className="w-8 h-8 rounded-tile bg-brand-soft flex items-center justify-center text-brand-strong">
               <TrendingUp size={18} />
             </div>
-            <h3 className="font-black text-brand-navy text-lg">Tren Omzet</h3>
+            <h3 className="font-extrabold text-ink text-lg">Tren Omzet</h3>
           </div>
           <p className="text-muted text-sm mt-1">Grafik omzet terverifikasi per hari, minggu, dan bulan (WIB).</p>
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex bg-page p-1.5 rounded-2xl border border-line self-start sm:self-auto shadow-sm">
+        <div className="flex bg-page p-1.5 rounded-card border border-line self-start sm:self-auto ">
           {[
             { id: "daily", label: "Harian", icon: Calendar },
             { id: "weekly", label: "Mingguan", icon: BarChart2 },
@@ -97,10 +97,10 @@ export default function DashboardChartsClient({
                 setActiveTab(tab.id as typeof activeTab);
                 setHoveredPoint(null);
               }}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition-all duration-300 ${
+              className={`min-h-[44px] flex items-center gap-1.5 px-4 py-2 rounded-tile text-sm font-bold transition-colors duration-300 ${
                 activeTab === tab.id
-                  ? "bg-white text-brand-navy shadow-sm ring-1 ring-black/5"
-                  : "text-muted hover:text-muted"
+                  ? "bg-brand text-white"
+                  : "text-muted hover:text-ink"
               }`}
             >
               <tab.icon size={14} />
@@ -116,21 +116,6 @@ export default function DashboardChartsClient({
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-auto overflow-visible"
         >
-          <defs>
-            {/* Gradients */}
-            <linearGradient id="dailyGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
-            </linearGradient>
-            <linearGradient id="weeklyGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.85" />
-              <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0.35" />
-            </linearGradient>
-            <linearGradient id="monthlyGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#6366f1" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="#ec4899" stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
 
           {/* Grid lines */}
           {[0, 0.25, 0.5, 0.75, 1].map((ratio, i) => {
@@ -143,15 +128,15 @@ export default function DashboardChartsClient({
                   y1={y}
                   x2={width - paddingX}
                   y2={y}
-                  stroke="#e2e8f0"
+                  stroke="#D7E4D8"
                   strokeWidth="1"
                   strokeDasharray="4 4"
                 />
                 <text
                   x={paddingX - 10}
                   y={y + 4}
-                  fill="#94a3b8"
-                  fontSize="9"
+                  fill="#4E6155"
+                  fontSize="11"
                   fontWeight="bold"
                   textAnchor="end"
                 >
@@ -171,18 +156,18 @@ export default function DashboardChartsClient({
               {/* Area Fill */}
               <path
                 d={areaPath}
-                fill={activeTab === "daily" ? "url(#dailyGrad)" : "url(#monthlyGrad)"}
-                className="transition-all duration-500 ease-in-out"
+                fill="#D9F2DF" fillOpacity="0.65"
+                className="transition-colors duration-500 ease-in-out"
               />
               {/* Line Stroke */}
               <path
                 d={linePath}
                 fill="none"
-                stroke={activeTab === "daily" ? "#10b981" : "#6366f1"}
+                stroke={activeTab === "daily" ? "#0B7A3E" : "#095C2F"}
                 strokeWidth="3"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="transition-all duration-500 ease-in-out"
+                className="transition-colors duration-500 ease-in-out"
               />
               {/* Interaction points */}
               {points.map((p, idx) => (
@@ -191,10 +176,10 @@ export default function DashboardChartsClient({
                   cx={p.x}
                   cy={p.y}
                   r={hoveredPoint?.index === idx ? "7" : "4"}
-                  fill={activeTab === "daily" ? "#10b981" : "#6366f1"}
+                  fill={activeTab === "daily" ? "#0B7A3E" : "#095C2F"}
                   stroke="#ffffff"
                   strokeWidth="2"
-                  className="transition-all duration-150 cursor-pointer shadow-md"
+                  className="transition-colors duration-150 cursor-pointer "
                   onMouseEnter={() => setHoveredPoint({ index: idx, x: p.x, y: p.y, label: p.label, amount: p.amount })}
                   onMouseLeave={() => setHoveredPoint(null)}
                 />
@@ -217,8 +202,8 @@ export default function DashboardChartsClient({
                       width={barWidth}
                       height={Math.max(barHeight, 2)}
                       rx="6"
-                      fill="url(#weeklyGrad)"
-                      className="transition-all duration-300 cursor-pointer origin-bottom hover:brightness-110"
+                      fill="#0B7A3E"
+                      className="transition-colors duration-300 cursor-pointer origin-bottom hover:brightness-110"
                       onMouseEnter={() => setHoveredPoint({ index: idx, x: p.x, y: p.y, label: p.label, amount: p.amount })}
                       onMouseLeave={() => setHoveredPoint(null)}
                     />
@@ -234,8 +219,8 @@ export default function DashboardChartsClient({
               key={idx}
               x={p.x}
               y={height - paddingY + 16}
-              fill="#94a3b8"
-              fontSize="9"
+              fill="#4E6155"
+              fontSize="11"
               fontWeight="bold"
               textAnchor="middle"
             >
@@ -247,7 +232,7 @@ export default function DashboardChartsClient({
         {/* Hover Tooltip HTML representation for absolute accuracy */}
         {hoveredPoint && (
           <div
-            className="absolute bg-ink text-white p-3 rounded-2xl shadow-xl pointer-events-none z-10 flex flex-col border border-white/10 text-[13px] transition-all duration-150"
+            className="absolute bg-ink text-white p-3 rounded-card  pointer-events-none z-10 flex flex-col border border-white/10 text-[13px] transition-colors duration-150"
             style={{
               left: `${(hoveredPoint.x / width) * 100}%`,
               top: `${(hoveredPoint.y / height) * 100 - 25}%`,
@@ -255,7 +240,7 @@ export default function DashboardChartsClient({
             }}
           >
             <span className="text-white/75 font-bold uppercase text-[13px] tracking-wider mb-0.5">{hoveredPoint.label}</span>
-            <span className="font-black text-sm text-white">{formatCurrency(hoveredPoint.amount)}</span>
+            <span className="font-extrabold text-sm text-white">{formatCurrency(hoveredPoint.amount)}</span>
             {/* Tooltip arrow */}
             <div className="absolute left-1/2 bottom-0 w-2.5 h-2.5 bg-ink border-r border-b border-white/10 transform -translate-x-1/2 translate-y-1/2 rotate-45" />
           </div>

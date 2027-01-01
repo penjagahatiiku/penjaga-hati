@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Image } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 import { supabase } from '../utils/supabase';
 
 interface MitraDirectoryScreenProps {
@@ -21,8 +20,7 @@ interface Mitra {
 }
 
 
-export default function MitraDirectoryScreen({ onBack }: MitraDirectoryScreenProps) {
-  const insets = useSafeAreaInsets();
+export default function MitraDirectoryScreen(_props: MitraDirectoryScreenProps) {
   // Hanya data nyata dari RPC get_available_mitras (mitra terverifikasi
   // yang sedang tersedia). Tidak ada data contoh: gagal muat tampil
   // sebagai error, kosong tampil sebagai kosong.
@@ -71,15 +69,6 @@ export default function MitraDirectoryScreen({ onBack }: MitraDirectoryScreenPro
 
   return (
     <View style={styles.container}>
-      {/* Header — hormati safe area agar tidak bentrok status bar */}
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn} accessibilityLabel="Kembali">
-          <Ionicons name="arrow-back" size={22} color={colors.textDark} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Katalog Mitra</Text>
-        <View style={{ width: 44 }} />
-      </View>
-
       {/* Bar Pencarian */}
       <View style={styles.searchBarContainer}>
         <Ionicons name="search" size={19} color={colors.textLight} style={styles.searchIcon} />
@@ -88,7 +77,7 @@ export default function MitraDirectoryScreen({ onBack }: MitraDirectoryScreenPro
           placeholder="Cari nama atau keahlian…"
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={theme.muted}
         />
       </View>
 
@@ -126,23 +115,20 @@ export default function MitraDirectoryScreen({ onBack }: MitraDirectoryScreenPro
           <View style={styles.grid}>
             {filteredMitras.map((mitra) => (
               <View key={mitra.id} style={styles.tile}>
-                <View style={styles.verifyBadge}>
-                  <Ionicons name="shield-checkmark" size={11} color="#FFF" />
-                </View>
                 {mitra.avatar_url ? (
                   <Image source={{ uri: mitra.avatar_url }} style={styles.tileAvatar} />
                 ) : (
                   <View
-                    style={[
-                      styles.tileAvatar,
-                      styles.avatarFallback,
-                      { backgroundColor: mitra.gender === 'Perempuan' ? '#EC4899' : '#3B82F6' },
-                    ]}
+                    style={[styles.tileAvatar, styles.avatarFallback]}
                   >
                     <Text style={styles.avatarText}>{mitra.full_name.charAt(0).toUpperCase()}</Text>
                   </View>
                 )}
                 <Text style={styles.tileName} numberOfLines={2}>{mitra.full_name}</Text>
+                <View style={styles.verifyChip}>
+                  <Ionicons name="shield-checkmark" size={13} color={theme.brandDeep} />
+                  <Text style={styles.verifyChipText}>Terverifikasi</Text>
+                </View>
                 {mitra.specialization ? (
                   <View style={styles.skillBadge}>
                     <Text style={styles.skillBadgeText} numberOfLines={1}>{mitra.specialization}</Text>
@@ -170,75 +156,28 @@ export default function MitraDirectoryScreen({ onBack }: MitraDirectoryScreenPro
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  header: {
-    backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingBottom: 12,
-  },
-  backBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.gray100,
-  },
-  headerTitle: { fontSize: 16, fontWeight: '800', color: colors.textDark },
-  searchBarContainer: {
-    margin: 16,
-    height: 48,
-    backgroundColor: colors.white,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-  },
+  searchBarContainer: { margin: 16, minHeight: 52, backgroundColor: theme.surface, borderRadius: theme.radiusControl, borderWidth: 1.5, borderColor: theme.line, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
   searchIcon: { marginRight: 8 },
-  searchInput: { flex: 1, fontSize: 14, color: colors.textDark, height: '100%' },
+  searchInput: { flex: 1, fontSize: 16, color: theme.ink, minHeight: 48 },
   scrollContent: { paddingHorizontal: 16, paddingBottom: 24 },
-  sectionSubtitle: { fontSize: 12, color: colors.textLight, marginBottom: 14, marginLeft: 2 },
+  sectionSubtitle: { fontSize: 14, fontWeight: '600', color: theme.muted, marginBottom: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: {
-    width: '47%',
-    flexGrow: 1,
-    backgroundColor: colors.white,
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-  },
-  verifyBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tileAvatar: { width: 58, height: 58, borderRadius: 20, borderWidth: 1, borderColor: colors.border },
-  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#FFF', fontSize: 24, fontWeight: 'bold' },
-  tileName: { fontSize: 13.5, fontWeight: '800', color: colors.textDark, textAlign: 'center', marginTop: 10, minHeight: 34 },
-  skillBadge: { backgroundColor: colors.primaryLight, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4, marginTop: 4, maxWidth: '100%' },
-  skillBadgeText: { fontSize: 12, fontWeight: '700', color: colors.primaryDark },
+  tile: { width: '47%', flexGrow: 1, backgroundColor: theme.surface, borderRadius: theme.radiusTile, padding: 16, alignItems: 'center' },
+  verifyChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.brandSoft, borderRadius: theme.radiusPill, paddingHorizontal: 10, paddingVertical: 4, marginTop: 6 },
+  verifyChipText: { fontSize: 12, fontWeight: '800', color: theme.brandDeep },
+  tileAvatar: { width: 56, height: 56, borderRadius: theme.radiusTile, backgroundColor: theme.brandSoft },
+  avatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: theme.brandSoft },
+  avatarText: { color: theme.brandDeep, fontSize: 24, fontWeight: '800' },
+  tileName: { fontSize: 16, lineHeight: 21, fontWeight: '800', color: theme.ink, textAlign: 'center', marginTop: 12 },
+  skillBadge: { backgroundColor: theme.brandTint, borderRadius: theme.radiusPill, paddingHorizontal: 10, paddingVertical: 4, marginTop: 8, maxWidth: '100%' },
+  skillBadgeText: { fontSize: 12, fontWeight: '700', color: theme.brandDeep },
   tileStats: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   tileStat: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  tileStatText: { fontSize: 12, color: colors.textLight, fontWeight: '600' },
+  tileStatText: { fontSize: 12.5, color: theme.muted, fontWeight: '600' },
   tileStatDivider: { width: 1, height: 12, backgroundColor: colors.border },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  loadingText: { fontSize: 14, lineHeight: 21, color: colors.textLight, marginTop: 12, textAlign: 'center' },
-  emptyTitle: { fontSize: 16, fontWeight: '800', color: colors.textDark, marginTop: 14, textAlign: 'center' },
-  retryBtn: { marginTop: 18, minHeight: 48, paddingHorizontal: 24, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  retryBtnText: { fontSize: 15, fontWeight: '700', color: '#FFF' },
+  loadingText: { fontSize: 15, lineHeight: 22, color: theme.muted, marginTop: 12, textAlign: 'center' },
+  emptyTitle: { fontSize: 20, fontWeight: '800', color: theme.ink, marginTop: 14, textAlign: 'center' },
+  retryBtn: { marginTop: 18, minHeight: theme.buttonPrimaryHeight, paddingHorizontal: 28, borderRadius: theme.radiusPill, backgroundColor: theme.brand, alignItems: 'center', justifyContent: 'center' },
+  retryBtnText: { fontSize: 15, fontWeight: '800', color: theme.surface },
 });

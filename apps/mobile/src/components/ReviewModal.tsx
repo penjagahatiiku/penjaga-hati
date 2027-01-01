@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, Modal, TouchableOpacity, TextInput, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 import { submitReview } from '../utils/orders';
 import Button from './Button';
 
@@ -84,7 +84,7 @@ export default function ReviewModal({
                 <Ionicons
                   name={star <= rating ? 'star' : 'star-outline'}
                   size={36}
-                  color={star <= rating ? '#F59E0B' : '#CBD5E1'}
+                  color={star <= rating ? theme.focus : theme.line}
                   style={styles.starIcon}
                 />
               </TouchableOpacity>
@@ -101,7 +101,7 @@ export default function ReviewModal({
               numberOfLines={4}
               value={comment}
               onChangeText={setComment}
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={theme.muted}
             />
           </View>
 
@@ -137,37 +137,14 @@ export default function ReviewModal({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    backgroundColor: 'rgba(6, 59, 36, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
-  modalCard: {
-    backgroundColor: colors.white,
-    width: '100%',
-    borderRadius: 24,
-    padding: 24,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 8,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: colors.textDark,
-    textAlign: 'center',
-  },
-  modalSubtitle: {
-    fontSize: 12,
-    color: colors.textLight,
-    textAlign: 'center',
-    marginTop: 6,
-    lineHeight: 18,
-    paddingHorizontal: 12,
-  },
+  modalCard: { backgroundColor: theme.surface, width: '100%', borderRadius: theme.radiusCard, padding: 22, alignItems: 'center' },
+  modalTitle: { fontSize: 20, fontWeight: '800', color: theme.ink, textAlign: 'center' },
+  modalSubtitle: { fontSize: 14, color: theme.muted, textAlign: 'center', marginTop: 6, lineHeight: 20, paddingHorizontal: 8 },
   starRow: {
     flexDirection: 'row',
     marginVertical: 24,
@@ -180,52 +157,23 @@ const styles = StyleSheet.create({
     width: '100%',
     marginBottom: 20,
   },
-  inputLabel: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#334155',
-    marginBottom: 6,
-  },
-  textArea: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    padding: 12,
-    height: 90,
-    fontSize: 13,
-    color: colors.textDark,
-    backgroundColor: '#F8FAFC',
-    textAlignVertical: 'top',
-  },
+  inputLabel: { fontSize: 14, fontWeight: '700', color: theme.ink, marginBottom: 7 },
+  textArea: { borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, padding: 14, minHeight: 96, fontSize: 16, color: theme.ink, backgroundColor: theme.surface, textAlignVertical: 'top' },
   btnRow: {
     flexDirection: 'row',
     width: '100%',
     gap: 12,
   },
-  actionBtn: {
-    flex: 1,
-    height: 46,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  actionBtn: { flex: 1, minHeight: theme.buttonPrimaryHeight, borderRadius: theme.radiusPill, alignItems: 'center', justifyContent: 'center' },
   btnOutline: {
     borderWidth: 1.5,
     borderColor: colors.border,
   },
-  btnOutlineText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.textLight,
-  },
+  btnOutlineText: { fontSize: 15, fontWeight: '700', color: theme.ink },
   btnPrimary: {
     backgroundColor: colors.primary,
   },
-  btnPrimaryText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.white,
-  },
+  btnPrimaryText: { fontSize: 15, fontWeight: '800', color: theme.surface },
   loaderContainer: {
     flex: 1,
     height: 46,

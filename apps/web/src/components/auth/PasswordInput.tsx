@@ -33,12 +33,12 @@ export default function PasswordInput({
   const [visible, setVisible] = useState(false);
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-semibold text-ink">
+      <label htmlFor={id} className="mb-1 block text-base font-bold text-ink">
         {label}
         {required ? <span className="text-danger"> (wajib)</span> : null}
       </label>
       {helpText ? (
-        <p id={`${id}-bantuan`} className="mb-1 text-sm text-muted">
+        <p id={`${id}-bantuan`} className="mb-1 text-base text-muted">
           {helpText}
         </p>
       ) : null}
@@ -63,13 +63,13 @@ export default function PasswordInput({
           onClick={() => setVisible((current) => !current)}
           aria-label={visible ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
           aria-pressed={visible}
-          className="absolute top-1/2 right-1 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-control text-muted hover:bg-brand-soft"
+          className="absolute top-1/2 right-1 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-brand-soft"
         >
           {visible ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
         </button>
       </div>
       {error ? (
-        <p id={`${id}-error`} role="alert" className="mt-1 text-sm font-medium text-danger">
+        <p id={`${id}-error`} role="alert" className="mt-1 text-base font-semibold text-danger">
           {error}
         </p>
       ) : null}

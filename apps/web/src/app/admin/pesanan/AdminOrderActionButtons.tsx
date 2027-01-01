@@ -113,7 +113,7 @@ export default function AdminOrderActionButtons({
     <div className={`flex w-full flex-col gap-2 text-sm ${stacked ? "items-stretch" : "items-stretch sm:w-auto sm:items-end"}`}>
       {loading && (
         <div className="flex items-center gap-1.5 text-muted font-medium py-1">
-          <Loader2 size={14} className="animate-spin text-brand" />
+          <Loader2 size={14} className="animate-spin text-brand-strong" />
           <span>Memproses...</span>
         </div>
       )}
@@ -128,7 +128,7 @@ export default function AdminOrderActionButtons({
                 disabled={!paymentVerified}
                 title={paymentVerified ? undefined : "Pembayaran belum terverifikasi"}
                 onClick={() => setShowAssignDialog(true)}
-                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-muted"
+                className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-full bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:cursor-not-allowed disabled:bg-muted"
               >
                 <UserPlus size={14} />
                 <span>{currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}</span>
@@ -139,7 +139,7 @@ export default function AdminOrderActionButtons({
 
               {showAssignDialog && (
                 <div className="fixed inset-0 z-[100] flex items-end justify-center bg-ink/50 sm:items-center sm:p-4" onClick={() => { if (!loading) setShowAssignDialog(false); }}>
-                <div className="flex max-h-[92dvh] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-t-card border border-line bg-surface p-5 text-left shadow-xl sm:rounded-card" role="dialog" aria-modal="true" aria-label={currentMitraId ? "Ganti mitra" : "Tugaskan mitra"} onClick={(e) => e.stopPropagation()}>
+                <div className="flex max-h-[92dvh] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-t-card border border-line bg-surface p-5 text-left  sm:rounded-card" role="dialog" aria-modal="true" aria-label={currentMitraId ? "Ganti mitra" : "Tugaskan mitra"} onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-start justify-between gap-3">
                     <span className="text-lg font-bold text-ink">
                       {currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}
@@ -207,7 +207,7 @@ export default function AdminOrderActionButtons({
                     <button
                       type="button"
                       onClick={() => setShowAssignDialog(false)}
-                      className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
+                      className="inline-flex min-h-[44px] items-center rounded-full border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
                     >
                       Batal
                     </button>
@@ -215,7 +215,7 @@ export default function AdminOrderActionButtons({
                       type="button"
                       onClick={() => setConfirmAssign(true)}
                       disabled={!selectedMitraId || loading}
-                      className="inline-flex min-h-[44px] items-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
+                      className="inline-flex min-h-[44px] items-center rounded-full bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
                     >
                       {currentMitraId ? "Ganti Mitra" : "Tugaskan Mitra"}
                     </button>
@@ -230,7 +230,7 @@ export default function AdminOrderActionButtons({
           {status === "service_done" && (
             <button
               onClick={() => setPendingStatus("completed")}
-              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
+              className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-full bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
             >
               <CheckCircle size={12} />
               <span>Tandai Selesai</span>
@@ -240,7 +240,7 @@ export default function AdminOrderActionButtons({
           {/* Cancel Order Button */}
           <button
             onClick={() => setPendingStatus("cancelled")}
-            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-control border border-line bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft"
+            className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-1 rounded-full border border-line bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft"
           >
             <XCircle size={12} />
             <span>Batalkan Pesanan</span>
@@ -249,7 +249,7 @@ export default function AdminOrderActionButtons({
       )}
 
       {isFinished && (
-        <span className="text-[13px] font-black uppercase text-muted tracking-wider">
+        <span className="text-[13px] font-extrabold uppercase text-muted tracking-wider">
           Pesanan selesai atau dibatalkan
         </span>
       )}

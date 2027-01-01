@@ -74,7 +74,7 @@ export default function AdminSengketaPage() {
           <h1 className="text-ink font-bold text-lg font-serif">Sengketa</h1>
           <p className="text-muted text-sm">Laporan masalah dari customer dan mitra. Keputusan tercatat; refund bila disetujui diproses dari detail pesanan.</p>
         </div>
-        <label className="flex items-center gap-2 text-sm font-bold text-muted bg-white border border-line rounded-control px-3 py-2">
+        <label className="flex items-center gap-2 text-sm font-bold text-muted bg-surface border border-line rounded-control px-3 py-2">
           <input type="checkbox" checked={filter === "open"} onChange={(e) => setFilter(e.target.checked ? "open" : "all")} />
           Hanya yang terbuka
         </label>
@@ -82,18 +82,18 @@ export default function AdminSengketaPage() {
 
       {loading ? (
         <div className="flex flex-1 items-center justify-center py-20">
-          <Loader2 className="w-8 h-8 animate-spin text-brand" />
+          <Loader2 className="w-8 h-8 animate-spin text-brand-strong" />
         </div>
       ) : errorMsg ? (
-        <div className="flex flex-1 flex-col items-center justify-center rounded border border-line bg-white py-20 text-center ">
+        <div className="flex flex-1 flex-col items-center justify-center rounded-control border border-line bg-surface py-20 text-center ">
           <AlertCircle size={42} className="text-danger" />
           <p className="mt-3 font-bold text-ink">Gagal memuat sengketa</p>
-          <button onClick={fetchDisputes} className="mt-4 rounded-control bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand/90">
+          <button onClick={fetchDisputes} className="min-h-[44px] mt-4 rounded-full bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand/90">
             Coba Lagi
           </button>
         </div>
       ) : visible.length === 0 ? (
-        <div className="rounded border border-line bg-white py-16 text-center text-sm text-muted ">
+        <div className="rounded-control border border-line bg-surface py-16 text-center text-sm text-muted ">
           Tidak ada sengketa terbuka. Matikan filter untuk melihat sengketa selesai.
         </div>
       ) : (
@@ -101,10 +101,10 @@ export default function AdminSengketaPage() {
           {visible.map((d) => {
             const order = Array.isArray(d.orders) ? d.orders[0] : d.orders;
             return (
-              <article key={d.id} className="rounded border border-line bg-white p-4 ">
+              <article key={d.id} className="rounded-card border border-line bg-surface p-4 ">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-sm">
-                    <Link href={`/admin/pesanan/${d.order_id}`} className="font-bold text-brand hover:underline">{order?.order_number || "Buka pesanan"}</Link>
+                    <Link href={`/admin/pesanan/${d.order_id}`} className="min-h-[44px] inline-flex items-center font-bold text-brand-strong hover:underline">{order?.order_number || "Buka pesanan"}</Link>
                     <span className="ml-2 text-sm text-muted">
                       dilaporkan {d.raised_by_role === "mitra" ? "mitra" : d.raised_by_role === "customer" || d.raised_by_role === "user" ? "pelanggan" : "pihak terkait"} ·{" "}
                       {d.created_at ? new Date(d.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }) : "-"}
@@ -124,7 +124,7 @@ export default function AdminSengketaPage() {
                 </div>
                 <p className="mt-2 text-sm font-semibold text-ink">{d.reason}</p>
                 {d.description ? <p className="mt-1 text-sm text-muted">{d.description}</p> : null}
-                {d.resolution ? <p className="mt-2 rounded bg-page p-2 text-sm text-muted">Keputusan: {d.resolution}</p> : null}
+                {d.resolution ? <p className="mt-2 rounded-control bg-page p-2 text-sm text-muted">Keputusan: {d.resolution}</p> : null}
 
                 {d.status === "open" ? (
                   <div className="mt-3 flex flex-col gap-2">
@@ -135,20 +135,20 @@ export default function AdminSengketaPage() {
                       onChange={(e) => setResolutions((prev) => ({ ...prev, [d.id]: e.target.value }))}
                       placeholder="Keputusan wajib ditulis: refund penuh, refund sebagian beserta jumlah, atau alasan ditolak"
                       rows={2}
-                      className="w-full rounded-control border border-line p-3 text-sm"
+                      className="min-h-[48px] w-full rounded-control border border-line p-3 text-base"
                     />
                     <div className="flex gap-2">
                       <button
                         disabled={isPending}
                         onClick={() => { if ((resolutions[d.id] || "").trim().length < 5) { toast.error("Keputusan wajib ditulis", "Isi catatan keputusan minimal 5 karakter."); return; } setPendingDecision({ dispute: d, decision: "resolved" }); }}
-                        className="flex items-center gap-1.5 rounded-control bg-brand px-3 py-2 text-sm font-bold text-white hover:bg-brand/90 disabled:opacity-50"
+                        className="min-h-[44px] flex items-center gap-1.5 rounded-full bg-brand px-3 py-2 text-sm font-bold text-white hover:bg-brand/90 disabled:opacity-50"
                       >
                         <CheckCircle2 size={14} /> Putuskan Sengketa
                       </button>
                       <button
                         disabled={isPending}
                         onClick={() => { if ((resolutions[d.id] || "").trim().length < 5) { toast.error("Keputusan wajib ditulis", "Isi catatan keputusan minimal 5 karakter."); return; } setPendingDecision({ dispute: d, decision: "rejected" }); }}
-                        className="flex items-center gap-1.5 rounded-control bg-white px-3 py-2 text-sm font-bold text-danger ring-1 ring-line hover:bg-danger-soft disabled:opacity-50"
+                        className="min-h-[44px] flex items-center gap-1.5 rounded-full bg-surface px-3 py-2 text-sm font-bold text-danger ring-1 ring-line hover:bg-danger-soft disabled:opacity-50"
                       >
                         <XCircle size={14} /> Tolak Sengketa
                       </button>

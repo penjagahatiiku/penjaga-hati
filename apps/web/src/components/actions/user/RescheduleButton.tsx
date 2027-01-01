@@ -64,7 +64,7 @@ export default function RescheduleButton({
   }
 
   return (
-    <div className="rounded-card border border-line bg-surface px-4 py-4">
+    <div className="min-w-0 rounded-tile border border-line bg-brand-tint px-4 py-4">
       <TextField
         id="rescheduleWhen"
         label="Tanggal dan jam mulai baru (WIB)"

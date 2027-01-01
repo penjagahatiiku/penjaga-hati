@@ -86,14 +86,14 @@ export default async function OwnerPenggunaPage({
     <div className="p-6 lg:p-8 flex flex-col gap-8 max-w-7xl mx-auto">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-black text-ink tracking-tight">Pengguna</h1>
+        <h1 className="text-3xl font-extrabold text-ink tracking-tight">Pengguna</h1>
         <p className="text-muted text-sm mt-1">
           Pantau seluruh akun pelanggan platform Penjaga Hati dan kelola status pemblokiran akses mereka.
         </p>
       </div>
 
       {/* Toolbar / Search & Filter */}
-      <div className="bg-white rounded-3xl p-5 border border-line shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-surface rounded-hero p-5 border border-line  flex flex-col md:flex-row md:items-center justify-between gap-4">
         {/* Search */}
         <form className="flex items-center gap-2 w-full md:max-w-md">
           <input
@@ -101,16 +101,16 @@ export default async function OwnerPenggunaPage({
             name="query"
             defaultValue={query}
             placeholder="Cari pelanggan berdasarkan nama, email, atau telp..."
-            className="flex-1 rounded-2xl border border-line px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-evergreen/20 focus:border-brand-evergreen transition-all"
+            className="min-h-[48px] flex-1 rounded-control border border-line px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition-colors"
           />
           {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
-          <button type="submit" className="px-5 py-3 rounded-2xl bg-brand-navy text-white font-bold text-sm hover:bg-brand-strong transition-colors cursor-pointer">
+          <button type="submit" className="min-h-[44px] px-5 py-3 rounded-card bg-brand-deep text-white font-bold text-sm hover:bg-brand-strong transition-colors cursor-pointer">
             Cari
           </button>
         </form>
 
         {/* Filter Quick Switcher */}
-        <div className="flex items-center gap-1 bg-page p-1 rounded-2xl border border-line/50 self-start md:self-auto">
+        <div className="flex items-center gap-1 bg-page p-1 rounded-card border border-line/50 self-start md:self-auto">
           {[
             { label: "Semua", value: "all" },
             { label: "Aktif", value: "active" },
@@ -121,9 +121,9 @@ export default async function OwnerPenggunaPage({
               <a
                 key={item.value}
                 href={`?filter=${item.value}${query ? `&query=${encodeURIComponent(query)}` : ""}`}
-                className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                className={`min-h-[44px] inline-flex items-center px-4 py-2 rounded-tile text-sm font-bold transition-colors ${
                   isActive
-                    ? "bg-white text-ink shadow-sm"
+                    ? "bg-brand text-white"
                     : "text-muted hover:text-ink"
                 }`}
               >
@@ -146,11 +146,11 @@ export default async function OwnerPenggunaPage({
           }
         />
       ) : (
-      <div className="bg-white rounded-3xl border border-line shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="bg-surface rounded-card border border-line overflow-hidden">
+        <div className="table-scroll max-w-full">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-line bg-page/50 text-[13px] font-black uppercase tracking-wider text-muted">
+              <tr className="border-b border-line bg-page/50 text-[13px] font-extrabold uppercase tracking-wider text-muted">
                 <th className="px-6 py-4">Nama Pelanggan</th>
                 <th className="px-6 py-4">Kontak</th>
                 <th className="px-6 py-4">Tanggal Terdaftar</th>
@@ -159,7 +159,7 @@ export default async function OwnerPenggunaPage({
                 <th className="px-6 py-4 text-right">Tindakan</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-line text-sm">
               {filteredUsers.length > 0 ? (
                 filteredUsers.map((u: UserRow) => {
                   const stats = orderStats[u.id] || { total: 0, completed: 0 };
@@ -168,7 +168,7 @@ export default async function OwnerPenggunaPage({
                       {/* Name */}
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-page flex items-center justify-center text-muted shrink-0">
+                          <div className="w-9 h-9 rounded-tile bg-page flex items-center justify-center text-muted shrink-0">
                             <User size={18} />
                           </div>
                           <span className="font-bold text-muted">{u.full_name || 'Tanpa Nama'}</span>

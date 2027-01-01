@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 import {
   OrderMessage,
   fetchMessages,
@@ -110,7 +110,6 @@ export default function ChatScreen({ orderId, userId, mitraName, onBack }: ChatS
           <Text style={styles.headerTitle} numberOfLines={1}>{mitraName || 'Mitra Pendamping'}</Text>
           <Text style={styles.headerSub}>Chat pesanan</Text>
         </View>
-        <View style={styles.onlineDot} />
       </View>
 
       {loading ? (
@@ -138,7 +137,7 @@ export default function ChatScreen({ orderId, userId, mitraName, onBack }: ChatS
         <TextInput
           style={styles.input}
           placeholder="Tulis pesan…"
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={theme.muted}
           value={input}
           onChangeText={setInput}
           multiline
@@ -173,33 +172,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingBottom: 12,
   },
-  backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.gray100,
-  },
-  headerTitle: { fontSize: 15, fontWeight: '800', color: colors.textDark },
-  headerSub: { fontSize: 11, color: colors.textLight, marginTop: 1 },
-  onlineDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#22C55E' },
+  backBtn: { width: 44, height: 44, borderRadius: theme.radiusPill, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.brandTint },
+  headerTitle: { fontSize: 17, fontWeight: '800', color: theme.ink },
+  headerSub: { fontSize: 13, color: theme.muted, marginTop: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
-  emptyText: { fontSize: 13, color: colors.textLight },
+  emptyText: { fontSize: 15, lineHeight: 22, color: theme.muted, textAlign: 'center', paddingHorizontal: 24 },
   listContent: { padding: 16, gap: 8 },
   bubbleRow: { flexDirection: 'row' },
   rowMine: { justifyContent: 'flex-end' },
   rowTheirs: { justifyContent: 'flex-start' },
-  bubble: { maxWidth: '78%', borderRadius: 16, paddingHorizontal: 13, paddingVertical: 9 },
+  bubble: { maxWidth: '78%', borderRadius: theme.radiusTile, paddingHorizontal: 14, paddingVertical: 10 },
   bubbleMine: { backgroundColor: colors.primary, borderBottomRightRadius: 4 },
-  bubbleTheirs: {
-    backgroundColor: colors.white,
-    borderBottomLeftRadius: 4,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  bubbleText: { fontSize: 14, color: colors.textDark, lineHeight: 19 },
-  bubbleTime: { fontSize: 9.5, color: colors.textLight, marginTop: 3, alignSelf: 'flex-end' },
+  bubbleTheirs: { backgroundColor: theme.surface, borderBottomLeftRadius: 4 },
+  bubbleText: { fontSize: 15, color: theme.ink, lineHeight: 22 },
+  bubbleTime: { fontSize: 11, color: theme.muted, marginTop: 3, alignSelf: 'flex-end' },
   inputBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -210,25 +196,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  input: {
-    flex: 1,
-    maxHeight: 110,
-    minHeight: 44,
-    backgroundColor: colors.gray100,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 12,
-    fontSize: 14,
-    color: colors.textDark,
-  },
-  sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendBtnDisabled: { backgroundColor: colors.gray300 },
+  input: { flex: 1, maxHeight: 110, minHeight: 52, backgroundColor: theme.page, borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, paddingHorizontal: 14, paddingTop: 13, paddingBottom: 13, fontSize: 16, color: theme.ink },
+  sendBtn: { width: 52, height: 52, borderRadius: theme.radiusPill, backgroundColor: theme.brand, alignItems: 'center', justifyContent: 'center' },
+  sendBtnDisabled: { backgroundColor: theme.line },
 });

@@ -75,7 +75,8 @@ export default function PatientDetailsStep({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-ink">Pasien dan Rumah Sakit</h1>
+      <h1 className="text-[28px] leading-tight font-extrabold text-ink">Pasien dan Rumah Sakit</h1>
+      <p className="mt-1 text-base font-bold text-brand-strong">Langkah 1 dari 3</p>
       <p className="mt-2 text-base leading-relaxed text-muted">
         Isi data keluarga yang akan didampingi. Data ini hanya dibagikan kepada mitra yang
         ditugaskan dan admin yang menangani pesanan.
@@ -90,7 +91,7 @@ export default function PatientDetailsStep({
       ) : null}
 
       <div className="mt-6 flex flex-col gap-5">
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[repeat(2,minmax(0,1fr))]">
           <TextField
             id="patientName"
             name="patientName"
@@ -119,15 +120,15 @@ export default function PatientDetailsStep({
         </div>
 
         <fieldset>
-          <legend className="mb-2 text-sm font-semibold text-ink">Jenis kelamin pasien</legend>
-          <div className="grid grid-cols-2 gap-3">
+          <legend className="mb-2 text-base font-bold text-ink">Jenis kelamin pasien</legend>
+          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3">
             {["Laki-laki", "Perempuan"].map((gender) => (
               <label
                 key={gender}
-                className={`flex min-h-[48px] cursor-pointer items-center gap-3 rounded-control border px-4 text-base ${
+                className={`flex min-h-[56px] min-w-0 cursor-pointer items-center gap-3 rounded-tile border px-4 text-base ${
                   formData.patientGender === gender
-                    ? "border-2 border-brand bg-brand-soft font-bold text-brand-strong"
-                    : "border-line bg-surface text-ink"
+                    ? "border-2 border-brand bg-brand-soft font-extrabold text-brand-strong"
+                    : "border-line bg-surface font-semibold text-ink hover:bg-brand-tint"
                 }`}
               >
                 <input
@@ -136,9 +137,9 @@ export default function PatientDetailsStep({
                   value={gender}
                   checked={formData.patientGender === gender}
                   onChange={handleChange}
-                  className="h-5 w-5 accent-[#0e6b5c]"
+                  className="h-6 w-6 shrink-0 accent-brand"
                 />
-                {gender}
+                <span className="truncate">{gender}</span>
                 {formData.patientGender === gender ? <span aria-hidden="true">✓</span> : null}
               </label>
             ))}
@@ -200,7 +201,7 @@ export default function PatientDetailsStep({
       <div className="mt-8 flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:justify-between">
         <Link
           href="/"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-control border border-line bg-surface px-5 text-base font-semibold text-ink hover:bg-brand-soft"
+          className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-brand-tint px-5 text-base font-bold text-brand-strong hover:bg-brand-soft"
         >
           Kembali
         </Link>

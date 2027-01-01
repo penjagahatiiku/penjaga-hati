@@ -80,7 +80,7 @@ export default function MitraActionButtons({
         <button
           onClick={() => setConfirming("approve")}
           disabled={loadingAction !== null}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold bg-success hover:bg-success text-white shadow-md shadow-emerald-500/10 disabled:opacity-60 transition-all cursor-pointer"
+          className="min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 rounded-tile text-sm font-bold bg-success hover:bg-brand-strong text-white   disabled:opacity-60 transition-colors cursor-pointer"
         >
           {loadingAction === "approve" ? (
             <Loader2 size={13} className="animate-spin" />
@@ -95,10 +95,10 @@ export default function MitraActionButtons({
       <button
         onClick={() => setConfirming("toggle_active")}
         disabled={loadingAction !== null}
-        className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-bold disabled:opacity-60 transition-all cursor-pointer ${
+        className={`min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 rounded-tile text-sm font-bold disabled:opacity-60 transition-colors cursor-pointer ${
           isActive 
             ? "bg-page hover:bg-page text-muted border border-line" 
-            : "bg-warning hover:bg-warning text-white shadow-md shadow-amber-500/10"
+            : "bg-warning hover:bg-warning text-white  "
         }`}
       >
         {loadingAction === "toggle_active" ? (

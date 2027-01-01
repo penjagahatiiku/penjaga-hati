@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View, Modal, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 import type { AppNotification } from '../utils/notifications';
 
 interface NotificationSheetProps {
@@ -34,7 +34,7 @@ export default function NotificationSheet({ visible, loading, items, onClose, on
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={styles.headerIcon}>
-                <Ionicons name="notifications" size={17} color="#0F766E" />
+                <Ionicons name="notifications" size={17} color={theme.brandStrong} />
               </View>
               <View>
                 <Text style={styles.title}>Notifikasi</Text>
@@ -53,7 +53,7 @@ export default function NotificationSheet({ visible, loading, items, onClose, on
           ) : items.length === 0 ? (
             <View style={styles.empty}>
               <View style={styles.emptyIconWrap}>
-                <Ionicons name="notifications-off-outline" size={30} color="#94A3B8" />
+                <Ionicons name="notifications-off-outline" size={30} color={theme.muted} />
               </View>
               <Text style={styles.emptyText}>Belum ada notifikasi.</Text>
               <Text style={styles.emptyHint}>
@@ -80,7 +80,7 @@ export default function NotificationSheet({ visible, loading, items, onClose, on
                     </View>
                     <Text style={styles.cardMsg} numberOfLines={2}>{n.message}</Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={15} color="#CBD5E1" />
+                  <Ionicons name="chevron-forward" size={15} color={theme.muted} />
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -93,67 +93,25 @@ export default function NotificationSheet({ visible, loading, items, onClose, on
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15,23,42,0.5)' },
-  sheet: {
-    backgroundColor: colors.background,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 26,
-  },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6,59,36,0.5)' },
+  sheet: { backgroundColor: theme.page, borderTopLeftRadius: theme.radiusModal, borderTopRightRadius: theme.radiusModal, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 26 },
   handle: { width: 44, height: 5, borderRadius: 3, backgroundColor: colors.gray300, alignSelf: 'center', marginBottom: 14 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: '#CCFBF1',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: { fontSize: 18, fontWeight: '900', color: colors.textDark },
-  subtitle: { fontSize: 11, color: colors.textLight, marginTop: 1, fontWeight: '600' },
-  closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
+  headerIcon: { width: 44, height: 44, borderRadius: theme.radiusTile, backgroundColor: theme.brandSoft, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 20, fontWeight: '800', color: theme.ink },
+  subtitle: { fontSize: 13, color: theme.muted, marginTop: 1, fontWeight: '600' },
+  closeBtn: { width: 44, height: 44, borderRadius: theme.radiusPill, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' },
   empty: { alignItems: 'center', paddingVertical: 34, paddingHorizontal: 12 },
-  emptyIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  emptyText: { fontSize: 14, fontWeight: '700', color: colors.textDark, marginTop: 14 },
-  emptyHint: { fontSize: 12, lineHeight: 18, color: colors.textLight, textAlign: 'center', marginTop: 6 },
+  emptyIconWrap: { width: 64, height: 64, borderRadius: theme.radiusCard, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' },
+  emptyText: { fontSize: 16, fontWeight: '800', color: theme.ink, marginTop: 14 },
+  emptyHint: { fontSize: 14, lineHeight: 21, color: theme.muted, textAlign: 'center', marginTop: 6 },
   list: { maxHeight: 430 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 13,
-    marginBottom: 9,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  iconWrap: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 14, marginBottom: 10 },
+  iconWrap: { width: 44, height: 44, borderRadius: theme.radiusTile, alignItems: 'center', justifyContent: 'center' },
   cardBody: { flex: 1 },
   cardTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardTitle: { fontSize: 13.5, fontWeight: '800', color: colors.textDark, flexShrink: 1, marginRight: 8 },
-  cardTime: { fontSize: 10.5, color: colors.gray300, fontWeight: '600' },
-  cardMsg: { fontSize: 12, lineHeight: 17, color: colors.textLight, marginTop: 3 },
+  cardTitle: { fontSize: 15, fontWeight: '800', color: theme.ink, flexShrink: 1, marginRight: 8 },
+  cardTime: { fontSize: 12, color: theme.muted, fontWeight: '600' },
+  cardMsg: { fontSize: 14, lineHeight: 20, color: theme.muted, marginTop: 3 },
 });

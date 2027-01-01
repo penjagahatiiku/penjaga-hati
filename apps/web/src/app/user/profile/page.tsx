@@ -202,7 +202,7 @@ export default function UserProfilePage() {
         <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:px-8">
           <CustomerNav />
           <div className="min-w-0 flex-1">
-            <h1 className="text-[28px] leading-[1.25] font-bold text-ink">Profil Saya</h1>
+            <h1 className="text-[32px] leading-[1.15] font-extrabold text-ink">Profil Saya</h1>
             <p className="mt-1 text-base text-muted">
               Data kontak, keamanan akun, dan pengaturan notifikasi Anda.
             </p>
@@ -264,7 +264,9 @@ export default function UserProfilePage() {
           </div>
         </div>
       </main>
-      <Footer />
+      <div className="bg-brand-deep pb-28 lg:pb-0">
+        <Footer />
+      </div>
     </>
   );
 }

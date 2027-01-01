@@ -144,7 +144,7 @@ export default async function AdminPesananPage() {
         <div className="flex items-center gap-3 w-full lg:w-auto">
           <Link
             href="/admin/pesanan"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="7" y1="15" x2="17" y2="15"/></svg>
             Segarkan
@@ -158,7 +158,7 @@ export default async function AdminPesananPage() {
         <section aria-label="Antrean segmen belum ada mitra" className="rounded-card border border-line bg-danger-soft p-5">
           <div className="flex items-center gap-3 mb-1">
             <h2 className="text-base font-bold text-danger">Segmen Tanpa Mitra, Perlu Admin Memilih</h2>
-            <span className="rounded-full bg-danger text-white text-sm font-black px-2.5 py-0.5">{queue.length}</span>
+            <span className="rounded-full bg-danger text-white text-sm font-extrabold px-2.5 py-0.5">{queue.length}</span>
           </div>
           <p className="text-sm text-danger mb-4">
             Pencarian mitra otomatis sudah habis untuk segmen berikut. Tugaskan mitra manual langsung dari baris segmen ini, atau coba dispatch lagi.
@@ -170,9 +170,9 @@ export default async function AdminPesananPage() {
               const age = queueAgeMinutes(slaStartAt, queueNow);
               const state = slaState({ slaStartAt, startsAt: new Date(seg.starts_at), now: queueNow, slaMinutes });
               return (
-                <li key={seg.id} className="rounded-lg bg-white border border-line px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                <li key={seg.id} className="rounded-control bg-surface border border-line px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                   <div className="flex-1 min-w-0">
-                    <Link href={`/admin/pesanan/${seg.order_id}`} className="font-bold text-ink hover:underline">
+                    <Link href={`/admin/pesanan/${seg.order_id}`} className="min-h-[44px] inline-flex items-center font-bold text-ink hover:underline">
                       {seg.orders?.order_number ?? "Pesanan"} — Segmen {seg.segment_index}
                     </Link>
                     <p className="text-sm text-muted">

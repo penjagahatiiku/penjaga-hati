@@ -64,13 +64,14 @@ export default function MitraLayout({ children }: { children: ReactNode }) {
   }, [pathname, router]);
 
   const menuItems = [
-    { href: "/mitra/dashboard", label: "Beranda" },
+    { href: "/mitra/dashboard", label: "Beranda", shortLabel: "Beranda" },
     {
       href: "/mitra/pesanan",
       label: pendingCount > 0 ? `Tawaran dan Tugas (${pendingCount} tawaran)` : "Tawaran dan Tugas",
+      shortLabel: "Tugas",
     },
-    { href: "/mitra/jadwal", label: "Jadwal Saya" },
-    { href: "/mitra/pendapatan", label: "Pendapatan" },
+    { href: "/mitra/jadwal", label: "Jadwal Saya", shortLabel: "Jadwal" },
+    { href: "/mitra/pendapatan", label: "Pendapatan", shortLabel: "Pendapatan" },
     { href: "/mitra/notifikasi", label: "Notifikasi" },
     { href: "/mitra/riwayat", label: "Riwayat" },
     { href: "/mitra/profil", label: "Profil Saya" },
@@ -96,14 +97,14 @@ export default function MitraLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-page text-ink">
-      <header className="border-b border-line bg-surface">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
         <div className="mx-auto flex w-full max-w-[1280px] flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <Link href="/mitra/dashboard" className="flex min-h-[44px] items-center gap-3">
-            <span className="relative h-10 w-10 shrink-0">
+            <span className="relative h-11 w-11 shrink-0 rounded-tile bg-brand-soft p-1">
               <Image src="/logo.png" alt="" fill className="object-contain" />
             </span>
             <span>
-              <span className="block text-base font-bold leading-tight">Penjaga Hati</span>
+              <span className="block text-base font-extrabold leading-tight">Penjaga Hati</span>
               <span className="block text-[13px] text-muted">Portal Mitra</span>
             </span>
           </Link>
@@ -128,7 +129,7 @@ export default function MitraLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 pt-5 pb-28 sm:px-6 lg:flex-row lg:px-8 lg:pb-8">
         <SideNav items={menuItems} ariaLabel="Navigasi mitra" />
         <main className="min-w-0 flex-1">{children}</main>
       </div>

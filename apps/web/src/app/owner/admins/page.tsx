@@ -35,7 +35,7 @@ export default async function OwnerAdminsPage() {
     <div className="p-6 lg:p-8 flex flex-col gap-8 max-w-7xl mx-auto">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-black text-brand-navy tracking-tight">Kelola &amp; Kinerja Staf Admin</h1>
+        <h1 className="text-3xl font-extrabold text-ink tracking-tight">Kelola &amp; Kinerja Staf Admin</h1>
         <p className="text-muted text-sm mt-1">
           Pantau kinerja operasional, verifikasi aktivitas, dan perbarui profil akses admin.
         </p>

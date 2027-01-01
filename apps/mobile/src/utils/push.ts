@@ -52,7 +52,7 @@ export async function registerForPushNotifications(userId: string): Promise<void
       await Notifications.setNotificationChannelAsync('default', {
         name: 'Update Pesanan',
         importance: Notifications.AndroidImportance.HIGH,
-        lightColor: '#10B981',
+        lightColor: '#0B7A3E',
       });
     }
 

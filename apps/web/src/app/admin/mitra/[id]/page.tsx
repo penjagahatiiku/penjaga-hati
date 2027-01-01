@@ -204,7 +204,7 @@ export default function MitraDetailPage() {
   if (loading) {
     return (
       <div className="flex flex-col flex-1 items-center justify-center p-8">
-        <Loader2 className="w-8 h-8 animate-spin text-brand" />
+        <Loader2 className="w-8 h-8 animate-spin text-brand-strong" />
         <p className="mt-4 text-muted font-medium">Memuat detail mitra</p>
       </div>
     );
@@ -214,7 +214,7 @@ export default function MitraDetailPage() {
     return (
       <div className="flex flex-col flex-1 items-center justify-center p-8">
         <p className="text-muted font-medium text-lg">Mitra tidak ditemukan.</p>
-        <button onClick={() => router.back()} className="mt-4 px-4 py-2 bg-brand text-white rounded-lg">
+        <button onClick={() => router.back()} className="min-h-[44px] mt-4 px-4 py-2 bg-brand text-white rounded-full">
           Kembali
         </button>
       </div>
@@ -243,18 +243,18 @@ export default function MitraDetailPage() {
       {/* Header & Back Button */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link href="/admin/mitra" className="p-2 bg-white border border-line rounded-control hover:bg-page transition-colors">
+          <Link href="/admin/mitra" className="min-h-[44px] inline-flex items-center p-2 bg-surface border border-line rounded-control hover:bg-page transition-colors min-w-[44px]">
             <ArrowLeft size={18} className="text-muted" />
           </Link>
           <div className="flex flex-col">
             <h1 className="text-xl font-bold text-ink flex items-center gap-2">
               Detail Mitra
               {mitraData.verified_effective ? (
-                <span className="px-2 py-0.5 rounded-full bg-line text-brand text-[13px] font-bold uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-line text-brand-strong text-[13px] font-bold uppercase tracking-wider">
                   Terverifikasi
                 </span>
               ) : (
-                <span className="px-2 py-0.5 rounded-full bg-line text-warning text-[13px] font-bold uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-warning-soft text-warning text-[13px] font-bold uppercase tracking-wider">
                   Belum Terverifikasi
                 </span>
               )}
@@ -266,7 +266,7 @@ export default function MitraDetailPage() {
         <div className="flex items-center gap-3">
           <button 
             onClick={() => setShowEditModal(true)} 
-            className="px-4 py-2 bg-white border border-line text-ink rounded-control  text-sm font-semibold hover:bg-page transition-colors flex items-center gap-2"
+            className="min-h-[44px] px-4 py-2 bg-surface border border-line text-ink rounded-full  text-sm font-semibold hover:bg-page transition-colors flex items-center gap-2"
           >
             <Edit2 size={16} /> Edit Profil
           </button>
@@ -276,7 +276,7 @@ export default function MitraDetailPage() {
               onSuccess={fetchDetail}
             />
           ) : (
-            <a href="#keputusan-verifikasi" className="inline-flex min-h-[48px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">
+            <a href="#keputusan-verifikasi" className="inline-flex min-h-[48px] items-center rounded-full border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">
               Periksa Dokumen, lalu Putuskan
             </a>
           )}
@@ -286,28 +286,28 @@ export default function MitraDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Kolom Kiri: Profil Singkat & Info Kontak */}
         <div className="flex flex-col gap-6">
-          <div className="bg-white rounded-card  border border-line p-6 flex flex-col items-center text-center">
-            <div className="w-24 h-24 rounded-full bg-brand/10 flex items-center justify-center text-brand font-bold text-3xl mb-4">
+          <div className="bg-surface rounded-card  border border-line p-6 flex flex-col items-center text-center">
+            <div className="w-24 h-24 rounded-full bg-brand/10 flex items-center justify-center text-brand-strong font-bold text-3xl mb-4">
               {user?.full_name ? user.full_name.charAt(0).toUpperCase() : 'M'}
             </div>
             <h2 className="text-xl font-bold text-ink">{user?.full_name || 'Tanpa Nama'}</h2>
             <p className="text-sm text-muted mt-1">{mitraData.gender || 'Jenis kelamin belum diisi'}</p>
             
             <div className="flex items-center gap-2 mt-4 px-4 py-2 bg-warning-soft rounded-control border border-line">
-              <Star size={16} className="text-warning fill-warning-soft0" />
+              <Star size={16} className="text-accent fill-accent" />
               <span className="font-bold text-ink">{mitraData.average_rating ?? 'Belum ada'}</span>
               <span className="text-sm text-muted">{mitraData.total_reviews ?? 0} ulasan terpublikasi</span>
             </div>
           </div>
 
-          <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-5">
+          <div className="bg-surface rounded-card  border border-line p-6 flex flex-col gap-5">
             <h3 className="font-bold text-ink flex items-center gap-2">
-              <User size={18} className="text-brand" /> Informasi Kontak
+              <User size={18} className="text-brand-strong" /> Informasi Kontak
             </h3>
             
             <div className="flex flex-col gap-4">
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-page text-muted">
+                <div className="p-2 rounded-control bg-page text-muted">
                   <Phone size={16} />
                 </div>
                 <div className="flex flex-col">
@@ -316,7 +316,7 @@ export default function MitraDetailPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-page text-muted">
+                <div className="p-2 rounded-control bg-page text-muted">
                   <Mail size={16} />
                 </div>
                 <div className="flex flex-col">
@@ -325,20 +325,20 @@ export default function MitraDetailPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-page text-muted">
+                <div className="p-2 rounded-control bg-page text-muted">
                   <Key size={16} />
                 </div>
                 <div className="flex flex-col">
                   <span className="text-sm font-semibold text-muted uppercase tracking-wider">Kata Sandi</span>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-sm font-medium text-ink bg-page px-2 py-0.5 rounded border border-line">Tidak ditampilkan</span>
-                    <span className="text-[13px] font-bold text-warning bg-warning-soft px-1.5 py-0.5 rounded border border-line uppercase tracking-wider">Bawaan</span>
+                    <span className="text-sm font-medium text-ink bg-page px-2 py-0.5 rounded-control border border-line">Tidak ditampilkan</span>
+                    <span className="text-[13px] font-bold text-warning bg-warning-soft px-1.5 py-0.5 rounded-control border border-line uppercase tracking-wider">Bawaan</span>
                   </div>
                   <span className="text-[13px] text-muted mt-1 italic leading-tight">Kata sandi tidak pernah ditampilkan. Mitra mengatur kata sandi sendiri lewat undangan atau lupa kata sandi.</span>
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-page text-muted">
+                <div className="p-2 rounded-control bg-page text-muted">
                   <Calendar size={16} />
                 </div>
                 <div className="flex flex-col">
@@ -353,9 +353,9 @@ export default function MitraDetailPage() {
         </div>
 
           <div className="flex flex-col gap-6 lg:col-span-2">
-          <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-4">
+          <div className="bg-surface rounded-card  border border-line p-6 flex flex-col gap-4">
             <h3 className="font-bold text-ink flex items-center gap-2">
-              <FileCheck2 size={18} className="text-brand" /> Dokumen dan Verifikasi per Berkas
+              <FileCheck2 size={18} className="text-brand-strong" /> Dokumen dan Verifikasi per Berkas
             </h3>
             {mitraData.missing_requirements && mitraData.missing_requirements.length > 0 && (
               <p className="text-sm font-semibold text-warning">
@@ -384,13 +384,13 @@ export default function MitraDetailPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     {doc.file_url && (
-                      <a href={doc.file_url} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">Lihat Dokumen</a>
+                      <a href={doc.file_url} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center rounded-full border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft">Lihat Dokumen</a>
                     )}
                     <button
                       type="button"
                       disabled={busyDocId !== null || doc.verification_status === 'approved'}
                       onClick={() => setPendingDocAction({ doc, action: 'approved' })}
-                      className="inline-flex min-h-[44px] items-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
+                      className="inline-flex min-h-[44px] items-center rounded-full bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong disabled:opacity-50"
                     >{doc.verification_status === 'approved' ? 'Dokumen Terverifikasi' : 'Verifikasi Dokumen'}</button>
                     <label className="flex flex-col gap-1 text-sm font-semibold text-ink">
                       Alasan penolakan dokumen
@@ -405,7 +405,7 @@ export default function MitraDetailPage() {
                       type="button"
                       disabled={busyDocId !== null || doc.verification_status === 'rejected' || (docRejectReason[doc.id] ?? '').trim().length < 5}
                       onClick={() => setPendingDocAction({ doc, action: 'rejected' })}
-                      className="inline-flex min-h-[44px] items-center rounded-control border border-line bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft disabled:opacity-50"
+                      className="inline-flex min-h-[44px] items-center rounded-full border border-line bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft disabled:opacity-50"
                     >{doc.verification_status === 'rejected' ? 'Dokumen Ditolak' : 'Tolak Dokumen'}</button>
                   </div>
                 </div>
@@ -414,7 +414,7 @@ export default function MitraDetailPage() {
           </div>
 
           {!mitraData.verified_effective ? (
-            <section id="keputusan-verifikasi" aria-label="Keputusan verifikasi mitra" className="scroll-mt-6 rounded-card border border-line bg-white p-6">
+            <section id="keputusan-verifikasi" aria-label="Keputusan verifikasi mitra" className="scroll-mt-6 rounded-card border border-line bg-surface p-6">
               <h3 className="font-bold text-ink">Keputusan Verifikasi Mitra</h3>
               <p className="mt-1 text-base text-muted">
                 Keputusan diambil sesudah dokumen di atas diperiksa satu per satu. Setujui aktif hanya bila semua syarat lengkap.
@@ -447,9 +447,9 @@ export default function MitraDetailPage() {
           ) : null}
           </div>
 
-          <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-4">
+          <div className="bg-surface rounded-card  border border-line p-6 flex flex-col gap-4">
             <h3 className="font-bold text-ink flex items-center gap-2">
-              <AlertCircle size={18} className="text-brand" /> Catatan Pelanggaran Mitra
+              <AlertCircle size={18} className="text-brand-strong" /> Catatan Pelanggaran Mitra
             </h3>
             {strikes.length === 0 ? (
               <p className="text-sm text-muted italic">Belum ada catatan pelanggaran.</p>
@@ -469,7 +469,7 @@ export default function MitraDetailPage() {
                       <button
                         type="button"
                         onClick={() => { setPendingWaive(strike); setWaiveReason(""); }}
-                        className="inline-flex min-h-[44px] items-center rounded-control bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
+                        className="inline-flex min-h-[44px] items-center rounded-full bg-brand px-4 text-base font-semibold text-white hover:bg-brand-strong"
                       >Bebaskan Catatan</button>
                     </div>
                   )}
@@ -479,7 +479,7 @@ export default function MitraDetailPage() {
             <button
               type="button"
               onClick={() => setPendingAvailable(!(mitraData as unknown as { is_available?: boolean | null })?.is_available)}
-              className="inline-flex min-h-[48px] items-center self-start rounded-control border border-danger bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft"
+              className="inline-flex min-h-[48px] items-center self-start rounded-full border border-danger bg-surface px-4 text-base font-semibold text-danger hover:bg-danger-soft"
             >
               {(mitraData as unknown as { is_available?: boolean | null })?.is_available === false ? 'Aktifkan Mitra Kembali' : 'Nonaktifkan Mitra'}
             </button>
@@ -487,14 +487,14 @@ export default function MitraDetailPage() {
         {/* Kolom Kanan: Detail & Riwayat Pesanan */}
         <div className="lg:col-span-2 flex flex-col gap-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-5">
+            <div className="bg-surface rounded-card  border border-line p-6 flex flex-col gap-5">
               <h3 className="font-bold text-ink flex items-center gap-2">
-                <Award size={18} className="text-brand" /> Keahlian & Spesialisasi
+                <Award size={18} className="text-brand-strong" /> Keahlian & Spesialisasi
               </h3>
               <div className="flex flex-wrap gap-2">
                 {mitraData.specializations && mitraData.specializations.length > 0 ? (
                   mitraData.specializations.map((spec: string, idx: number) => (
-                    <span key={idx} className="px-3 py-1.5 bg-success-soft text-brand rounded-lg text-sm font-medium border border-line">
+                    <span key={idx} className="px-3 py-1.5 bg-success-soft text-brand-strong rounded-control text-sm font-medium border border-line">
                       {spec}
                     </span>
                   ))
@@ -504,9 +504,9 @@ export default function MitraDetailPage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-card  border border-line p-6 flex flex-col gap-5">
+            <div className="bg-surface rounded-card  border border-line p-6 flex flex-col gap-5">
               <h3 className="font-bold text-ink flex items-center gap-2">
-                <CreditCard size={18} className="text-brand" /> Informasi Bank
+                <CreditCard size={18} className="text-brand-strong" /> Informasi Bank
               </h3>
               <div className="flex flex-col gap-3">
                 <div className="flex justify-between items-center pb-2 border-b border-page">
@@ -525,19 +525,19 @@ export default function MitraDetailPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-card  border border-line flex flex-col flex-1 overflow-hidden">
+          <div className="bg-surface rounded-card  border border-line flex flex-col flex-1 overflow-hidden">
             <div className="p-6 border-b border-line flex items-center justify-between">
               <h3 className="font-bold text-ink flex items-center gap-2">
-                <Activity size={18} className="text-brand" /> Riwayat Penugasan & Pesanan
+                <Activity size={18} className="text-brand-strong" /> Riwayat Penugasan & Pesanan
               </h3>
-              <span className="text-sm font-bold bg-line text-muted px-2 py-1 rounded-lg">
+              <span className="text-sm font-bold bg-line text-muted px-2 py-1 rounded-control">
                 Total: {orders.length} Pesanan
               </span>
             </div>
             
-            <div className="overflow-x-auto flex-1">
+            <div className="table-scroll max-w-full flex-1">
               <table className="w-full text-left border-collapse">
-                <thead className="bg-page">
+                <thead className="bg-brand-tint">
                   <tr>
                     <th className="py-3 px-6 text-[13px] font-semibold uppercase tracking-wider text-muted">ID Pesanan</th>
                     <th className="py-3 px-6 text-[13px] font-semibold uppercase tracking-wider text-muted">Pasien</th>
@@ -556,7 +556,7 @@ export default function MitraDetailPage() {
                     orders.map(order => (
                       <tr key={order.id} className="hover:bg-page transition-colors">
                         <td className="py-3 px-6">
-                          <Link href={`/admin/pesanan/${order.id}`} className="text-sm font-medium text-brand hover:underline">
+                          <Link href={`/admin/pesanan/${order.id}`} className="min-h-[44px] inline-flex items-center text-sm font-medium text-brand-strong hover:underline">
                             #{order.id.substring(0, 8)}
                           </Link>
                           <div className="text-[13px] text-muted mt-1">
@@ -650,18 +650,18 @@ export default function MitraDetailPage() {
             onChange={(e) => setWaiveReason(e.target.value)}
             rows={3}
             placeholder="Contoh: bukti medis keluarga terlampir"
-            className="rounded-control border border-line bg-surface p-3 text-base text-ink"
+            className="min-h-[48px] rounded-control border border-line bg-surface p-3 text-base text-ink"
           />
         </label>
       </ConfirmDialog>
 
       {/* Edit Modal */}
       {showEditModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
-          <div className="bg-white rounded-card shadow-xl w-full max-w-3xl my-8 relative flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 bg-black/60  flex items-center justify-center z-50 p-4 overflow-y-auto">
+          <div className="bg-surface rounded-card  w-full max-w-3xl my-8 relative flex flex-col max-h-[90vh]">
             <div className="flex items-center justify-between p-6 border-b border-line shrink-0">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-brand/10 text-brand rounded-lg">
+                <div className="p-2 bg-brand/10 text-brand-strong rounded-control">
                   <Edit2 size={20} />
                 </div>
                 <h3 className="text-xl font-bold text-ink">
@@ -670,7 +670,7 @@ export default function MitraDetailPage() {
               </div>
               <button 
                 onClick={() => setShowEditModal(false)}
-                className="p-2 text-muted hover:text-muted hover:bg-line rounded-lg transition-colors"
+                className="min-h-[44px] p-2 text-muted hover:text-muted hover:bg-brand-soft rounded-control transition-colors min-w-[44px]"
               >
                 <X size={20} />
               </button>
@@ -689,7 +689,7 @@ export default function MitraDetailPage() {
                         type="text" 
                         value={editForm.full_name}
                         onChange={(e) => setEditForm({...editForm, full_name: e.target.value})}
-                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
+                        className="min-h-[48px] px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                         required
                       />
                     </div>
@@ -698,7 +698,7 @@ export default function MitraDetailPage() {
                       <select
                         value={editForm.gender}
                         onChange={(e) => setEditForm({...editForm, gender: e.target.value})}
-                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
+                        className="min-h-[48px] px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       >
                         <option value="">Belum diisi</option>
                         <option value="Laki-laki">Laki-laki</option>
@@ -712,7 +712,7 @@ export default function MitraDetailPage() {
                         value={editForm.specializations}
                         onChange={(e) => setEditForm({...editForm, specializations: e.target.value})}
                         placeholder="Contoh: Perawatan Luka, Terapi Stroke"
-                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
+                        className="min-h-[48px] px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       />
                     </div>
                   </div>
@@ -728,7 +728,7 @@ export default function MitraDetailPage() {
                         type="email" 
                         value={editForm.email}
                         onChange={(e) => setEditForm({...editForm, email: e.target.value})}
-                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
+                        className="min-h-[48px] px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                         required
                       />
                     </div>
@@ -738,7 +738,7 @@ export default function MitraDetailPage() {
                         type="tel" 
                         value={editForm.phone}
                         onChange={(e) => setEditForm({...editForm, phone: e.target.value})}
-                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
+                        className="min-h-[48px] px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                         required
                       />
                     </div>
@@ -750,12 +750,12 @@ export default function MitraDetailPage() {
                           value={editForm.new_password}
                           onChange={(e) => setEditForm({...editForm, new_password: e.target.value})}
                           placeholder="Isi jika ingin mereset password (min 6 karakter)"
-                          className="w-full px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none pr-10"
+                          className="min-h-[48px] w-full px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none pr-10"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-muted focus:outline-none"
+                          className="min-h-[44px] absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-muted focus:outline-none"
                         >
                           {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
@@ -773,7 +773,7 @@ export default function MitraDetailPage() {
                       <select
                         value={editForm.bank_name}
                         onChange={(e) => setEditForm({...editForm, bank_name: e.target.value})}
-                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
+                        className="min-h-[48px] px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       >
                         <option value="">Pilih Bank...</option>
                         <option value="BCA">BCA</option>
@@ -790,7 +790,7 @@ export default function MitraDetailPage() {
                         type="text" 
                         value={editForm.bank_account_number}
                         onChange={(e) => setEditForm({...editForm, bank_account_number: e.target.value})}
-                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
+                        className="min-h-[48px] px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       />
                     </div>
                     <div className="flex flex-col gap-1.5 md:col-span-3">
@@ -799,7 +799,7 @@ export default function MitraDetailPage() {
                         type="text" 
                         value={editForm.bank_account_name}
                         onChange={(e) => setEditForm({...editForm, bank_account_name: e.target.value})}
-                        className="px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
+                        className="min-h-[48px] px-4 py-2 border border-line rounded-control focus:ring-2 focus:ring-brand focus:border-brand outline-none"
                       />
                     </div>
                   </div>
@@ -808,11 +808,11 @@ export default function MitraDetailPage() {
               </form>
             </div>
             
-            <div className="p-6 border-t border-line flex justify-end gap-3 shrink-0 bg-page rounded-b-2xl">
+            <div className="p-6 border-t border-line flex justify-end gap-3 shrink-0 bg-page rounded-b-card">
               <button
                 type="button"
                 onClick={() => setShowEditModal(false)}
-                className="px-5 py-2.5 bg-white border border-line text-ink rounded-control font-semibold hover:bg-page transition-colors"
+                className="min-h-[44px] px-5 py-2.5 bg-surface border border-line text-ink rounded-full font-semibold hover:bg-page transition-colors"
               >
                 Batal
               </button>
@@ -820,7 +820,7 @@ export default function MitraDetailPage() {
                 type="submit"
                 form="editMitraForm"
                 disabled={isProcessing || (editForm.new_password.length > 0 && editForm.new_password.length < 6)}
-                className="px-5 py-2.5 bg-brand text-white rounded-control font-semibold hover:bg-success transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                className="min-h-[44px] px-5 py-2.5 bg-brand text-white rounded-full font-semibold hover:bg-brand-strong transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
               >
                 {isProcessing && <Loader2 size={16} className="animate-spin" />}
                 Simpan Perubahan

@@ -84,13 +84,13 @@ export default function AturUlangPasswordPage() {
       intro="Buat kata sandi baru untuk akun Anda. Kata sandi lama berhenti berlaku sesudah diganti."
     >
       {phase === 'memeriksa' && (
-        <p role="status" className="text-[15px] text-muted">
+        <p role="status" className="text-base text-muted">
           Memeriksa tautan atur ulang...
         </p>
       )}
 
       {phase === 'kedaluwarsa' && (
-        <div role="alert" className="rounded-[8px] bg-[#FFF4E0] px-4 py-3 text-[15px] leading-relaxed text-[#9A5B00]">
+        <div role="alert" className="rounded-tile bg-warning-soft px-4 py-3 text-base leading-relaxed text-warning">
           <p>Tautan ini tidak berlaku atau sudah kedaluwarsa.</p>
           <p className="mt-3">
             <Link href="/auth/lupa-password" className="font-semibold underline">
@@ -101,7 +101,7 @@ export default function AturUlangPasswordPage() {
       )}
 
       {phase === 'selesai' && (
-        <p role="status" className="rounded-[8px] bg-[#E7F4EC] px-4 py-3 text-[15px] text-[#146C43]">
+        <p role="status" className="rounded-tile bg-brand-soft px-4 py-3 text-base text-brand-strong">
           Kata sandi berhasil diganti. Mengalihkan ke halaman masuk...
         </p>
       )}
@@ -124,7 +124,7 @@ export default function AturUlangPasswordPage() {
             autoComplete="new-password"
           />
           {error && (
-            <p role="alert" className="rounded-[8px] bg-[#FDECEA] px-4 py-3 text-[15px] text-[#B42318]">
+            <p role="alert" className="rounded-tile bg-danger-soft px-4 py-3 text-base text-danger">
               {error}
             </p>
           )}

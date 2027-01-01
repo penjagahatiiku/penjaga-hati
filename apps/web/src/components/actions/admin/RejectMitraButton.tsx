@@ -54,7 +54,7 @@ export default function RejectMitraButton({
       <button
         onClick={() => setIsOpen(true)}
         disabled={disabled}
-        className="inline-flex min-h-[48px] items-center px-4 py-2 border border-line text-danger bg-danger-soft rounded-control  text-sm font-semibold hover:bg-line transition-colors disabled:opacity-50 flex items-center gap-2"
+        className="inline-flex min-h-[48px] items-center px-4 py-2 border border-line text-danger bg-danger-soft rounded-full  text-sm font-semibold hover:bg-brand-soft transition-colors disabled:opacity-50 flex items-center gap-2"
       >
         <ShieldAlert size={16} />
         <span>Tolak Mitra</span>
@@ -62,7 +62,7 @@ export default function RejectMitraButton({
 
       {isOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4" onClick={() => { if (!isPending) setIsOpen(false); }}>
-          <div role="dialog" aria-modal="true" aria-label="Tolak Mitra" className="bg-white rounded-t-card sm:rounded-card max-w-md w-full p-6 text-ink" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-modal="true" aria-label="Tolak Mitra" className="bg-surface rounded-t-card sm:rounded-card max-w-md w-full p-6 text-ink" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-lg font-bold text-ink mb-4">
               Tolak Mitra
             </h3>
@@ -77,7 +77,7 @@ export default function RejectMitraButton({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Jelaskan alasan penolakan..."
-                  className="w-full px-4 py-3 border border-line rounded-lg focus:outline-none focus:ring-2 focus:ring-brand outline-none"
+                  className="min-h-[48px] w-full px-4 py-3 border border-line rounded-control focus:outline-none focus:ring-2 focus:ring-brand outline-none"
                   rows={4}
                 />
                 <span className="text-sm text-muted mt-1 block">Minimal 5 karakter</span>
@@ -90,7 +90,7 @@ export default function RejectMitraButton({
                     setIsOpen(false);
                     setReason("");
                   }}
-                  className="flex-1 px-4 py-2 bg-line text-ink rounded-lg font-semibold hover:bg-line transition-colors"
+                  className="min-h-[44px] flex-1 px-4 py-2 bg-brand-tint text-brand-strong rounded-full font-bold hover:bg-brand-soft transition-colors"
                 >
                   Batal
                 </button>
@@ -98,7 +98,7 @@ export default function RejectMitraButton({
                   type="button"
                   onClick={handleRejectConfirm}
                   disabled={isPending || reason.length < 5}
-                  className="flex-1 px-4 py-2 bg-danger text-white rounded-lg font-semibold hover:bg-danger transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="min-h-[44px] flex-1 px-4 py-2 bg-danger text-white rounded-full font-semibold hover:bg-danger transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   {isPending && <Loader2 size={16} className="animate-spin" />}
                   <span>Tolak Mitra</span>

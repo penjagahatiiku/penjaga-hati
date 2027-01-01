@@ -25,7 +25,8 @@ export default async function PaketPage() {
       <Navbar />
       <main className="flex-1 bg-page pt-16">
         <div className="mx-auto w-full max-w-[1120px] px-4 py-10 sm:px-6 lg:px-8">
-          <h1 className="text-[28px] leading-[1.25] font-bold text-ink">Paket dan Harga</h1>
+          <p className="inline-flex min-h-[32px] items-center rounded-full bg-brand-soft px-3 text-base font-extrabold text-brand-strong">Harga utuh sebelum bayar</p>
+          <h1 className="mt-3 text-[32px] leading-[1.15] font-extrabold text-ink sm:text-4xl">Paket dan Harga</h1>
           <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted">
             Semua harga adalah harga total paket untuk keluarga. Paket 12 jam dikerjakan dua
             mitra bergantian, 8 jam lalu 4 jam. Paket 24 jam dikerjakan tiga mitra bergantian,

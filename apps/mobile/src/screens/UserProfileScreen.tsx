@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, Platform, Image, RefreshControl, Linking, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 import Button from '../components/Button';
 import FullScreenSheet from '../components/FullScreenSheet';
 import { supabase } from '../utils/supabase';
@@ -16,16 +16,16 @@ interface UserProfileScreenProps {
 
 // Label & warna status pesanan (samakan dengan status di web)
 const STATUS_META: Record<string, { color: string; bg: string }> = {
-  pending_payment: { color: '#B45309', bg: '#FEF3C7' },
-  waiting_mitra: { color: '#B45309', bg: '#FEF3C7' },
-  accepted: { color: '#1D4ED8', bg: '#DBEAFE' },
-  in_transit: { color: '#1D4ED8', bg: '#DBEAFE' },
-  arrived: { color: '#1D4ED8', bg: '#DBEAFE' },
-  in_progress: { color: '#086257', bg: '#ECFDF5' },
-  service_done: { color: '#086257', bg: '#ECFDF5' },
-  completed: { color: '#086257', bg: '#ECFDF5' },
-  cancelled: { color: '#EF4444', bg: '#FEE2E2' },
-  rejected: { color: '#EF4444', bg: '#FEE2E2' },
+  pending_payment: { color: '#8A5A00', bg: '#FFF3D6' },
+  waiting_mitra: { color: '#8A5A00', bg: '#FFF3D6' },
+  accepted: { color: '#0B7A3E', bg: '#D9F2DF' },
+  in_transit: { color: '#0B7A3E', bg: '#D9F2DF' },
+  arrived: { color: '#0B7A3E', bg: '#D9F2DF' },
+  in_progress: { color: '#0B7A3E', bg: '#EEFAF0' },
+  service_done: { color: '#0B7A3E', bg: '#EEFAF0' },
+  completed: { color: '#0B7A3E', bg: '#EEFAF0' },
+  cancelled: { color: '#C62828', bg: '#FDECEA' },
+  rejected: { color: '#C62828', bg: '#FDECEA' },
 };
 
 const TERMS_TEXT = `1. Ketentuan Umum
@@ -90,7 +90,7 @@ function MenuRow({
 }) {
   return (
     <TouchableOpacity style={[styles.menuItem, last && { borderBottomWidth: 0 }]} onPress={onPress} activeOpacity={0.7}>
-      <View style={[styles.menuIcon, { backgroundColor: tint + '1A' }]}>
+      <View style={[styles.menuIcon, { backgroundColor: theme.brandSoft }]}>
         <Ionicons name={icon} size={19} color={tint} />
       </View>
       <View style={{ flex: 1 }}>
@@ -403,7 +403,7 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
             <Text style={styles.heroName} numberOfLines={1}>{profileName}</Text>
             <Text style={styles.heroEmail} numberOfLines={1}>{profileEmail || '-'}</Text>
             <View style={styles.heroRoleChip}>
-              <Ionicons name="shield-checkmark" size={11} color="#A7F3D0" />
+              <Ionicons name="shield-checkmark" size={11} color={theme.brandDeep} />
               <Text style={styles.heroRoleText}>Keluarga Pasien</Text>
             </View>
           </View>
@@ -440,9 +440,9 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
       {/* Akun */}
       <Text style={styles.sectionTitle}>Akun Saya</Text>
       <View style={styles.menuContainer}>
-        <MenuRow icon="person-circle-outline" tint="#0EA5E9" label="Detail Akun" desc="Nama, email, dan nomor telepon" onPress={() => setDetailVisible(true)} />
-        <MenuRow icon="lock-closed-outline" tint="#8B5CF6" label="Keamanan & Sandi" desc="Ganti kata sandi akun" onPress={() => setPwVisible(true)} />
-        <MenuRow icon="notifications-outline" tint="#F59E0B" label="Notifikasi" desc="Atur pemberitahuan yang diterima" onPress={() => setNotifVisible(true)} last />
+        <MenuRow icon="person-circle-outline" tint="#0B7A3E" label="Detail Akun" desc="Nama, email, dan nomor telepon" onPress={() => setDetailVisible(true)} />
+        <MenuRow icon="lock-closed-outline" tint="#0B7A3E" label="Keamanan & Sandi" desc="Ganti kata sandi akun" onPress={() => setPwVisible(true)} />
+        <MenuRow icon="notifications-outline" tint="#0B7A3E" label="Notifikasi" desc="Atur pemberitahuan yang diterima" onPress={() => setNotifVisible(true)} last />
       </View>
 
       {/* Bantuan & Informasi */}
@@ -451,15 +451,15 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
         {officialWhatsAppUrl() ? (
           <MenuRow
             icon="chatbubble-ellipses-outline"
-            tint="#059669"
+            tint="#0B7A3E"
             label="Pusat Bantuan"
             desc="Hubungi tim kami via WhatsApp"
             onPress={() => Linking.openURL(officialWhatsAppUrl() as string)}
           />
         ) : null}
-        <MenuRow icon="document-text-outline" tint="#64748B" label="Syarat & Ketentuan" onPress={() => setLegalVisible('terms')} />
-        <MenuRow icon="shield-half-outline" tint="#64748B" label="Kebijakan Privasi" onPress={() => setLegalVisible('privacy')} />
-        <MenuRow icon="information-circle-outline" tint="#0F766E" label="Tentang Aplikasi" trailing="v1.0.0" onPress={() => setAboutVisible(true)} last />
+        <MenuRow icon="document-text-outline" tint="#4E6155" label="Syarat & Ketentuan" onPress={() => setLegalVisible('terms')} />
+        <MenuRow icon="shield-half-outline" tint="#4E6155" label="Kebijakan Privasi" onPress={() => setLegalVisible('privacy')} />
+        <MenuRow icon="information-circle-outline" tint="#0B7A3E" label="Tentang Aplikasi" trailing="v1.0.0" onPress={() => setAboutVisible(true)} last />
       </View>
 
       {/* Mitra Favorit */}
@@ -560,13 +560,13 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
         <Text style={styles.modalLabel}>Nama Lengkap</Text>
         <View style={styles.modalInputWrap}>
           <Ionicons name="person-outline" size={18} color={colors.textLight} />
-          <TextInput value={editName} onChangeText={setEditName} placeholder="Nama lengkap" placeholderTextColor="#94A3B8" style={styles.modalInput} />
+          <TextInput value={editName} onChangeText={setEditName} placeholder="Nama lengkap" placeholderTextColor={theme.muted} style={styles.modalInput} />
         </View>
 
         <Text style={styles.modalLabel}>Nomor Telepon</Text>
         <View style={styles.modalInputWrap}>
           <Ionicons name="call-outline" size={18} color={colors.textLight} />
-          <TextInput value={editPhone} onChangeText={setEditPhone} placeholder="08xxxxxxxxxx" placeholderTextColor="#94A3B8" keyboardType="phone-pad" style={styles.modalInput} />
+          <TextInput value={editPhone} onChangeText={setEditPhone} placeholder="Nomor telepon aktif" placeholderTextColor={theme.muted} keyboardType="phone-pad" style={styles.modalInput} />
         </View>
 
         <Text style={styles.modalLabel}>Email</Text>
@@ -593,13 +593,13 @@ export default function UserProfileScreen({ userId, onLogout }: UserProfileScree
         <Text style={styles.modalLabel}>Kata Sandi Baru</Text>
         <View style={styles.modalInputWrap}>
           <Ionicons name="lock-closed-outline" size={18} color={colors.textLight} />
-          <TextInput value={newPw} onChangeText={setNewPw} placeholder="Minimal 6 karakter" placeholderTextColor="#94A3B8" secureTextEntry style={styles.modalInput} />
+          <TextInput value={newPw} onChangeText={setNewPw} placeholder="Minimal 6 karakter" placeholderTextColor={theme.muted} secureTextEntry style={styles.modalInput} />
         </View>
 
         <Text style={styles.modalLabel}>Konfirmasi Kata Sandi</Text>
         <View style={styles.modalInputWrap}>
           <Ionicons name="shield-checkmark-outline" size={18} color={colors.textLight} />
-          <TextInput value={confirmPw} onChangeText={setConfirmPw} placeholder="Ulangi kata sandi baru" placeholderTextColor="#94A3B8" secureTextEntry style={styles.modalInput} />
+          <TextInput value={confirmPw} onChangeText={setConfirmPw} placeholder="Ulangi kata sandi baru" placeholderTextColor={theme.muted} secureTextEntry style={styles.modalInput} />
         </View>
         <Text style={styles.modalHint}>Setelah diganti, gunakan kata sandi baru untuk login berikutnya.</Text>
       </FullScreenSheet>
@@ -726,74 +726,25 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
   // Hero profil (kartu gelap premium)
-  heroCard: {
-    backgroundColor: colors.primaryDark,
-    borderRadius: 24,
-    padding: 18,
-    marginBottom: 22,
-    shadowColor: colors.primaryDark,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 16,
-    elevation: 6,
-  },
+  heroCard: { backgroundColor: theme.brandDeep, borderRadius: theme.radiusHero, padding: 20, marginBottom: 22 },
   heroTopRow: { flexDirection: 'row', alignItems: 'center' },
   heroIdentity: { flex: 1, marginLeft: 14 },
-  heroName: { fontSize: 17, fontWeight: '900', color: '#FFF', letterSpacing: -0.3 },
-  heroEmail: { fontSize: 12, color: '#A7F3D0', marginTop: 2 },
-  heroRoleChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 20,
-    marginTop: 7,
-  },
-  heroRoleText: { fontSize: 10, fontWeight: '800', color: '#D1FAE5' },
-  heroEditBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroMemberSince: { fontSize: 10.5, color: '#A7F3D0', marginTop: 14, fontWeight: '600' },
-  heroStatsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 16,
-    paddingVertical: 12,
-    marginTop: 12,
-  },
+  heroName: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: theme.surface, letterSpacing: -0.4 },
+  heroEmail: { fontSize: 14, color: theme.brandSoft, marginTop: 2 },
+  heroRoleChip: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', backgroundColor: theme.brandSoft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: theme.radiusPill, marginTop: 8 },
+  heroRoleText: { fontSize: 12, fontWeight: '800', color: theme.brandDeep },
+  heroEditBtn: { width: 44, height: 44, borderRadius: theme.radiusPill, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  heroMemberSince: { fontSize: 13, color: theme.brandSoft, marginTop: 14, fontWeight: '600' },
+  heroStatsRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.10)', borderRadius: theme.radiusTile, paddingVertical: 14, marginTop: 12 },
   heroStat: { flex: 1, alignItems: 'center' },
-  heroStatValue: { fontSize: 19, fontWeight: '900', color: '#FFF' },
-  heroStatLabel: { fontSize: 9.5, color: '#A7F3D0', marginTop: 2, fontWeight: '600' },
+  heroStatValue: { fontSize: 20, fontWeight: '800', color: theme.surface },
+  heroStatLabel: { fontSize: 12, color: theme.brandSoft, marginTop: 2, fontWeight: '600' },
   heroStatDivider: { width: 1, height: 26, backgroundColor: 'rgba(255,255,255,0.18)' },
   avatarWrap: {
     position: 'relative',
   },
-  avatarImage: {
-    width: 66,
-    height: 66,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.35)',
-  },
-  avatarCircle: {
-    width: 66,
-    height: 66,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  avatarImage: { width: 64, height: 64, borderRadius: theme.radiusCard },
+  avatarCircle: { width: 64, height: 64, borderRadius: theme.radiusCard, backgroundColor: theme.brandSoft, alignItems: 'center', justifyContent: 'center' },
   avatarCameraBadge: {
     position: 'absolute',
     right: -2,
@@ -807,29 +758,9 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.white,
   },
-  avatarInitials: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#FFF',
-  },
-  favCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 8,
-  },
-  favAvatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
+  avatarInitials: { fontSize: 24, fontWeight: '800', color: theme.brandDeep },
+  favCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 14, marginBottom: 10 },
+  favAvatar: { width: 48, height: 48, borderRadius: theme.radiusTile, backgroundColor: theme.brandSoft },
   favAvatarFallback: {
     backgroundColor: colors.primaryLight,
     alignItems: 'center',
@@ -840,185 +771,86 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: colors.primaryDark,
   },
-  favName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textDark,
-  },
+  favName: { fontSize: 16, fontWeight: '800', color: theme.ink },
   favRatingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
     marginTop: 3,
   },
-  favRatingText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textDark,
-  },
+  favRatingText: { fontSize: 13, fontWeight: '600', color: theme.ink },
   favGender: {
     fontSize: 12,
     color: colors.textLight,
   },
   // Menu
-  menuIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  menuDesc: {
-    fontSize: 11,
-    color: colors.textLight,
-    marginTop: 1.5,
-  },
+  menuIcon: { width: 44, height: 44, borderRadius: theme.radiusTile, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  menuDesc: { fontSize: 13, lineHeight: 18, color: theme.muted, marginTop: 2 },
   // Detail akun sheet
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#D7E4D8',
   },
-  detailIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  detailLabel: { fontSize: 10.5, color: colors.textLight, fontWeight: '700', letterSpacing: 0.3 },
-  detailValue: { fontSize: 14, color: colors.textDark, fontWeight: '600', marginTop: 2 },
+  detailIcon: { width: 44, height: 44, borderRadius: theme.radiusTile, backgroundColor: theme.brandSoft, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  detailLabel: { fontSize: 12, color: theme.muted, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
+  detailValue: { fontSize: 15, color: theme.ink, fontWeight: '600', marginTop: 2 },
   // Tentang aplikasi sheet
   aboutLogoWrap: { alignItems: 'center', marginTop: 4 },
-  aboutAppName: { fontSize: 20, fontWeight: '900', color: colors.textDark, textAlign: 'center', marginTop: 8 },
-  aboutVersion: { fontSize: 12, color: colors.textLight, textAlign: 'center', marginTop: 2 },
-  aboutDesc: { fontSize: 13, color: '#475569', textAlign: 'center', lineHeight: 20, marginTop: 14 },
+  aboutAppName: { fontSize: 20, fontWeight: '800', color: theme.ink, textAlign: 'center', marginTop: 8 },
+  aboutVersion: { fontSize: 13, color: theme.muted, textAlign: 'center', marginTop: 2 },
+  aboutDesc: { fontSize: 14, color: theme.muted, textAlign: 'center', lineHeight: 21, marginTop: 14 },
   aboutMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 16 },
   aboutMetaText: { fontSize: 12, color: colors.textLight, fontWeight: '600' },
-  aboutCopyright: { fontSize: 10.5, color: colors.gray300, textAlign: 'center', marginTop: 6, marginBottom: 4 },
+  aboutCopyright: { fontSize: 12, color: theme.muted, textAlign: 'center', marginTop: 6, marginBottom: 4 },
   // Legal sheet
-  legalText: { fontSize: 13, color: '#475569', lineHeight: 21 },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: colors.textDark,
-    marginBottom: 12,
-    marginLeft: 4,
-  },
-  menuContainer: {
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 24,
-    overflow: 'hidden',
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  menuText: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.textDark,
-    marginLeft: 12,
-    fontWeight: 'medium',
-  },
-  historyCard: {
-    backgroundColor: colors.white,
-    borderRadius: 20,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 12,
-  },
+  legalText: { fontSize: 14, color: theme.muted, lineHeight: 22 },
+  sectionTitle: { fontSize: 17, fontWeight: '800', color: theme.ink, marginBottom: 12 },
+  menuContainer: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, marginBottom: 24, overflow: 'hidden' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: theme.line },
+  menuText: { flex: 1, fontSize: 15, color: theme.ink, fontWeight: '700' },
+  historyCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 16, marginBottom: 12 },
   historyHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 6,
   },
-  historyHospital: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.textDark,
-  },
-  historyDate: {
-    fontSize: 11,
-    color: colors.textLight,
-  },
-  historyDesc: {
-    fontSize: 12,
-    color: '#475569',
-    marginBottom: 8,
-  },
+  historyHospital: { fontSize: 15, fontWeight: '800', color: theme.ink, flex: 1 },
+  historyDate: { fontSize: 13, color: theme.muted },
+  historyDesc: { fontSize: 13, lineHeight: 19, color: theme.muted, marginBottom: 8 },
   historyFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#D7E4D8',
     paddingTop: 8,
   },
-  statusBadge: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    paddingVertical: 2,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
+  statusBadge: { fontSize: 12, fontWeight: '800', paddingVertical: 5, paddingHorizontal: 10, borderRadius: theme.radiusPill, overflow: 'hidden' },
   statusSelesai: {
     color: colors.primaryDark,
     backgroundColor: colors.primaryLight,
   },
   statusBatal: {
-    color: '#EF4444',
-    backgroundColor: '#FEE2E2',
+    color: '#C62828',
+    backgroundColor: '#FDECEA',
   },
-  historyPrice: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: colors.textDark,
-  },
-  emptyCard: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 20,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginBottom: 20,
-  },
-  emptyText: {
-    fontSize: 13,
-    color: colors.textLight,
-  },
+  historyPrice: { fontSize: 15, fontWeight: '800', color: theme.brandDeep },
+  emptyCard: { backgroundColor: theme.surface, borderRadius: theme.radiusCard, padding: 22, alignItems: 'center', gap: 8, marginBottom: 20 },
+  emptyText: { fontSize: 14, color: theme.muted, textAlign: 'center' },
   logoutBtn: {
     marginTop: 20,
-    borderColor: '#EF4444',
+    borderColor: '#C62828',
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: 'rgba(6, 59, 36, 0.45)',
     justifyContent: 'flex-end',
   },
-  modalSheet: {
-    backgroundColor: colors.white,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 24,
-    paddingBottom: 34,
-  },
+  modalSheet: { backgroundColor: theme.surface, borderTopLeftRadius: theme.radiusModal, borderTopRightRadius: theme.radiusModal, padding: 22, paddingBottom: 34 },
   modalHandle: {
     width: 44,
     height: 5,
@@ -1027,50 +859,16 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginBottom: 18,
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: colors.textDark,
-    marginBottom: 18,
-  },
-  modalLabel: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: '#334155',
-    marginBottom: 6,
-  },
-  modalInputWrap: {
-    height: 50,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    marginBottom: 16,
-    backgroundColor: '#F8FAFC',
-    gap: 8,
-  },
-  modalInput: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.textDark,
-  },
+  modalTitle: { fontSize: 20, fontWeight: '800', color: theme.ink, marginBottom: 18 },
+  modalLabel: { fontSize: 14, fontWeight: '700', color: theme.ink, marginBottom: 7 },
+  modalInputWrap: { minHeight: 52, borderWidth: 1.5, borderColor: theme.line, borderRadius: theme.radiusControl, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, marginBottom: 16, backgroundColor: theme.surface, gap: 8 },
+  modalInput: { flex: 1, fontSize: 16, color: theme.ink, minHeight: 48 },
   modalInputDisabled: {
     backgroundColor: colors.gray100,
     marginBottom: 6,
   },
-  modalReadonly: {
-    flex: 1,
-    fontSize: 14,
-    color: colors.textLight,
-  },
-  modalHint: {
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.textLight,
-    marginBottom: 16,
-  },
+  modalReadonly: { flex: 1, fontSize: 15, color: theme.muted },
+  modalHint: { fontSize: 13, lineHeight: 19, color: theme.muted, marginBottom: 16 },
   modalBtnRow: {
     flexDirection: 'row',
     gap: 12,
@@ -1082,31 +880,11 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    borderBottomColor: '#D7E4D8',
   },
-  notifLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textDark,
-  },
-  notifDesc: {
-    fontSize: 11,
-    color: colors.textLight,
-    marginTop: 2,
-  },
-  historyOrderNo: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.primary,
-    marginBottom: 4,
-  },
-  historyMitra: {
-    fontSize: 12,
-    color: colors.textLight,
-    marginBottom: 8,
-  },
-  menuVersion: {
-    fontSize: 11,
-    color: colors.textLight,
-  },
+  notifLabel: { fontSize: 15, fontWeight: '700', color: theme.ink },
+  notifDesc: { fontSize: 13, lineHeight: 18, color: theme.muted, marginTop: 2 },
+  historyOrderNo: { fontSize: 12, fontWeight: '800', color: theme.brandStrong, marginBottom: 4 },
+  historyMitra: { fontSize: 13, color: theme.muted, marginBottom: 8 },
+  menuVersion: { fontSize: 13, color: theme.muted, fontWeight: '600' },
 });

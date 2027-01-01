@@ -48,10 +48,10 @@ export default function UserActionButtons({
     <button
       onClick={() => setConfirming(true)}
       disabled={loading}
-      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm font-bold disabled:opacity-60 transition-all cursor-pointer ${
+      className={`min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-tile text-sm font-bold disabled:opacity-60 transition-colors cursor-pointer ${
         isActive 
           ? "bg-page hover:bg-page text-muted border border-line" 
-          : "bg-success hover:bg-success text-white shadow-md shadow-emerald-500/10"
+          : "bg-success hover:bg-brand-strong text-white  "
       }`}
     >
       {loading ? (

@@ -46,7 +46,7 @@ export default function ApproveMitraButton({
       type="button"
       onClick={() => { if (!disabled) setConfirmOpen(true); }}
       disabled={isPending || disabled}
-      className="inline-flex min-h-[48px] items-center px-4 py-2 bg-brand text-white rounded-control  text-sm font-semibold hover:bg-success transition-colors disabled:opacity-50 flex items-center gap-2"
+      className="inline-flex min-h-[48px] items-center px-4 py-2 bg-brand text-white rounded-full  text-sm font-semibold hover:bg-brand-strong transition-colors disabled:opacity-50 flex items-center gap-2"
     >
       {isPending ? (
         <Loader2 size={16} className="animate-spin" />

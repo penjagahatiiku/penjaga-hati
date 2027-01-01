@@ -56,7 +56,7 @@ export default function RetryDispatchButton({
         type="button"
         onClick={() => void handleRetry()}
         disabled={busy}
-        className="inline-flex min-h-[44px] w-full justify-center sm:w-auto items-center gap-2 rounded-control border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft disabled:opacity-50"
+        className="inline-flex min-h-[44px] w-full justify-center sm:w-auto items-center gap-2 rounded-full border border-line bg-surface px-4 text-base font-semibold text-ink hover:bg-brand-soft disabled:opacity-50"
       >
         {busy ? <Loader2 size={16} className="animate-spin motion-reduce:animate-none" /> : <RefreshCw size={16} />}
         {busy ? "Mencoba dispatch" : "Coba Dispatch Lagi"}

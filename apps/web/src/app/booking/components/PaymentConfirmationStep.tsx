@@ -41,7 +41,7 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-wrap justify-between gap-2 py-2">
       <dt className="text-base text-muted">{label}</dt>
-      <dd className="text-right text-base font-semibold text-ink">{value}</dd>
+      <dd className="min-w-0 text-right text-base font-bold break-words text-ink">{value}</dd>
     </div>
   );
 }
@@ -135,7 +135,8 @@ export default function PaymentConfirmationStep({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-ink">Ringkasan dan Pembayaran</h1>
+      <h1 className="text-[28px] leading-tight font-extrabold text-ink">Ringkasan dan Pembayaran</h1>
+      <p className="mt-1 text-base font-bold text-brand-strong">Langkah 3 dari 3</p>
       <p className="mt-2 text-base leading-relaxed text-muted">
         Periksa ringkasan ini sebelum membayar. Total tidak berubah sesudah bukti pembayaran
         diunggah.
@@ -147,8 +148,8 @@ export default function PaymentConfirmationStep({
         </div>
       ) : null}
 
-      <section aria-labelledby="ringkasan-judul" className="mt-6 rounded-card border border-line bg-page px-5 py-5">
-        <h2 id="ringkasan-judul" className="text-lg font-bold text-ink">
+      <section aria-labelledby="ringkasan-judul" className="mt-6 rounded-card bg-brand-tint px-5 py-5">
+        <h2 id="ringkasan-judul" className="text-xl font-extrabold text-ink">
           Ringkasan pesanan
         </h2>
         <dl className="mt-2 divide-y divide-line">
@@ -202,7 +203,7 @@ export default function PaymentConfirmationStep({
       </section>
 
       <section aria-labelledby="rincian-judul" className="mt-6 rounded-card border border-line bg-surface px-5 py-5">
-        <h2 id="rincian-judul" className="text-lg font-bold text-ink">
+        <h2 id="rincian-judul" className="text-xl font-extrabold text-ink">
           Rincian harga
         </h2>
         <dl className="mt-2">
@@ -222,15 +223,15 @@ export default function PaymentConfirmationStep({
               Transfer bank manual, tanpa biaya tambahan dari Penjaga Hati
             </dd>
           </div>
-          <div className="mt-2 flex flex-wrap justify-between gap-2 border-t border-line pt-3">
-            <dt className="text-lg font-bold text-ink">Total yang dibayar</dt>
-            <dd className="text-lg font-bold text-brand-strong">{formatRupiah(total)}</dd>
+          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 rounded-tile bg-brand-tint px-3 py-3">
+            <dt className="text-lg font-extrabold text-ink">Total yang dibayar</dt>
+            <dd className="text-[28px] leading-tight font-extrabold text-brand-strong">{formatRupiah(total)}</dd>
           </div>
         </dl>
       </section>
 
       <section aria-labelledby="bayar-judul" className="mt-6 rounded-card border border-line bg-surface px-5 py-5">
-        <h2 id="bayar-judul" className="text-lg font-bold text-ink">
+        <h2 id="bayar-judul" className="text-xl font-extrabold text-ink">
           Transfer bank dan unggah bukti
         </h2>
         <p className="mt-3 text-base leading-relaxed text-muted">
@@ -238,8 +239,8 @@ export default function PaymentConfirmationStep({
           resmi Penjaga Hati. Pesanan baru dibuat sesudah Anda mengunggah bukti dan menekan tombol
           di bawah, lalu admin mencocokkan bukti dan berita transfer Anda.
         </p>
-        <div className="mt-3 rounded-control bg-brand-soft px-4 py-3">
-          <p className="text-lg font-bold text-ink">
+        <div className="mt-3 rounded-tile bg-brand-tint px-4 py-4">
+          <p className="text-[24px] leading-tight font-extrabold break-all text-ink">
             {BANK_ACCOUNT_DISPLAY}
             <span className="block text-base font-semibold text-brand-strong">
               atas nama {BANK_ACCOUNT_NAME}
@@ -270,7 +271,7 @@ export default function PaymentConfirmationStep({
           </li>
           <li>Unggah bukti transfer di bawah ini, lalu kirim untuk membuat pesanan.</li>
         </ol>
-        <p aria-live="polite" className="mt-2 text-sm font-medium text-muted">
+        <p aria-live="polite" className="mt-2 text-base font-medium text-muted">
           {copied === "gagal"
             ? "Penyalinan otomatis gagal di perangkat ini. Salin nomor rekening dan berita transfer secara manual dari teks di atas."
             : copied
@@ -279,10 +280,10 @@ export default function PaymentConfirmationStep({
         </p>
 
         <div className="mt-5">
-          <label htmlFor="paymentProof" className="mb-1 block text-sm font-semibold text-ink">
+          <label htmlFor="paymentProof" className="mb-1 block text-base font-bold text-ink">
             Bukti pembayaran <span className="text-danger">(wajib)</span>
           </label>
-          <p id="paymentProof-bantuan" className="mb-2 text-sm text-muted">
+          <p id="paymentProof-bantuan" className="mb-2 text-base text-muted">
             Gambar PNG atau JPG, atau PDF, maksimum 5 MB. Berkas dapat diganti sebelum pesanan
             dibuat.
           </p>
@@ -299,18 +300,18 @@ export default function PaymentConfirmationStep({
                     alt="Pratinjau bukti pembayaran yang dipilih"
                     width={120}
                     height={120}
-                    className="mb-3 h-28 w-28 rounded-card border border-line object-cover"
+                    className="mb-3 h-28 w-28 rounded-tile border border-line object-cover"
                   />
                 ) : null}
                 <span className="max-w-full truncate text-base font-semibold text-ink">
                   {formData.paymentProof.name}
                 </span>
-                <span className="mt-1 text-sm text-muted">Ketuk untuk mengganti berkas</span>
+                <span className="mt-1 text-base text-muted">Ketuk untuk mengganti berkas</span>
               </>
             ) : (
               <>
                 <span className="text-base font-semibold text-brand-strong">Pilih berkas bukti pembayaran</span>
-                <span className="mt-1 text-sm text-muted">PNG, JPG, atau PDF, maksimum 5 MB</span>
+                <span className="mt-1 text-base text-muted">PNG, JPG, atau PDF, maksimum 5 MB</span>
               </>
             )}
             <input
@@ -324,7 +325,7 @@ export default function PaymentConfirmationStep({
             />
           </label>
           {fileError ? (
-            <p role="alert" className="mt-2 text-sm font-medium text-danger">
+            <p role="alert" className="mt-2 text-base font-medium text-danger">
               {fileError}
             </p>
           ) : null}
@@ -332,7 +333,7 @@ export default function PaymentConfirmationStep({
       </section>
 
       <fieldset className="mt-6 rounded-card border border-line bg-surface px-5 py-5">
-        <legend className="px-1 text-base font-bold text-ink">Persetujuan</legend>
+        <legend className="px-1 text-lg font-extrabold text-ink">Persetujuan</legend>
         <div className="flex items-start gap-3">
           <input
             id="consentTerms"
@@ -341,7 +342,7 @@ export default function PaymentConfirmationStep({
             required
             checked={formData.consentTerms}
             onChange={handleChange}
-            className="mt-1 h-6 w-6 shrink-0 accent-[#0e6b5c]"
+            className="mt-1 h-6 w-6 shrink-0 accent-brand"
           />
           <label htmlFor="consentTerms" className="text-base leading-relaxed text-ink">
             Saya menyetujui{" "}
@@ -367,7 +368,7 @@ export default function PaymentConfirmationStep({
             required
             checked={formData.consentHealthData}
             onChange={handleChange}
-            className="mt-1 h-6 w-6 shrink-0 accent-[#0e6b5c]"
+            className="mt-1 h-6 w-6 shrink-0 accent-brand"
           />
           <label htmlFor="consentHealthData" className="text-base leading-relaxed text-ink">
             Saya menyetujui pemrosesan data kesehatan pasien yang saya isi pada pesanan ini untuk
@@ -393,7 +394,7 @@ export default function PaymentConfirmationStep({
           </Button>
         </div>
         {missing.length > 0 ? (
-          <p className="mt-3 text-right text-sm text-muted">
+          <p className="mt-3 text-right text-base text-muted">
             Sebelum membuat pesanan: {missing.join(", ")}.
           </p>
         ) : null}

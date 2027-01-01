@@ -31,7 +31,7 @@ export default function AcceptOrderButton({ orderId, mitraId, onSuccess, disable
     }
   };
   return (
-    <Button onClick={handleAccept} disabled={isPending || disabled} className="w-full sm:w-auto">
+    <Button onClick={handleAccept} disabled={isPending || disabled} className="min-h-[52px] w-full flex-1 sm:w-auto">
       {isPending ? "Memproses..." : "Terima Tugas"}
     </Button>
   );

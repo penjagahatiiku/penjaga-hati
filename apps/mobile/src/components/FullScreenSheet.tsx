@@ -2,7 +2,7 @@ import React from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme/colors';
+import { colors, theme } from '../theme/colors';
 
 interface FullScreenSheetProps {
   visible: boolean;
@@ -69,15 +69,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 13,
-    backgroundColor: colors.gray100,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: { flex: 1, fontSize: 16, fontWeight: '800', color: colors.textDark },
+  backBtn: { width: 44, height: 44, borderRadius: theme.radiusPill, backgroundColor: theme.brandTint, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, fontSize: 18, fontWeight: '800', color: theme.ink },
   body: { padding: 16 },
   footer: {
     flexDirection: 'row',

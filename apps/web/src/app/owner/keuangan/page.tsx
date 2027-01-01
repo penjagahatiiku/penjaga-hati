@@ -81,7 +81,7 @@ export default async function OwnerKeuanganPage() {
     <div className="p-6 lg:p-8 flex flex-col gap-8 max-w-7xl mx-auto">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-black text-brand-navy tracking-tight">Manajemen Keuangan</h1>
+        <h1 className="text-3xl font-extrabold text-ink tracking-tight">Manajemen Keuangan</h1>
         <p className="text-muted text-sm mt-1">
           Pantau omzet platform, kelola pengajuan pencairan dana (withdrawals) mitra pendamping, dan pantau histori pembayaran pelanggan.
         </p>
