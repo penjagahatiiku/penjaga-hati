@@ -7,6 +7,7 @@ import { toast } from "@/utils/toast";
 import { parseGoogleMapsCoords } from "@/utils/geo/googleMaps";
 import { addHospitalAction, updateHospitalAction, deleteHospitalAction, getHospitalsAction } from "./actions";
 import ConfirmDialog from "@/components/actions/admin/ConfirmDialog";
+import MiniMap from "@/components/ui/MiniMap";
 
 type HospitalRow = { id: string; name?: string | null; city?: string | null; address?: string | null; latitude?: number | null; longitude?: number | null };
 
@@ -220,6 +221,7 @@ export default function AdminHospitalsPage() {
                     ? `Koordinat terisi (${rs.latitude}, ${rs.longitude})`
                     : "Koordinat belum diisi, jarak mitra tidak dapat dihitung"}
                 </p>
+                <MiniMap latitude={rs.latitude} longitude={rs.longitude} label={rs.name ?? "rumah sakit"} />
               </div>
             ))}
           </div>
