@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { waAdminHref } from "@/config/whatsapp";
+import { MessageCircle } from "lucide-react";
 
 /**
  * Tombol Hubungi Admin berlabel teks di halaman publik saja
@@ -19,9 +20,11 @@ export default function FloatingWhatsApp() {
       href={waAdminHref("Halo Admin Penjaga Hati, saya ingin bertanya tentang layanan pendamping pasien.")}
       target="_blank"
       rel="noopener noreferrer"
-      className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 inline-flex min-h-[48px] items-center rounded-control border border-brand bg-surface px-5 text-base font-semibold text-brand-strong shadow-lg hover:bg-brand-soft"
+      aria-label="Hubungi Admin lewat WhatsApp"
+      className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 inline-flex min-h-[52px] min-w-[52px] items-center justify-center gap-2 rounded-full border border-brand bg-surface px-4 text-base font-semibold text-brand-strong shadow-lg hover:bg-brand-soft sm:rounded-control sm:px-5"
     >
-      Hubungi Admin
+      <MessageCircle size={22} aria-hidden="true" />
+      <span className="hidden sm:inline">Hubungi Admin</span>
     </a>
   );
 }
