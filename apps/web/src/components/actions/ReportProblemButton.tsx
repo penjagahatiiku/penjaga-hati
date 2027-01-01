@@ -7,7 +7,7 @@ import { TextAreaField, TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/States";
 
 /**
- * Ajukan Sengketa (PR-29, Bagian 6.2): label persis rencana, alasan
+ * Laporkan Keluhan (PR-29, Bagian 6.2): label persis rencana, alasan
  * dan detail berlabel permanen, hasil tampil di halaman.
  */
 export default function ReportProblemButton({ orderId }: { orderId: string }) {
@@ -28,12 +28,12 @@ export default function ReportProblemButton({ orderId }: { orderId: string }) {
     try {
       const result = await createDisputeAction(orderId, reason.trim(), desc.trim());
       if (!result.success) {
-        setError(result.error || "Sengketa gagal terkirim. Coba lagi, atau hubungi admin.");
+        setError(result.error || "Keluhan gagal terkirim. Coba lagi, atau hubungi admin.");
         return;
       }
       setDone(true);
     } catch {
-      setError("Sengketa gagal terkirim. Periksa koneksi lalu coba lagi.");
+      setError("Keluhan gagal terkirim. Periksa koneksi lalu coba lagi.");
     } finally {
       setPending(false);
     }
@@ -42,7 +42,7 @@ export default function ReportProblemButton({ orderId }: { orderId: string }) {
   if (done) {
     return (
       <Notice tone="warning">
-        Sengketa terkirim. Admin memproses laporan Anda dan status pesanan menjadi Dalam Sengketa.
+        Keluhan terkirim. Admin memproses laporan Anda dan menghubungi Anda bila perlu keterangan tambahan.
       </Notice>
     );
   }
@@ -50,14 +50,14 @@ export default function ReportProblemButton({ orderId }: { orderId: string }) {
   if (!open) {
     return (
       <Button variant="secondary" onClick={() => setOpen(true)} className="w-full">
-        Ajukan Sengketa
+        Laporkan Keluhan
       </Button>
     );
   }
 
   return (
     <div className="rounded-card border border-line bg-surface px-4 py-4">
-      <h3 className="text-base font-bold text-ink">Ajukan Sengketa</h3>
+      <h3 className="text-base font-bold text-ink">Laporkan Keluhan</h3>
       <p className="mt-1 text-base leading-relaxed text-muted">
         Ceritakan masalahnya. Admin memeriksa catatan shift dan pembayaran sebelum memutuskan.
       </p>
@@ -81,7 +81,7 @@ export default function ReportProblemButton({ orderId }: { orderId: string }) {
       </div>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <Button onClick={submit} disabled={pending} className="flex-1">
-          {pending ? "Mengirim sengketa..." : "Kirim Sengketa"}
+          {pending ? "Mengirim keluhan..." : "Kirim Keluhan"}
         </Button>
         <Button variant="secondary" onClick={() => setOpen(false)} disabled={pending} className="flex-1">
           Batal

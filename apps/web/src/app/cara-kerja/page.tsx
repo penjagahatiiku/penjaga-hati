@@ -53,7 +53,7 @@ const STEPS: TimelineStep[] = [
     title: "Selesai dan ulasan",
     state: "berikutnya",
     description:
-      "Mitra menyatakan selesai, Anda mengonfirmasi, lalu dapat memberi ulasan. Bila ada masalah, tombol Hubungi Admin dan Ajukan Sengketa tersedia pada detail pesanan.",
+      "Mitra menyatakan selesai, Anda mengonfirmasi, lalu dapat memberi ulasan. Bila ada masalah, tombol Hubungi Admin dan Laporkan Keluhan tersedia pada detail pesanan.",
   },
 ];
 

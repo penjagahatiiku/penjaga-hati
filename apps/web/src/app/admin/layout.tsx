@@ -36,7 +36,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   const antrean = stats.exhaustedSegments + stats.pendingPayments;
   const items = [
-    { href: "/admin/dashboard", label: antrean > 0 ? `Antrean (${antrean} mendesak)` : "Antrean", shortLabel: "Antrean" },
+    { href: "/admin/dashboard", label: antrean > 0 ? `Dashboard (${antrean} mendesak)` : "Dashboard", shortLabel: "Dashboard" },
     {
       href: "/admin/verifikasi",
       label: stats.pendingPayments > 0 ? `Verifikasi Pembayaran (${stats.pendingPayments})` : "Verifikasi Pembayaran",
@@ -52,7 +52,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     { href: "/admin/hospitals", label: "Rumah Sakit" },
     { href: "/admin/packages", label: "Paket" },
     { href: "/admin/reviews", label: "Ulasan" },
-    { href: "/admin/sengketa", label: "Sengketa" },
+    { href: "/admin/sengketa", label: "Keluhan" },
     { href: "/admin/laporan", label: "Laporan" },
     { href: "/admin/settings", label: "Pengaturan" },
     { href: "/admin/audit", label: "Log Aktivitas" },

@@ -62,7 +62,7 @@ export default function AdminSengketaPage() {
         toast.error(res.error ?? "Gagal memutus laporan.");
         return;
       }
-      toast.success(decision === "resolved" ? "Sengketa diputuskan" : "Sengketa ditolak", "Keputusan tercatat di log aktivitas.");
+      toast.success(decision === "resolved" ? "Keluhan diputuskan" : "Keluhan ditolak", "Keputusan tercatat di log aktivitas.");
       await fetchDisputes();
     });
   };
@@ -71,7 +71,7 @@ export default function AdminSengketaPage() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-ink font-bold text-lg font-serif">Sengketa</h1>
+          <h1 className="text-ink font-bold text-lg font-serif">Keluhan</h1>
           <p className="text-muted text-sm">Laporan masalah dari customer dan mitra. Keputusan tercatat; refund bila disetujui diproses dari detail pesanan.</p>
         </div>
         <label className="flex items-center gap-2 text-sm font-bold text-muted bg-surface border border-line rounded-control px-3 py-2">
@@ -87,7 +87,7 @@ export default function AdminSengketaPage() {
       ) : errorMsg ? (
         <div className="flex flex-1 flex-col items-center justify-center rounded-control border border-line bg-surface py-20 text-center ">
           <AlertCircle size={42} className="text-danger" />
-          <p className="mt-3 font-bold text-ink">Gagal memuat sengketa</p>
+          <p className="mt-3 font-bold text-ink">Gagal memuat keluhan</p>
           <button onClick={fetchDisputes} className="min-h-[44px] mt-4 rounded-full bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand/90">
             Coba Lagi
           </button>
@@ -143,14 +143,14 @@ export default function AdminSengketaPage() {
                         onClick={() => { if ((resolutions[d.id] || "").trim().length < 5) { toast.error("Keputusan wajib ditulis", "Isi catatan keputusan minimal 5 karakter."); return; } setPendingDecision({ dispute: d, decision: "resolved" }); }}
                         className="min-h-[44px] flex items-center gap-1.5 rounded-full bg-brand px-3 py-2 text-sm font-bold text-white hover:bg-brand/90 disabled:opacity-50"
                       >
-                        <CheckCircle2 size={14} /> Putuskan Sengketa
+                        <CheckCircle2 size={14} /> Putuskan Keluhan
                       </button>
                       <button
                         disabled={isPending}
                         onClick={() => { if ((resolutions[d.id] || "").trim().length < 5) { toast.error("Keputusan wajib ditulis", "Isi catatan keputusan minimal 5 karakter."); return; } setPendingDecision({ dispute: d, decision: "rejected" }); }}
                         className="min-h-[44px] flex items-center gap-1.5 rounded-full bg-surface px-3 py-2 text-sm font-bold text-danger ring-1 ring-line hover:bg-danger-soft disabled:opacity-50"
                       >
-                        <XCircle size={14} /> Tolak Sengketa
+                        <XCircle size={14} /> Tolak Keluhan
                       </button>
                     </div>
                   </div>
@@ -162,11 +162,11 @@ export default function AdminSengketaPage() {
       )}
       <ConfirmDialog
         open={pendingDecision !== null}
-        title={pendingDecision?.decision === "rejected" ? "Tolak Sengketa Ini?" : "Putuskan Sengketa Ini?"}
+        title={pendingDecision?.decision === "rejected" ? "Tolak Keluhan Ini?" : "Putuskan Keluhan Ini?"}
         description={pendingDecision
           ? `Keputusan "${(resolutions[pendingDecision.dispute.id] || "").trim()}" tercatat permanen di log aktivitas. Refund bila disetujui tetap diproses dari detail pesanan.`
           : ""}
-        confirmLabel={pendingDecision?.decision === "rejected" ? "Tolak Sengketa" : "Putuskan Sengketa"}
+        confirmLabel={pendingDecision?.decision === "rejected" ? "Tolak Keluhan" : "Putuskan Keluhan"}
         danger={pendingDecision?.decision === "rejected"}
         pending={isPending}
         onCancel={() => setPendingDecision(null)}
